@@ -1,5 +1,5 @@
 // On a new level the game pauses and one of up to three little film posters is picked (click or 1-2-3).
-// The cards can be steered: reroll (R), lock one for later, banish one for the whole run.
+// At some levels the cards are roles, which cannot be steered. The others can: reroll (R), lock one for later, banish one for the whole run.
 import { useEffect, useState } from 'react';
 import { banish, choose, lock, progress, reroll, UPGRADES } from '../game/progress.js';
 import { DAD } from '../config.js';
@@ -29,33 +29,34 @@ export function LevelUp() {
   }, []);
   if (!choices) return null;
   const steer = (done) => { if (done) { setChoices(progress.choices); redraw((n) => n + 1); } };
+  const roles = !!UPGRADES[choices[0]].subclass;
   return (
-    <div className="levelup">
-      <h2 className="gold-text">Level {progress.level}</h2>
-      <div className="sub">Now showing: pick one</div>
+    <div className={`levelup${roles ? ' roles' : ''}`}>
+      <h2 className="gold-text">{roles ? 'Choose your role' : `Level ${progress.level}`}</h2>
+      <div className="sub">{roles ? `Level ${progress.level}: your role stays for the whole run` : 'Now showing: pick one'}</div>
       <div className="cards">
         {choices.map((id, i) => {
           const u = UPGRADES[id], n = progress.owned[id] ?? 0, locked = progress.locked === id, next = leadsTo(id);
           return (
             <div className={`slot${locked ? ' locked' : ''}`} key={id}>
-              <button type="button" className={`poster${u.evolution ? ' evolution' : u.gear ? ' gear' : ''}`} onClick={() => { if (choose(id)) setChoices(null); }}>
-                <small>{n > 0 ? `Level ${n} to ${n + 1}` : u.evolution ? 'Evolution' : u.gear ? 'New weapon' : 'Upgrade'}</small>
+              <button type="button" className={`poster${roles ? ' role' : u.evolution ? ' evolution' : u.gear ? ' gear' : ''}`} onClick={() => { if (choose(id)) setChoices(null); }}>
+                <small>{roles ? 'Role' : n > 0 ? `Level ${n} to ${n + 1}` : u.evolution ? 'Evolution' : u.gear ? 'New weapon' : 'Upgrade'}</small>
                 <span className="art"><Icon name={id} /></span>
                 {next && <em>Leads to {next}</em>}
                 <b>{u.name}</b>
                 {n > 0 && u.more ? u.more : u.text}
                 <kbd>{i + 1}</kbd>
               </button>
-              <div className="tools">
+              {!roles && <div className="tools">
                 <button type="button" className={locked ? 'on' : ''} aria-pressed={locked} onClick={() => steer(lock(id))}><Icon name="lock" />{locked ? 'Locked' : 'Lock'}</button>
                 <button type="button" disabled={progress.banishes < 1 || choices.length < 2} onClick={() => steer(banish(id))}>Banish · {progress.banishes}</button>
-              </div>
+              </div>}
             </div>
           );
         })}
       </div>
-      <button type="button" className="ribbon reroll" disabled={progress.rerolls < 1} onClick={() => steer(reroll())}>Reroll · {progress.rerolls}<kbd>R</kbd></button>
-      <p className="help">A locked card stays until you take it. A banished one is gone for this run. Every raised flag adds a reroll.</p>
+      {!roles && <button type="button" className="ribbon reroll" disabled={progress.rerolls < 1} onClick={() => steer(reroll())}>Reroll · {progress.rerolls}<kbd>R</kbd></button>}
+      {!roles && <p className="help">A locked card stays until you take it. A banished one is gone for this run. Every raised flag adds a reroll.</p>}
     </div>
   );
 }

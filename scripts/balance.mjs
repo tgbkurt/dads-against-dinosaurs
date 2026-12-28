@@ -17,7 +17,7 @@ if (!dad) {
   process.exit(0);
 }
 
-globalThis.window = { location: { search: `?map=${id}&dad=${dad}` } };
+globalThis.window = { location: { search: `?map=${id}&dad=${dad}${process.env.SOLO ? '&partner=0' : ''}` } };
 const { createServer } = await import('vite');
 
 async function play() {
@@ -34,13 +34,20 @@ async function play() {
   const { world, footing } = await load('game/world');
   const { gates, rewards } = await load('game/gates');
   const { resetFlags, updateFlags } = await load('game/flags');
-  const { aimPlayer } = await load('game/aim');
+  const { aimDad, aimPlayer } = await load('game/aim');
+  const { lead, partner } = await load('game/dads');
+  const { steerPartner } = await load('game/partner');
+  const { DASH, updateDash } = await load('game/skills');
+  const { openSpot } = await load('game/combat');
+  const { leash } = await load('game/move');
   const { press } = await load('game/input');
   const { PLAYER } = await load('config');
   if (!MAP.zones.some((z) => z.final)) MAP.zones.at(-1).final = true; // unfinished map: treat its last flag as the boss flag
   resetFlags(MAP);
   resetCombat();
   const p = game.player.position.set(...MAP.spawn);
+  const b = partner?.body.position.set(MAP.spawn[0] + 1, 0, MAP.spawn[2]);
+  const duo = { downs: 0, leadDowns: 0, warps: 0, far: 0, frames: 0, was: false, wasLead: false };
 
   const dt = 1 / 30, N = 281, S = 0.5;
   const walls = MAP.colliders.slice(1);
@@ -81,7 +88,7 @@ async function play() {
     const near = enemies.filter((e) => e.active && e.state !== 'die' && e.state !== 'wait').map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) })).sort((a, b) => a.d - b.d);
     const safe = combat.hp < stats.maxHp * 0.5 && !near.length && MAP.zones.find((z) => game.flags[z.id].raised); // rests in a safe zone when low on health
     const stash = rewards.find((r) => !r.taken && !near.length && stashPath(r)[cell(p.x, p.z)] >= 0 && Math.hypot(r.x - p.x, r.z - p.z) < 26);
-    const zone = safe || stash || (combat.escape && van) || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && fields[z.id][cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => z.final));
+    const zone = (partner?.self.down && { id: 'partner', x: b.x, z: b.z }) || safe || stash || (combat.escape && van) || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && fields[z.id][cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => z.final));
     dir.x = 0; dir.z = 0;
     const close = near.filter((q) => q.d < 2.6);
     const boss = near.find((q) => q.e === combat.boss);
@@ -93,7 +100,7 @@ async function play() {
       dir.x += (zone.x - p.x) * 0.02; dir.z += (zone.z - p.z) * 0.02;
     } else {
       const cap = pickups.find((q) => game.time - q.born < 12 && Math.hypot(q.x - p.x, q.z - p.z) < 9 && free[cell(q.x, q.z)]);
-      const f = zone === stash ? stashPath(stash) : fields[zone.id], here = cell(p.x, p.z);
+      const f = zone === stash ? stashPath(stash) : zone.id === 'partner' ? path(b.x, b.z) : fields[zone.id], here = cell(p.x, p.z);
       if (cap && !near.length) { dir.x = cap.x - p.x; dir.z = cap.z - p.z; }
       else if (Math.hypot(zone.x - p.x, zone.z - p.z) > 1) {
         let best = Infinity;
@@ -106,19 +113,40 @@ async function play() {
     }
     const len = Math.hypot(dir.x, dir.z) || 1;
     dir.x /= len; dir.z /= len;
+    if (combat.down) dir.x = dir.z = 0;
     const v = PLAYER.speed * stats.speed * footing(p.x, p.z) * dt;
     if (free[cell(p.x + dir.x * v, p.z)]) p.x += dir.x * v;
     if (free[cell(p.x, p.z + dir.z * v)]) p.z += dir.z * v;
     if (game.time < fleeUntil && near.length && !free[cell(p.x + dir.x * 0.4, p.z + dir.z * 0.4)]) stuck++;
     if (near.filter((q) => q.d < 7).length >= 4) press('ability');
+    game.player.velocity.set(dir.x * PLAYER.speed, 0, dir.z * PLAYER.speed);
     aimPlayer(dir, dt);
+    if (partner) { // the same rules as in game/move.js, on the bot's own grid
+      const { input, skills: s, self } = partner;
+      steerPartner(partner, lead, dt);
+      const spot = leash(dt);
+      if (spot) { b.set(spot[0], 0, spot[1]); duo.warps++; }
+      if (self.down) input.move.set(0, 0, 0);
+      updateDash(partner);
+      const pace = s.dashLeft > 0 ? DASH.speed * dt : PLAYER.speed * partner.stats.speed * input.rush * footing(b.x, b.z) * dt;
+      const [mx, mz] = s.dashLeft > 0 ? [s.dashX, s.dashZ] : [input.move.x, input.move.z];
+      s.dashLeft -= dt;
+      if (free[cell(b.x + mx * pace, b.z)]) b.x += mx * pace;
+      if (free[cell(b.x, b.z + mz * pace)]) b.z += mz * pace;
+      if (!self.down) aimDad(partner, dt);
+      duo.frames++;
+      if (Math.hypot(b.x - p.x, b.z - p.z) > 8) duo.far++;
+      if (self.down && !duo.was) duo.downs++;
+      if (combat.down && !duo.wasLead) duo.leadDowns++;
+      duo.was = self.down; duo.wasLead = combat.down;
+    }
     updateCombat(dt);
     updateFlags(MAP, dt);
     low = Math.min(low, (combat.hp / stats.maxHp) * 100);
     if (combat.raised > flagTimes.length) flagTimes.push(Math.round(game.time));
   }
   await server.close();
-  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), escape: combat.escape ? Math.round(game.time - combat.escape.since) : '-', jobs: world.done, stashes: rewards.filter((r) => r.taken).length, evolved: Object.keys(progress.owned).filter((q) => UPGRADES[q].evolution).join(' '), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
+  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), escape: combat.escape ? Math.round(game.time - combat.escape.since) : '-', ...(partner && { partnerDowns: duo.downs, leadDowns: duo.leadDowns, warps: duo.warps, farPct: Math.round((duo.far / duo.frames) * 100), partnerCards: Object.values(partner.build.owned).reduce((a, c) => a + c, 0), partnerRole: partner.build.subclass }), jobs: world.done, stashes: rewards.filter((r) => r.taken).length, evolved: Object.keys(progress.owned).filter((q) => UPGRADES[q].evolution).join(' '), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
 }
 
 const list = [];

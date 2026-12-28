@@ -4,8 +4,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
-import { combat, freeLine } from '../game/combat.js';
-import { stats } from '../game/progress.js';
+import { freeLine } from '../game/combat.js';
+import { dads } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 
 const MAX = 64;
@@ -18,7 +18,9 @@ const POP = { hit: new THREE.Color(2.4, 0.95, 0.16), bolt: new THREE.Color(0.25,
 const dummy = new THREE.Object3D();
 const from = new THREE.Vector3(), to = new THREE.Vector3();
 
-export function Shots() {
+export const Shots = () => dads.map((d) => <DadShots key={d.kind} d={d} />);
+
+function DadShots({ d: { stats, self, body } }) {
   const bullets = useRef(), pops = useRef();
   const [streak, spark, material] = useMemo(() => [
     new THREE.OctahedronGeometry(1, 0).scale(1, 1, 0.5).translate(0, 0, -0.5), // tip in front, tail behind
@@ -29,7 +31,7 @@ export function Shots() {
 
   useFrame(() => {
     material.opacity = settings.effects;
-    const s = state.current, now = game.time, { volley, muzzle } = combat;
+    const s = state.current, now = game.time, { volley, muzzle } = self;
     if (volley.at > s.last) {
       s.last = volley.at;
       const kind = stats.line ? 'bolt' : 'pellet', look = LOOK[kind];
@@ -38,7 +40,7 @@ export function Shots() {
         const dist = muzzle.distanceTo(to);
         if (dist > 0.3) s.flying.push({ look, x: muzzle.x, y: muzzle.y, z: muzzle.z, dx: (x - muzzle.x) / dist, dy: (y - muzzle.y) / dist, dz: (z - muzzle.z) / dist, dist, at: now });
       };
-      const { position } = game.player;
+      const { position } = body;
       const reach = (angle, y = 0.7) => { const d = freeLine(position.x, position.z, angle, stats.range); fly(position.x + Math.sin(angle) * d, y, position.z + Math.cos(angle) * d); };
       if (stats.line) reach(volley.angle, muzzle.y * 0.8);
       else {

@@ -107,14 +107,14 @@ for (const x of [-48, -32, 24, 38]) m.lamp(x, 42.2);
 for (const [x, z] of [[-42.6, -30], [-42.6, 16], [-42.6, 58], [48.6, -34], [48.6, 22], [4, -46]]) m.lamp(x, z);
 
 // route: Carrall -> gate -> alley -> night market -> memorial -> garden
-m.route([[-38, 55], [-38, 1], [-18, 1], [14, 1], [14, -28], [14, 1], [23, 2], [23, 33], [14, 33], [-3, 33], [14, 33], [23, 38], [44, 38], [45, 61], [57, 63]]);
+m.route([[-38, 55], [-38, 1], [-18, 1], [14, 1], [14, -28], [14, 1], [44, 1], [44, 37], [14, 33], [-3, 33], [14, 33], [44, 38], [44, 60], [57, 61], [44, 60], [44, 1], [-12, 1], [-12, -12]]);
 m.gang(-4, 1);
 m.gang(14, -18);
 m.gang(-12, 33);
 m.gang(44, 24);
 m.raid(62, 1, -1, 0);    // from east Pender
 m.raid(-38, -46, 0, 1);  // from north Carrall
-m.raid(4, 58, 0, -1);    // from the south
+m.raid(64, 37, -1, 0);   // from east Keefer
 m.raid(44, -46, 0, 1);   // from Columbia
 
 m.zone('gate', 'Millennium Gate', -18, 1, 4.5, 'plaza', 'Wide street under the gate; they pour in from both ends.');
@@ -154,5 +154,52 @@ rim.town('west', 46, 68, BUILD, 6.4, 3);
 rim.lamps('south', -28, 34);
 rim.lamps('east', -66, -12);
 rim.lamps('east', 46, 68);
+
+// ---- fences and barricades: the four streets are the corridors, the blocks are closed off ----
+// The painting of this map stays true: only fences and barricades were added.
+const fence = (x0, z0, x1, z1) => m.fenceLine(x0, z0, x1, z1, 'fence');
+// Carrall (west side has a dead end by the minivan)
+fence(-42, -70, -42, -5); fence(-42, 7, -42, 31); fence(-42, 43, -42, 52); fence(-42, 64, -42, 70);
+fence(-58, 52, -42, 52); fence(-58, 52, -58, 64); fence(-58, 64, -42, 64);
+fence(-34, -70, -34, -5); fence(-34, 7, -34, 31); fence(-34, 43, -34, 70);
+// Columbia
+fence(40, -70, 40, -5); fence(40, 7, 40, 31); fence(40, 43, 40, 70);
+fence(48, -70, 48, -5); fence(48, 7, 48, 31); fence(48, 43, 48, 54); fence(48, 68, 48, 70);
+// Pender
+fence(-70, -5, -42, -5); fence(-34, -5, -18, -5); fence(-6, -5, 11, -5); fence(17, -5, 40, -5); fence(48, -5, 70, -5);
+fence(-70, 7, -42, 7); fence(-24, 7, 18, 7); fence(28, 7, 40, 7); fence(48, 7, 70, 7);
+// Keefer
+fence(-70, 31, -42, 31); fence(48, 31, 70, 31);
+fence(-70, 43, -42, 43); fence(-34, 43, 40, 43); fence(48, 43, 70, 43);
+// two cuts from Pender to Keefer through the middle block
+fence(-24, 7, -24, 31); fence(18, 7, 18, 31); fence(28, 7, 28, 31);
+// the back alley stops here: no way round into the garden
+fence(11, -39, 17, -39);
+fence(17, -12, 17, -5);   // or east
+fence(11, -12, 11, -5);   // nor west from its mouth, behind the buildings
+
+const barricades = (x0, z0, x1, z1) => { // a row of barricades over a gap
+  const alongX = z0 === z1, length = alongX ? x1 - x0 : z1 - z0, n = Math.round(length / 3);
+  return Array.from({ length: n }, (_, q) => ({
+    name: 'dtlBorderBarricade', rot: alongX ? 0 : 90, scale: length / n / 3,
+    x: alongX ? x0 + (length * (q + 0.5)) / n : x0, z: alongX ? z0 : z0 + (length * (q + 0.5)) / n,
+  }));
+};
+const gate = (id, x0, z0, x1, z1, options) => {
+  const alongX = z0 === z1;
+  m.gate(id, alongX ? x0 : x0 - 0.75, alongX ? z0 - 0.75 : z0, alongX ? x1 : x1 + 0.75, alongX ? z1 + 0.75 : z1,
+    { ...options, models: barricades(x0, z0, x1, z1) });
+};
+gate('pender-east', -8, -5, -8, 7, { opens: 'gate', slide: [0, 13] });
+gate('keefer-west', -22, 31, -22, 43, { opens: 'alley', slide: [0, 13] });
+gate('columbia-south', 40, 11, 48, 11, { opens: 'alley', slide: [9, 0] });
+gate('cut-west', -34, 7, -24, 7, { opens: 'alley', slide: [11, 0] });
+gate('cut-east', 18, 7, 28, 7, { opens: 'alley', slide: [11, 0] });
+gate('memorial-way', 48, 54, 48, 68, { opens: 'market', slide: [0, -15] });
+gate('garden-way', -18, -5, -6, -5, { opens: 'memorial', slide: [13, 0] });
+gate('cut-west-end', -34, 29, -24, 29, { group: 'cuts', slide: [11, 0] });
+gate('cut-east-end', 18, 29, 28, 29, { group: 'cuts', slide: [11, 0] });
+m.reward('carrall-stash', -38, -62); // far up north Carrall
+m.reward('yard-stash', -53, 58);     // dead end by the minivan
 
 export default m.finish();

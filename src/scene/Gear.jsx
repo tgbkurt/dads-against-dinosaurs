@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, DINOS, REACH } from '../game/combat.js';
+import { dads } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { MAX_PICKUPS, pickups, stats } from '../game/progress.js';
 
@@ -28,7 +29,7 @@ const reachMaterial = mark(`
 function Aim() {
   const target = useRef(), reach = useRef();
   useFrame((_, dt) => {
-    const e = combat.target, over = combat.dead || combat.won;
+    const e = combat.target, over = combat.down || combat.won;
     target.current.visible = !!e && !over;
     if (target.current.visible) {
       const snap = Math.max(0, 1 - (game.time - combat.targetAt) / 0.16); // closes in on a new target
@@ -91,10 +92,10 @@ function Pickups() {
   );
 }
 
-function Sandals() {
+function Sandals({ d }) {
   const ref = useRef();
   const geometry = useMemo(() => new THREE.CapsuleGeometry(0.2, 0.42, 4, 10).rotateX(Math.PI / 2).scale(1, 0.35, 1), []);
-  useFrame(() => fill(ref.current, combat.sandals, (s, i) => {
+  useFrame(() => fill(ref.current, d.self.sandals, (s, i) => {
     dummy.position.set(s.x, 0.9, s.z);
     dummy.rotation.set(0, game.time * 14 + i, 0.3);
     dummy.scale.setScalar(1.25);
@@ -107,15 +108,15 @@ function Sandals() {
 }
 
 // Barbecue blast (orange) and joke wave (white): an expanding, fading ring.
-function Burst({ since, radius, seconds, color, opacity }) {
+function Burst({ d: { self, body }, since, radius, seconds, color, opacity }) {
   const ref = useRef();
   const ring = useMemo(() => new THREE.RingGeometry(0.55, 1, 48).rotateX(-Math.PI / 2), []);
   useFrame(() => {
-    const k = (game.time - combat[since]) / seconds;
-    ref.current.visible = combat[since] > 0 && k < 1;
+    const k = (game.time - self[since]) / seconds;
+    ref.current.visible = self[since] > 0 && k < 1;
     if (!ref.current.visible) return;
-    ref.current.position.set(game.player.position.x, 0.4, game.player.position.z);
-    ref.current.scale.setScalar(combat[radius] * (1 - (1 - k) ** 3));
+    ref.current.position.set(body.position.x, 0.4, body.position.z);
+    ref.current.scale.setScalar(self[radius] * (1 - (1 - k) ** 3));
     ref.current.material.opacity = opacity * (1 - k) * settings.effects;
   }, -8.2);
   return (
@@ -154,10 +155,14 @@ export function Gear() {
     <>
       <Aim />
       <Pickups />
-      <Sandals />
       <BossWarning />
-      <Burst since="grillAt" radius="grillRadius" seconds={0.5} color={[3, 0.9, 0.15]} opacity={0.9} />
-      <Burst since="jokeAt" radius="jokeRadius" seconds={0.8} color="#ffffff" opacity={0.6} />
+      {dads.map((d) => (
+        <group key={d.kind}>
+          <Sandals d={d} />
+          <Burst d={d} since="grillAt" radius="grillRadius" seconds={0.5} color={[3, 0.9, 0.15]} opacity={0.9} />
+          <Burst d={d} since="jokeAt" radius="jokeRadius" seconds={0.8} color="#ffffff" opacity={0.6} />
+        </group>
+      ))}
     </>
   );
 }

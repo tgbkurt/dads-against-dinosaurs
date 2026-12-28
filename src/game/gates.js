@@ -3,6 +3,7 @@
 import { MAP } from '../level/maps/index.js';
 import { game } from './state.js';
 import { drop, pickups, progress } from './progress.js';
+import { count } from './meta.js';
 import { combat, enemies, refreshGrid, say } from './combat.js';
 
 export const gates = []; // the map's gate plus {open, openedAt}
@@ -45,6 +46,7 @@ export function updateRewards(dt, px, pz) {
     r.progress = near && !r.guarded ? r.progress + dt / TAKE.seconds : 0;
     if (r.progress < 1) continue;
     r.taken = true;
+    count('stashes');
     progress.rerolls++;
     progress.banishes++;
     for (let i = 0; i < 6; i++) drop('cap', r.x, r.z, 4 + progress.level);

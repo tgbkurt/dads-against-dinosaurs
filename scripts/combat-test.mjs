@@ -23,7 +23,7 @@ async function open(query) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
-  await page.goto(`${base}?fx=low&${query}`, { timeout: 180000 });
+  await page.goto(`${base}?fx=low&partner=0&${query}`, { timeout: 180000 });
   await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 }).catch((e) => { console.log(page.errors); throw e; });
   return page;
 }
@@ -79,16 +79,18 @@ async () => {
 async () => {
   const boss = await open('map=trout-lake&at=45.5,-50');
   await autoPick(boss);
-  await boss.evaluate(() => {
-    const { game } = window.__dad;
-    for (const id of ['beach', 'yard']) Object.assign(game.flags[id], { raised: true, progress: 10 });
+  const others = await boss.evaluate(async () => {
+    const { game } = window.__dad, { MAP } = await import('/src/level/maps/index.js');
+    const rest = MAP.zones.filter((z) => !z.final);
+    for (const { id } of rest) Object.assign(game.flags[id], { raised: true, progress: 10 });
     for (const id of ['shells', 'shells', 'shells', 'hands', 'hands']) window.__dad.takeUpgrade(id); // a dad who made it to the end
     setInterval(() => { window.__dad.combat.hp = 100; }, 100);
+    return rest.length;
   });
   check('boss comes', await until(boss, () => window.__dad.combat.boss?.active));
   check('boss warns before it hits', await until(boss, () => { const b = window.__dad.combat.boss; return b.state === 'attack' && !b.struck && b.t > 0.5; }));
   await boss.screenshot({ path: 'screenshots/combat/boss.png' });
-  check('last flag stays down while the boss lives', (await state(boss)).flags === 2);
+  check('last flag stays down while the boss lives', (await state(boss)).flags === others);
   check('escape starts after the last flag', await until(boss, () => window.__dad.combat.escape && !window.__dad.combat.won), JSON.stringify(await state(boss)));
   await boss.waitForTimeout(3000);
   await boss.screenshot({ path: 'screenshots/combat/escape.png' });
@@ -196,7 +198,7 @@ async () => {
   check('losing when health runs out', await until(page, () => window.__dad.combat.dead), JSON.stringify(await state(page)));
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'screenshots/combat/died.png' });
-  check('try again button', await page.locator('.end button').isVisible());
+  check('try again button', await page.locator('.end button').first().isVisible());
   await page.close();
 },
 ].map((run, i) => new Promise((ok) => { setTimeout(ok, i * 400); }).then(run)));

@@ -21,7 +21,7 @@ await Promise.all(maps.map(async (map, n) => {
   await page.goto(`${server.resolvedUrls.local[0]}?map=${map}&dad=${dad}&fx=low`, { timeout: 180000 });
   await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 });
   await page.evaluate(async () => {
-    const { game, combat, enemies, stats, progress } = window.__dad;
+    const { game, combat, enemies, stats, progress, dads: [, partner] } = window.__dad;
     const { MAP } = await import('/src/level/maps/index.js');
     const { world } = await import('/src/game/world.js');
     const S = 0.5, N = 281, walls = MAP.colliders.slice(1), free = new Uint8Array(N * N);
@@ -55,18 +55,28 @@ await Promise.all(maps.map(async (map, n) => {
     const held = new Set();
     const key = (code, on) => { if (on === held.has(code)) return; if (on) held.add(code); else held.delete(code); window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true })); };
     const tap = (code) => { document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); document.body.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); };
-    const log = window.__log = { jobs: 0, dashes: 0, stuck: 0 };
+    const log = window.__log = { jobs: 0, dashes: 0, stuck: 0, downs: 0, partnerDowns: 0, warps: 0, farSeconds: 0 };
+    const seen = { x: 0, z: 0 };
     let last = { x: 0, z: 0, at: 0 }, nudge = 0;
     window.__bot = setInterval(() => {
       if (progress.choices) { document.querySelector('.levelup .poster')?.click(); return; }
       if (combat.dead || combat.won) { for (const c of [...held]) key(c, false); return; }
       block();
       const p = game.player.position;
+      if (partner) { // how well the second dad keeps up
+        const q = partner.body.position, away = Math.hypot(q.x - p.x, q.z - p.z);
+        if (seen.x && Math.hypot(q.x - seen.x, q.z - seen.z) > 6) log.warps++;
+        seen.x = q.x; seen.z = q.z;
+        if (away > 8) log.farSeconds += 0.033;
+        if (partner.self.down && !seen.p) log.partnerDowns++;
+        if (combat.down && !seen.d) log.downs++;
+        seen.p = partner.self.down; seen.d = combat.down;
+      }
       const { job } = world;
       const zone = MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && path(z.x, z.z)[cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => !game.flags[z.id].raised);
       const stash = rewards.find((r) => !r.taken && path(r.x, r.z)[cell(p.x, p.z)] >= 0 && Math.hypot(r.x - p.x, r.z - p.z) < 26);
       log.stashes = rewards.filter((r) => r.taken).length;
-      const goal = combat.escape ?? stash ?? (job && !job.elite && log.jobs < 2 ? job : zone);
+      const goal = (partner?.self.down && partner.body.position) || (combat.escape ?? stash ?? (job && !job.elite && log.jobs < 2 ? job : zone));
       log.jobs = world.done;
       const near = enemies.filter((e) => e.active && e.state !== 'die' && e.state !== 'wait').map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) })).filter((q) => q.d < 7);
       let dx = 0, dz = 0;
@@ -94,7 +104,7 @@ await Promise.all(maps.map(async (map, n) => {
   await wait(() => window.__dad.combat.won || window.__dad.combat.dead, 90000);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `screenshots/through/${map}-end.png` });
-  const end = await page.evaluate(() => { const { combat, game, progress } = window.__dad; return { won: combat.won, dead: combat.dead, time: Math.round(game.time), level: progress.level, kills: combat.kills, hurtBy: combat.hurtBy, ...window.__log }; });
+  const end = await page.evaluate(() => { const { combat, game, progress } = window.__dad; return { won: combat.won, dead: combat.dead, time: Math.round(game.time), level: progress.level, kills: combat.kills, hurtBy: combat.hurtBy, partnerCards: Object.keys(window.__dad.dads[1]?.build.owned ?? {}).length, ...window.__log }; });
   const ok = end.won && !errors.length;
   if (!ok) failed++;
   console.log(`${ok ? 'PASS ' : 'FAIL '} ${map} ${dad} ${JSON.stringify(end)} ${errors.slice(0, 2).join(' | ')}`);

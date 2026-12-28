@@ -17,7 +17,7 @@ for (const dad of ['alex', 'murat']) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(`${server.resolvedUrls.local[0]}?map=kitsilano&dad=${dad}`, { timeout: 180000 });
+  await page.goto(`${server.resolvedUrls.local[0]}?map=kitsilano&partner=0&dad=${dad}`, { timeout: 180000 });
   await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 });
   await page.evaluate(async () => {
     window.__skills = await import('/src/game/skills.js');

@@ -16,7 +16,21 @@ const url = (type) => `/assets/dinos/${DINOS[type].file}.glb`;
 
 const WHITE = new THREE.Color(1.5, 1.35, 1.1), ICE = new THREE.Color(0.1, 0.42, 0.8), FUSE = new THREE.Color(1.6, 0.25, 0.05), EMBER = new THREE.Color(1.5, 0.5, 0.05), GOLD = new THREE.Color(0.75, 0.46, 0.06);
 
-function Dino({ enemy }) {
+// In a big pack only the nearest dinosaurs get the full treatment: the others cast no shadow and move
+// their bones every second frame. Bosses, elites and the big ones always count as near.
+const FULL = 32;
+const distances = [];
+let frame = 0, reach = Infinity; // squared distance up to which a dinosaur counts as near
+function findReach() {
+  const { x, z } = game.player.position;
+  frame++;
+  distances.length = 0;
+  for (const e of enemies) if (e.active) distances.push((e.x - x) ** 2 + (e.z - z) ** 2);
+  reach = distances.length > FULL ? distances.sort((a, b) => a - b)[FULL] : Infinity;
+}
+const isNear = (e) => e.elite || DINOS[e.type].radius > 0.65 || (e.x - game.player.position.x) ** 2 + (e.z - game.player.position.z) ** 2 < reach;
+
+function Dino({ enemy, turn }) {
   const spec = DINOS[enemy.type];
   const { scene, animations } = useGLTF(url(enemy.type), false);
   const root = useRef();
@@ -29,7 +43,7 @@ function Dino({ enemy }) {
       o.receiveShadow = true;
       o.frustumCulled = false;
       o.material = o.material.clone();
-      skins.push({ material: o.material, emissive: o.material.emissive.clone(), intensity: o.material.emissiveIntensity });
+      skins.push({ mesh: o, material: o.material, emissive: o.material.emissive.clone(), intensity: o.material.emissiveIntensity });
     });
     const mixer = new THREE.AnimationMixer(model);
     const actions = Object.fromEntries(animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
@@ -37,11 +51,15 @@ function Dino({ enemy }) {
       actions[name].setLoop(THREE.LoopOnce, 1);
       actions[name].clampWhenFinished = true;
     }
-    return { model, mixer, actions, skins, playing: null, look: 0 };
+    return { model, mixer, actions, skins, playing: null, look: 0, near: true, owed: 0 };
   }, [scene, animations]);
 
   useFrame((_, delta) => {
     root.current.visible = enemy.active;
+    // out of the scene while it is not needed: three.js would go on updating all its bones. The first
+    // moments it stays in, so that silhouette.js finds it.
+    const inside = enemy.active || frame < 90;
+    if (inside !== (rig.model.parent !== null)) { if (inside) root.current.add(rig.model); else root.current.remove(rig.model); }
     if (!enemy.active || game.paused) return;
     root.current.position.set(enemy.x, 0, enemy.z);
     root.current.rotation.y = enemy.facing;
@@ -61,6 +79,8 @@ function Dino({ enemy }) {
         if (look === 0) material.emissive.copy(emissive);
       }
     }
+    const near = isNear(enemy);
+    if (near !== rig.near) { rig.near = near; for (const { mesh } of rig.skins) mesh.castShadow = near; }
     const charging = enemy.state === 'charge' && enemy.speed > 0;
     const want = charging ? 'Charge' : { die: 'Die', attack: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
     const action = rig.actions[want];
@@ -74,7 +94,8 @@ function Dino({ enemy }) {
     }
     rig.last = enemy.t;
     action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1)) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : 1);
-    rig.mixer.update(Math.min(delta, 0.1));
+    rig.owed += Math.min(delta, 0.1);
+    if (near || (frame + turn) % 2 === 0) { rig.mixer.update(rig.owed); rig.owed = 0; }
   }, -8.4);
 
   return <group ref={root} scale={spec.scale}><primitive object={rig.model} /></group>;
@@ -88,11 +109,11 @@ function GangTag({ gang, spot }) {
 }
 
 export function Dinos() {
-  useFrame((_, delta) => updateCombat(Math.min(delta, 0.1)), -8.5);
+  useFrame((_, delta) => { updateCombat(Math.min(delta, 0.1)); findReach(); }, -8.5);
   useEffect(() => () => { combat.shots.length = 0; }, []);
   return (
     <>
-      {enemies.map((e, i) => <Dino key={i} enemy={e} />)}
+      {enemies.map((e, i) => <Dino key={i} enemy={e} turn={i} />)}
       {MAP.gangs.map((spot, i) => <GangTag key={i} gang={i} spot={spot} />)}
       <Shots />
       <SkillEffects />

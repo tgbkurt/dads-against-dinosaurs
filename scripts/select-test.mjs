@@ -16,7 +16,7 @@ async function run(size, viewport, query, act, dad, map) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(`${server.resolvedUrls.local[0]}?select&fx=low${query}`, { timeout: 90000 });
-  await page.waitForSelector('.dads button canvas', { timeout: 90000 });
+  await page.waitForSelector('.dads button img', { timeout: 90000 });
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(800);
   await page.screenshot({ path: `screenshots/combat/select-${size}.png` });

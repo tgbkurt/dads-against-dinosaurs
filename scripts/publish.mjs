@@ -43,7 +43,7 @@ try {
     await page.close();
   };
   await Promise.all([
-    check('/?select', '.dads canvas'),
+    check('/?select', '.dads img'),
     ...['trout-lake', 'kitsilano', 'chinatown', 'downtown'].map((m) => check(`/?fx=low&dad=alex&map=${m}`, '.health')),
   ]);
 } catch (e) { failed = e.message; }

@@ -4,15 +4,17 @@ import { CAMERA, DAD, PLAYER } from '../config.js';
 import { game } from '../game/state.js';
 import { combat, DINOS, enemies } from '../game/combat.js';
 import { pickups, progress, stats, UPGRADES } from '../game/progress.js';
+import { dads, partner } from '../game/dads.js';
 import { gates, rewards } from '../game/gates.js';
 import { skills } from '../game/skills.js';
 import { footing, hazard, world } from '../game/world.js';
 import { MAP } from '../level/maps/index.js';
 import { load, loop, play, running } from './engine.js';
-import { BACKGROUND, MUSIC } from './sounds.js';
+import { BACKGROUND, MUSIC, SOUNDS } from './sounds.js';
 
 const yaw = (CAMERA.yawDeg * Math.PI) / 180;
 const HEAR = 30; // metres; nothing further away is heard
+const LOW = 0.3; // share of full health below which the heart is heard
 const STRIDE = 2.1; // metres between two footsteps
 
 /** Where something is heard: further away is quieter, and left on the screen is left. */
@@ -37,7 +39,7 @@ const seenBlasts = new WeakSet(), seenGlobs = new WeakSet(), seenArcs = new Weak
 const was = {
   gates: new Set(), stashes: 0, volley: -1, hurt: -10, dead: false, won: false, grill: 0, joke: 0, dash: -10, ability: -10, cooler: null, boss: null,
   flags: {}, waves: 0, escape: null, job: null, done: 0, xp: 0, level: 1, choices: null, locked: null, owned: 0, menu: false,
-  x: null, z: null, walked: 0, shots: 0, caps: 0, capAt: 0, chirpAt: 0, stepAt: 0, ropeAt: 0, alarmAt: 0, atLocked: false, sandwiches: [],
+  x: null, z: null, walked: 0, shots: 0, caps: 0, capAt: 0, chirpAt: 0, stepAt: 0, ropeAt: 0, alarmAt: 0, beatAt: 0, inVan: false, atLocked: false, sandwiches: [],
 };
 const later = []; // sounds waiting for their moment in game time: {at, name, options}
 const after = (seconds, name, options) => later.push({ at: game.time + seconds, name, options });
@@ -94,6 +96,11 @@ function watchDad() {
   for (const a of combat.arcs) if (!seenArcs.has(a)) { seenArcs.add(a); play('zap', from(a.x, a.z)); }
   if (combat.hurtAt !== was.hurt) { was.hurt = combat.hurtAt; if (!combat.dead) play('dad_hurt', { rate: DAD === 'hank' ? 0.94 : 1.04 }); }
   if (combat.dead && !was.dead) { was.dead = true; play('game_over'); }
+  const health = combat.hp / stats.maxHp;
+  if (health < LOW && !combat.dead && !combat.won && game.time >= was.beatAt) { // faster and louder the closer he is to losing
+    was.beatAt = game.time + 0.6 + 1.2 * health;
+    play('heartbeat', { level: 1 - health });
+  }
 
   if (skills.dashAt !== was.dash) { was.dash = skills.dashAt; play('dash'); }
   if (skills.abilityAt !== was.ability) { was.ability = skills.abilityAt; play(DAD === 'hank' ? 'leaf_blower' : 'cooler_throw'); }
@@ -112,6 +119,52 @@ function watchDad() {
     was.walked = 0;
     play(footing(x, z) < 1 ? 'step_mud' : DAD === 'hank' ? 'dad_step_alex' : 'dad_step_murat', { level: Math.min(1, Math.hypot(game.player.velocity.x, game.player.velocity.z) / PLAYER.speed) });
   }
+}
+
+// The dad who fights beside the player, and what happens to both: going down and being helped up.
+const PARTNER = 0.6; // his skills compared with the player's
+const mate = { volley: -1, hurt: -10, dash: -10, ability: -10, grill: 0, joke: 0, owned: 0, role: null };
+const fallen = new Map(); // dad -> {down, revive, helpAt}
+const since = (key, now) => { const is = now !== undefined && now !== mate[key]; if (is) mate[key] = now; return is; }; // true once per change
+function watchPartner() {
+  for (const d of dads) {
+    const { down = false, revive = 0 } = d.self, { x, z } = d.body.position;
+    let b = fallen.get(d);
+    if (!b) fallen.set(d, b = { down: false, revive: 0, helpAt: 0 });
+    const here = () => { const f = from(x, z); return { ...f, level: Math.max(0.6, f.level) }; }; // also heard from far away
+    if (down && !b.down) { play('dad_down', here()); after(0.25, 'boss_step', here()); }
+    if (!down && b.down && !combat.dead && !combat.won) play('dad_up', here());
+    if (down && revive > b.revive && game.time >= b.helpAt) { b.helpAt = game.time + 3; play('dad_help', here()); }
+    Object.assign(b, { down, revive });
+  }
+  if (!partner?.self.volley) return;
+  const { self, skills: his, build, kind, body } = partner;
+  const here = (more) => { const f = from(body.position.x, body.position.z, more); return { ...f, level: f.level * PARTNER }; };
+  const alex = kind === 'hank';
+  if (since('volley', self.volley.at)) play(alex ? 'partner_shotgun' : 'partner_blast', from(body.position.x, body.position.z));
+  if (since('hurt', self.hurtAt) && !self.down) play('partner_hurt', from(body.position.x, body.position.z, { rate: alex ? 0.94 : 1.04 }));
+  if (since('dash', his.dashAt)) play('dash', here());
+  if (since('ability', his.abilityAt)) play(alex ? 'leaf_blower' : 'cooler_throw', here());
+  if (since('grill', self.grillAt)) play('grill_burst', here());
+  if (since('joke', self.jokeAt)) play('joke_rimshot', here());
+  const owned = Object.values(build.owned ?? {}).reduce((sum, n) => sum + n, 0), role = build.subclass ?? null;
+  if (role !== mate.role && role) play('level_up', { level: 0.5, rate: 0.9 });
+  else if (owned > mate.owned) play('ui_select', { level: 0.5, rate: 1.15 });
+  mate.role = role; mate.owned = owned;
+}
+
+const alight = new WeakSet();
+function watchFire() {
+  let heat = 0;
+  for (const e of enemies) {
+    const on = e.active && e.state !== 'die' && game.time < e.burnUntil;
+    if (!on) { alight.delete(e); continue; }
+    const here = from(e.x, e.z);
+    heat += here.level;
+    if (!alight.has(e)) { alight.add(e); play('ignite', here); }
+  }
+  // one crackle for all of them, louder the more are on fire; in steps, so the volume is not set every frame
+  loop('fire', heat > 0.05 ? 'burning' : null, SOUNDS.burning.gain * Math.ceil(Math.min(1, heat / 4) * 5) / 5, 0.4);
 }
 
 const BLAST = { ice: 'ice_burst', steam: 'steam', water: 'splash', paint: 'splat', fire: 'explosion' };
@@ -154,8 +207,14 @@ function watchFlags() {
     after(0.9, 'wave_horn');
     if (was.waves === MAP.zones.length) after(2.2, 'herd_stampede');
   }
-  if (combat.escape && !was.escape) { was.escape = combat.escape; after(0.8, 'herd_stampede'); after(1.6, 'wave_horn', { rate: 0.85 }); }
-  if (combat.won && !was.won) { was.won = true; play('van_door'); after(0.35, 'van_door', { rate: 1.1 }); after(0.7, 'level_up', { rate: 0.8 }); }
+  if (combat.escape && !was.escape) { was.escape = combat.escape; after(0.8, 'herd_stampede'); after(1.6, 'wave_horn', { rate: 0.85 });
+    const { x: vx, z: vz } = combat.escape, call = { ...from(vx, vz), level: Math.max(0.5, from(vx, vz).level) }; // the minivan calls from where it stands
+    after(2.8, 'van_horn', call); after(3.15, 'van_horn', call);
+  }
+  const inVan = combat.escape?.progress > 0;
+  if (inVan && !was.inVan) play('van_start');
+  was.inVan = inVan;
+  if (combat.won && !was.won) { was.won = true; play('van_door'); after(0.35, 'van_door', { rate: 1.1 }); after(0.7, 'level_up', { rate: 0.8 }); after(1.1, 'van_horn'); after(1.4, 'van_horn'); }
 }
 
 function watchGates() {
@@ -227,7 +286,9 @@ export function watchGame() {
   watchScreens();
   if (game.paused) return;
   watchDad();
+  watchPartner();
   watchDinos();
+  watchFire();
   watchBlasts();
   if (MAP) watchFlags();
   watchGates();

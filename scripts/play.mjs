@@ -28,7 +28,7 @@ const REPORT = `<script>(() => {
   addEventListener('unhandledrejection', (e) => send('ERROR ' + (e.reason?.message || e.reason)));
   const error = console.error; console.error = (...a) => { send('ERROR ' + a.map(String).join(' ').slice(0, 300)); error(...a); };
   const timer = setInterval(() => {
-    if (document.querySelector('.dads canvas')) send('Choose-your-dad screen is ready.');
+    if (document.querySelector('.dads')) send('Choose-your-dad screen is ready.');
     if (document.querySelector('.stage canvas')) { send('Game is running.'); clearInterval(timer); }
   }, 300);
 })()</script>`;

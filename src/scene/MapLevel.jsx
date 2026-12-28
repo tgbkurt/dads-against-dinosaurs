@@ -1,15 +1,16 @@
 // Simple visuals of the rescue maps (flat colours, box buildings) and the flag mechanic.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { game } from '../game/state.js';
-import { FLAG_SECONDS, updateFlags } from '../game/flags.js';
+import { updateFlags } from '../game/flags.js';
 import { addOccluder } from '../game/occluders.js';
 import { Batch } from '../level/geometry.js';
 import { withCutaway } from './materials.js';
 import { Tag } from './Tag.jsx';
+import { Flag } from './Flag.jsx';
 import { PROPS, propUrl } from '../level/maps/props.js';
 import { USE } from '../gfx/look.js';
 import { kindOf, wetGround } from '../gfx/ground.js';
@@ -118,7 +119,10 @@ function Routes({ map }) {
 // Ready-made models: geometry is shared, every placement gets its own copy.
 const prepared = new WeakSet();
 
-export function Prop({ name, x, y = 0, z, rot = 0, scale = 1, cx, cz, w, d }) {
+const nothing = () => {};
+
+/** One model on the map. moves: it stands in a group that moves (barricades); all others are frozen in place. */
+export function Prop({ name, x, y = 0, z, rot = 0, scale = 1, cx, cz, w, d, moves = false }) {
   const { scene } = useGLTF(propUrl(PROPS[name].file));
   const copy = useMemo(() => {
     if (!prepared.has(scene)) {
@@ -141,57 +145,24 @@ export function Prop({ name, x, y = 0, z, rot = 0, scale = 1, cx, cz, w, d }) {
     }
     return scene.clone(true);
   }, [scene]);
+  // three.js works out the place of every object again in every frame; what stands still needs it only once
+  useLayoutEffect(() => {
+    if (moves) return undefined;
+    copy.updateWorldMatrix(true, true);
+    copy.updateMatrixWorld = nothing;
+    return () => { delete copy.updateMatrixWorld; };
+  }, [copy, moves, x, y, z, rot, scale]);
   // what stands on the map can hide the dad (flags have no footprint and are skipped)
   useEffect(() => (w ? addOccluder({ x: cx, z: cz, w, d, y0: y, y1: y + new THREE.Box3().setFromObject(scene).max.y * scale }) : undefined), [scene, cx, cz, w, d, y, scale]);
   return <primitive object={copy} position={[x, y, z]} rotation-y={rot} scale={scale} />;
-}
-
-const RING = { tight: '#ff6a4d', plaza: '#ffd04a' };
-
-function Flag({ zone }) {
-  const cloth = useRef();
-  const fill = useRef();
-  const ring = useRef();
-  const pole = useRef();
-  const planted = useRef();
-  useFrame(() => {
-    const s = game.flags[zone.id];
-    const k = s.progress / FLAG_SECONDS;
-    pole.current.visible = !s.raised;
-    planted.current.visible = s.raised; // once planted, the D.A.D. flag
-    cloth.current.position.y = 1.2 + k * 4.2;
-    cloth.current.rotation.y = Math.sin(game.time * 3 + zone.x) * 0.25;
-    cloth.current.children[0].material.color.set(s.locked ? '#3f4248' : '#b8b2a4');
-    fill.current.scale.setScalar(Math.max(k, 0.001) * zone.r);
-    ring.current.material.color.set(s.raised ? '#4fd673' : s.locked ? '#70737a' : RING[zone.kind]);
-  });
-  return (
-    <group position={[zone.x, 0.12, zone.z]}>
-      <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.03}>
-        <ringGeometry args={[zone.r - 0.35, zone.r, 56]} />
-        <meshBasicMaterial />
-      </mesh>
-      <mesh ref={fill} geometry={disc} position-y={0.02}>
-        <meshBasicMaterial color="#4fd673" transparent opacity={0.35} depthWrite={false} />
-      </mesh>
-      <group ref={pole}>
-        <Prop name="flagPole" x={0} z={0} />
-        <group ref={cloth}>
-          <mesh position={[0.95, 0, 0]} castShadow><boxGeometry args={[1.8, 1.1, 0.06]} /><meshBasicMaterial /></mesh>
-        </group>
-      </group>
-      <group ref={planted} visible={false}>
-        <Prop name="flag" x={0} z={0} scale={1.9} />
-      </group>
-    </group>
-  );
 }
 
 function FlagAt({ zone }) {
   return (
     <>
       <Flag zone={zone} />
-      <Tag text={zone.final ? `★ ${zone.name}` : zone.name} position={[zone.x, 7.4, zone.z]} background={RING[zone.kind]} color="#10141c" />
+      <Prop moves name="flagPole" x={zone.x} y={0.12} z={zone.z} />
+      <Tag text={zone.final ? `★ ${zone.name}` : zone.name} position={[zone.x, 7.4, zone.z]} background="rgba(22, 11, 8, 0.85)" color="#ffc53d" />
     </>
   );
 }

@@ -10,6 +10,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test:mvp": "node scripts/mvp-test.mjs",
     "test:cards": "node scripts/cards-test.mjs",
+    "test:partner": "node scripts/partner-test.mjs",
+    "test:meta": "node scripts/meta-test.mjs",
     "test:gates": "node scripts/gates-test.mjs",
     "test:play": "node scripts/play-through.mjs",
     "test:world": "node scripts/world-test.mjs",

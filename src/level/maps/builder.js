@@ -81,6 +81,24 @@ export function createMap({ id, name, spawn, ground, seed }) {
   map.gang = (x, z) => map.gangs.push({ x, z });
   map.raid = (x, z, dx, dz) => map.raids.push({ x, z, dx, dz });
 
+  // A hedge or fence that steers the player: straight along X or Z, stops walking but not bullets.
+  // map.walls is also what the minimap draws on top of the painted maps.
+  map.walls = [];
+  map.fenceLine = (x0, z0, x1, z1, model = 'dtlBorderHedge') => {
+    const alongX = z0 === z1, from = alongX ? x0 : z0, length = (alongX ? x1 : z1) - from;
+    const wall = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: alongX ? length : 1, d: alongX ? 1 : length };
+    map.walls.push(wall);
+    map.box(wall.x - wall.w / 2, wall.z - wall.d / 2, wall.x + wall.w / 2, wall.z + wall.d / 2, 1.4, '#2f4a33', { hidden: true });
+    const [px0, px1, pz0, pz1] = PROPS[model].box;
+    const n = Math.max(1, Math.round(length / 3)), scale = length / n / (px1 - px0);
+    const mx = ((px0 + px1) / 2) * scale, mz = ((pz0 + pz1) / 2) * scale;
+    for (let i = 0; i < n; i++) {
+      const t = from + (length / n) * (i + 0.5);
+      const cx = alongX ? t : x0, cz = alongX ? z0 : t; // where the middle of the piece goes
+      map.prop(model, cx - (alongX ? mx : mz), cz - (alongX ? mz : -mx), { rot: alongX ? 0 : 90, scale, solid: false });
+    }
+  };
+
   // A barricade across a street that can open. The footprint is what blocks while it is closed.
   // `opens`: the flag that opens it (it stays open). `group`: of the gates in one group only one is closed in a
   // run, the others start open. `slide`: how the models move when it opens, in metres [x, z].

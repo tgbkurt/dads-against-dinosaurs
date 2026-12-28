@@ -22,7 +22,7 @@ function Gate({ gate }) {
   }, -8.3);
   return (
     <group ref={ref}>
-      {gate.models.map((m, i) => <Prop key={i} name={m.name} x={m.x} z={m.z} rot={((m.rot ?? 0) * Math.PI) / 180} scale={m.scale} />)}
+      {gate.models.map((m, i) => <Prop key={i} moves name={m.name} x={m.x} z={m.z} rot={((m.rot ?? 0) * Math.PI) / 180} scale={m.scale} />)}
     </group>
   );
 }

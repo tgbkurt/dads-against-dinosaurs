@@ -10,12 +10,20 @@ const { game } = await server.ssrLoadModule('/src/game/state.js');
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS ' : 'FAIL '} ${name} ${detail}`); };
 const level = () => { progress.xp = p.xpNeed(progress.level); p.checkLevel(); };
-const bad = { repeat: 0, same: 0, lost: 0, back: 0, over: 0, stuck: 0 };
+const bad = { role: 0, repeat: 0, same: 0, lost: 0, back: 0, over: 0, stuck: 0 };
 for (let run = 0; run < 3000; run++) {
   p.resetProgress();
   for (let n = 0; n < 60; n++) {
     level();
     if (!progress.choices) break;
+    if (progress.level === p.SUBCLASS_LEVEL) { // three roles that cannot be steered, and the locked card waits
+      const roles = [...progress.choices], kept = progress.locked;
+      if (roles.length !== 3 || !roles.every((q) => UPGRADES[q].subclass) || p.reroll() || p.banish(roles[0]) || p.lock(roles[0])) bad.role++;
+      const pick = roles[run % 3];
+      if (!p.choose(pick) || progress.subclass !== pick || progress.locked !== kept) bad.role++;
+      continue;
+    }
+    if (progress.choices.some((q) => UPGRADES[q].subclass)) bad.role++;
     for (let i = 0; i < 3; i++) {
       const before = [...progress.choices], what = Math.floor(Math.random() * 4), id = before[Math.floor(Math.random() * before.length)];
       if (what === 0) p.lock(id);
@@ -28,9 +36,10 @@ for (let run = 0; run < 3000; run++) {
     }
     const kept = progress.locked, id = progress.choices[Math.floor(Math.random() * progress.choices.length)];
     if (!p.choose(id) || game.choosing) bad.stuck++;
-    if (kept && kept !== id) { level(); if (!progress.choices?.includes(kept)) bad.lost++; p.choose(progress.choices[0]); }
+    if (kept && kept !== id && progress.level + 1 !== p.SUBCLASS_LEVEL) { level(); if (!progress.choices?.includes(kept)) bad.lost++; p.choose(progress.choices[0]); }
   }
 }
+check('a subclass is offered once, at its level', !bad.role, bad.role);
 check('no card twice or unknown', !bad.repeat, bad.repeat);
 check('a reroll brings other cards', !bad.same, bad.same);
 check('a locked card stays', !bad.lost, bad.lost);

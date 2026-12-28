@@ -17,7 +17,7 @@ async function open(query) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
-  await page.goto(`${base}?${query}`, { timeout: 180000 });
+  await page.goto(`${base}?partner=0&${query}`, { timeout: 180000 });
   await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 });
   await page.evaluate(async () => {
     window.__world = await import('/src/game/world.js');
@@ -80,12 +80,19 @@ for (const map of ['trout-lake', 'kitsilano', 'downtown', 'chinatown']) {
 
   if (map === 'downtown') {
     // aiming by hand: the dad looks at the mouse and leaves the dinosaur behind him alone
-    await page.evaluate(() => {
+    // The gun alone is measured: the cards from the side jobs (a grill, burns) and the steam vent he stands on hit all around.
+    const cards = await page.evaluate(async () => {
+      const { resetProgress } = await import('/src/game/progress.js');
+      const had = Object.keys(window.__dad.progress.owned);
       window.__clear();
+      resetProgress();
+      for (const v of window.__world.vents) v.next = Infinity;
       const { enemies, stats, game } = window.__dad, { x, z } = game.player.position;
       stats.damage = 5;
       const put = (i, dx, dz) => Object.assign(enemies.filter((e) => e.type === 'raptor')[i], { active: true, state: 'chase', stun: 1e9, hp: 500, t: 0, gang: -1, elite: false, pushX: 0, pushZ: 0, x: x + dx, z: z + dz });
       window.__right = put(0, 1.9, -1.9); window.__left = put(1, -1.3, 1.3); // left is closer
+      for (const e of [window.__left, window.__right]) Object.assign(e, { burnUntil: 0, chillUntil: 0 });
+      return had;
     });
     const auto = await until(page, () => window.__left.hp < 500);
     check('automatic aim takes the nearest', auto);
@@ -95,7 +102,7 @@ for (const map of ['trout-lake', 'kitsilano', 'downtown', 'chinatown']) {
     const before = await page.evaluate(() => [window.__left.hp, window.__right.hp, window.__settings.settings.manualAim]);
     await page.waitForTimeout(1200);
     const after = await page.evaluate(() => [window.__left.hp, window.__right.hp, window.__dad.game.player.heading]);
-    check('T: the gun follows the mouse', before[2] && after[0] === before[0] && after[1] < before[1], JSON.stringify([before, after]));
+    check('T: the gun follows the mouse', before[2] && after[0] === before[0] && after[1] < before[1], JSON.stringify([before, after, { cardsBefore: cards }]));
     await page.keyboard.press('t');
     check('T again: back to automatic', await page.evaluate(() => !window.__settings.settings.manualAim));
     check('settings are remembered', await page.evaluate(() => { window.__settings.setSetting('effects', 0.3); return JSON.parse(localStorage.getItem('dad:settings')).effects === 0.3; }));

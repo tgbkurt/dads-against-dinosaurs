@@ -1,8 +1,7 @@
 // What the player triggers himself: the dash and one ability per dad. Numbers to tune are at the top.
-import { DAD } from '../config.js';
 import { game } from './state.js';
 import { take } from './input.js';
-import { stats } from './progress.js';
+import { dads, lead } from './dads.js';
 import { around, chill, combat, DINOS, enemies, hit, stun } from './combat.js';
 
 // safe: seconds without damage, a little longer than the dash itself
@@ -12,24 +11,27 @@ export const ABILITIES = {
   hank: { id: 'blower', name: 'Leaf Blower', text: 'Blows everything in front of you away', cooldown: 9, range: 8, angle: 0.85, damage: 14, push: 34, stun: 1.1 },
   jerry: { id: 'cooler', name: 'Ice Cooler', text: 'Throws a cooler that bursts and chills a whole pack', cooldown: 10, range: 12, radius: 3.6, damage: 45, chill: 3.5, flight: 0.45 },
 };
-export const ability = ABILITIES[DAD];
+for (const d of dads) d.ability = ABILITIES[d.kind];
+export const { ability } = lead; // of the dad the player picked, like `skills`; the partner has his own (dads.js)
+lead.input.take = take; // his dash and ability come from the keys
 
-export const skills = {
+const fresh = () => ({
   dashAt: -10, dashLeft: 0, dashX: 0, dashZ: 0, nextDash: 0, safeUntil: -10,
   abilityAt: -10, abilityAngle: 0, nextAbility: 0,
   cooler: null, // in the air: {x0, z0, x, z, at, land}
-};
+});
+export const skills = Object.assign(lead.skills, fresh());
 
 export function resetSkills() {
-  Object.assign(skills, { dashAt: -10, dashLeft: 0, nextDash: 0, safeUntil: -10, abilityAt: -10, nextAbility: 0, cooler: null });
+  for (const d of dads) Object.assign(d.skills, fresh());
 }
 
-export const untouchable = () => game.time < skills.safeUntil;
+export const untouchable = ({ skills }) => game.time < skills.safeUntil;
 
 /** Starts a dash if the player asked for one: where he walks, or where he looks when standing. */
-export function updateDash(direction) {
-  if (combat.dead || combat.won || game.time < skills.nextDash || !take('dash')) return;
-  const { heading } = game.player, walking = direction.lengthSq() > 0;
+export function updateDash({ skills, stats, input, self, body: { heading } }) {
+  if (self.down || combat.dead || combat.won || game.time < skills.nextDash || !input.take('dash')) return;
+  const direction = input.move, walking = direction.lengthSq() > 0;
   skills.dashX = walking ? direction.x : Math.sin(heading);
   skills.dashZ = walking ? direction.z : Math.cos(heading);
   skills.dashAt = game.time;
@@ -38,9 +40,8 @@ export function updateDash(direction) {
   skills.nextDash = game.time + DASH.cooldown * stats.dash;
 }
 
-function blow(px, pz) {
-  const { target } = combat;
-  const angle = target ? Math.atan2(target.x - px, target.z - pz) : game.player.heading;
+function blow({ skills, stats, ability, self: { target }, body }, px, pz) {
+  const angle = target ? Math.atan2(target.x - px, target.z - pz) : body.heading;
   const ahead = (x, z) => Math.cos(Math.atan2(x - px, z - pz) - angle) > Math.cos(ability.angle);
   skills.abilityAngle = angle;
   around(px, pz, ability.range, (e) => {
@@ -52,9 +53,8 @@ function blow(px, pz) {
 }
 
 // Thrown at the spot within reach where it catches the most dinosaurs.
-function throwCooler(px, pz) {
+function throwCooler({ skills, ability, body: { heading } }, px, pz) {
   let best = 0;
-  const { heading } = game.player;
   let x = px + Math.sin(heading) * 6, z = pz + Math.cos(heading) * 6;
   for (const e of enemies) {
     if (!e.active || e.state === 'die' || Math.hypot(e.x - px, e.z - pz) > ability.range) continue;
@@ -65,7 +65,20 @@ function throwCooler(px, pz) {
   skills.cooler = { x0: px, z0: pz, x, z, at: game.time, land: game.time + ability.flight };
 }
 
-export function updateAbility(px, pz) {
+// The coach runs right through them: each dinosaur is hit once per dash.
+export const TACKLE = { radius: 1.8, damage: 22, push: 3, stun: 1 };
+function tackle({ skills }, px, pz) {
+  around(px, pz, TACKLE.radius, (e) => {
+    if (e.tackledAt === skills.dashAt) return;
+    e.tackledAt = skills.dashAt;
+    stun(e, TACKLE.stun);
+    hit(e, TACKLE.damage, TACKLE.push);
+  });
+}
+
+export function updateAbility(d) {
+  const { skills, stats, ability, input, body: { position: { x: px, z: pz } } } = d;
+  if (stats.tackle && skills.dashLeft > 0) tackle(d, px, pz);
   const { cooler } = skills;
   if (cooler && game.time >= cooler.land) {
     skills.cooler = null;
@@ -75,9 +88,9 @@ export function updateAbility(px, pz) {
       chill(e, ability.chill);
     });
   }
-  if (combat.won || game.time < skills.nextAbility || !take('ability')) return;
+  if (combat.won || d.self.down || game.time < skills.nextAbility || !input.take('ability')) return;
   skills.abilityAt = game.time;
   skills.nextAbility = game.time + ability.cooldown * stats.haste;
-  if (ability.id === 'blower') blow(px, pz);
-  else throwCooler(px, pz);
+  if (ability.id === 'blower') blow(d, px, pz);
+  else throwCooler(d, px, pz);
 }

@@ -1,0 +1,698 @@
+{
+ "version": 1,
+ "lines": [
+  {
+   "id": "down_alex_1",
+   "trigger": "down",
+   "speaker": "Alex",
+   "text": "Go on. I’ll just lie here."
+  },
+  {
+   "id": "down_alex_2",
+   "trigger": "down",
+   "speaker": "Alex",
+   "text": "I’m not down. I’m resting my eyes."
+  },
+  {
+   "id": "down_alex_3",
+   "trigger": "down",
+   "speaker": "Alex",
+   "text": "Tell my couch I love it."
+  },
+  {
+   "id": "down_murat_1",
+   "trigger": "down",
+   "speaker": "Murat",
+   "text": "I’m fine. I live here now."
+  },
+  {
+   "id": "down_murat_2",
+   "trigger": "down",
+   "speaker": "Murat",
+   "text": "Something clicked. It wasn’t the gun."
+  },
+  {
+   "id": "down_murat_3",
+   "trigger": "down",
+   "speaker": "Murat",
+   "text": "The ground is surprisingly comfortable."
+  },
+  {
+   "id": "partner_down_alex_1",
+   "trigger": "partner_down",
+   "speaker": "Alex",
+   "text": "Murat’s down! I’m coming!"
+  },
+  {
+   "id": "partner_down_alex_2",
+   "trigger": "partner_down",
+   "speaker": "Alex",
+   "text": "No naps on duty, Murat!"
+  },
+  {
+   "id": "partner_down_alex_3",
+   "trigger": "partner_down",
+   "speaker": "Alex",
+   "text": "Hang on, science guy!"
+  },
+  {
+   "id": "partner_down_murat_1",
+   "trigger": "partner_down",
+   "speaker": "Murat",
+   "text": "Alex is down! Coming!"
+  },
+  {
+   "id": "partner_down_murat_2",
+   "trigger": "partner_down",
+   "speaker": "Murat",
+   "text": "Alex! It’s not bedtime yet!"
+  },
+  {
+   "id": "partner_down_murat_3",
+   "trigger": "partner_down",
+   "speaker": "Murat",
+   "text": "Stay there! Well. Obviously."
+  },
+  {
+   "id": "reviving_alex_1",
+   "trigger": "reviving",
+   "speaker": "Alex",
+   "text": "Up you get. Lift with the legs."
+  },
+  {
+   "id": "reviving_alex_2",
+   "trigger": "reviving",
+   "speaker": "Alex",
+   "text": "On three. One, two, ow."
+  },
+  {
+   "id": "reviving_alex_3",
+   "trigger": "reviving",
+   "speaker": "Alex",
+   "text": "Come on. The couch is that way."
+  },
+  {
+   "id": "reviving_murat_1",
+   "trigger": "reviving",
+   "speaker": "Murat",
+   "text": "Easy. Bend your knees."
+  },
+  {
+   "id": "reviving_murat_2",
+   "trigger": "reviving",
+   "speaker": "Murat",
+   "text": "Don’t twist. Whatever you do."
+  },
+  {
+   "id": "reviving_murat_3",
+   "trigger": "reviving",
+   "speaker": "Murat",
+   "text": "I stretched for this. Hold still."
+  },
+  {
+   "id": "revived_alex_1",
+   "trigger": "revived",
+   "speaker": "Alex",
+   "text": "Never happened. Clear?"
+  },
+  {
+   "id": "revived_alex_2",
+   "trigger": "revived",
+   "speaker": "Alex",
+   "text": "Good as new. Don’t touch my back."
+  },
+  {
+   "id": "revived_alex_3",
+   "trigger": "revived",
+   "speaker": "Alex",
+   "text": "We don’t tell Pops about this."
+  },
+  {
+   "id": "revived_murat_1",
+   "trigger": "revived",
+   "speaker": "Murat",
+   "text": "Thanks. My glasses survived too."
+  },
+  {
+   "id": "revived_murat_2",
+   "trigger": "revived",
+   "speaker": "Murat",
+   "text": "I’m up. Most of me is up."
+  },
+  {
+   "id": "revived_murat_3",
+   "trigger": "revived",
+   "speaker": "Murat",
+   "text": "Everything hurts, but in order."
+  },
+  {
+   "id": "pick_card_alex_1",
+   "trigger": "pick_card",
+   "speaker": "Alex",
+   "text": "This one. I didn’t read it."
+  },
+  {
+   "id": "pick_card_alex_2",
+   "trigger": "pick_card",
+   "speaker": "Alex",
+   "text": "Ooh. Mine."
+  },
+  {
+   "id": "pick_card_alex_3",
+   "trigger": "pick_card",
+   "speaker": "Alex",
+   "text": "No manual? Perfect."
+  },
+  {
+   "id": "pick_card_murat_1",
+   "trigger": "pick_card",
+   "speaker": "Murat",
+   "text": "I read the whole card. Twice."
+  },
+  {
+   "id": "pick_card_murat_2",
+   "trigger": "pick_card",
+   "speaker": "Murat",
+   "text": "Statistically, this one."
+  },
+  {
+   "id": "pick_card_murat_3",
+   "trigger": "pick_card",
+   "speaker": "Murat",
+   "text": "It comes with instructions. Lovely."
+  },
+  {
+   "id": "pick_role_alex_1",
+   "trigger": "pick_role",
+   "speaker": "Alex",
+   "text": "Finally, a promotion."
+  },
+  {
+   "id": "pick_role_alex_2",
+   "trigger": "pick_role",
+   "speaker": "Alex",
+   "text": "Same pay, right? None?"
+  },
+  {
+   "id": "pick_role_murat_1",
+   "trigger": "pick_role",
+   "speaker": "Murat",
+   "text": "I’d like this on a business card."
+  },
+  {
+   "id": "pick_role_murat_2",
+   "trigger": "pick_role",
+   "speaker": "Murat",
+   "text": "A specialist. My mother will be proud."
+  },
+  {
+   "id": "special_alex_1",
+   "trigger": "special",
+   "speaker": "Alex",
+   "text": "Stand back! Dad’s got this!"
+  },
+  {
+   "id": "special_alex_2",
+   "trigger": "special",
+   "speaker": "Alex",
+   "text": "Watch and learn!"
+  },
+  {
+   "id": "special_alex_3",
+   "trigger": "special",
+   "speaker": "Alex",
+   "text": "This is how we did it in ’93!"
+  },
+  {
+   "id": "special_murat_1",
+   "trigger": "special",
+   "speaker": "Murat",
+   "text": "I’ve been testing this in the garage!"
+  },
+  {
+   "id": "special_murat_2",
+   "trigger": "special",
+   "speaker": "Murat",
+   "text": "Please stand behind the science!"
+  },
+  {
+   "id": "special_murat_3",
+   "trigger": "special",
+   "speaker": "Murat",
+   "text": "It’s perfectly safe! Mostly!"
+  },
+  {
+   "id": "warn_attack_alex_1",
+   "trigger": "warn_attack",
+   "speaker": "Alex",
+   "text": "Move! Big one!"
+  },
+  {
+   "id": "warn_attack_alex_2",
+   "trigger": "warn_attack",
+   "speaker": "Alex",
+   "text": "Incoming! Not the knees!"
+  },
+  {
+   "id": "warn_attack_alex_3",
+   "trigger": "warn_attack",
+   "speaker": "Alex",
+   "text": "Out of the way! Now!"
+  },
+  {
+   "id": "warn_attack_murat_1",
+   "trigger": "warn_attack",
+   "speaker": "Murat",
+   "text": "Red zone! Get out of it!"
+  },
+  {
+   "id": "warn_attack_murat_2",
+   "trigger": "warn_attack",
+   "speaker": "Murat",
+   "text": "Move! I’ve done the maths!"
+  },
+  {
+   "id": "warn_attack_murat_3",
+   "trigger": "warn_attack",
+   "speaker": "Murat",
+   "text": "Watch out! Left! Your other left!"
+  },
+  {
+   "id": "gang_ahead_alex_1",
+   "trigger": "gang_ahead",
+   "speaker": "Alex",
+   "text": "Gang ahead. Look casual."
+  },
+  {
+   "id": "gang_ahead_alex_2",
+   "trigger": "gang_ahead",
+   "speaker": "Alex",
+   "text": "They’re blocking the whole street."
+  },
+  {
+   "id": "gang_ahead_alex_3",
+   "trigger": "gang_ahead",
+   "speaker": "Alex",
+   "text": "I’ll say hello. Loudly."
+  },
+  {
+   "id": "gang_ahead_murat_1",
+   "trigger": "gang_ahead",
+   "speaker": "Murat",
+   "text": "They’re on shift. All of them."
+  },
+  {
+   "id": "gang_ahead_murat_2",
+   "trigger": "gang_ahead",
+   "speaker": "Murat",
+   "text": "I count a lot. Then I stopped."
+  },
+  {
+   "id": "gang_ahead_murat_3",
+   "trigger": "gang_ahead",
+   "speaker": "Murat",
+   "text": "We could go around. We won’t, will we?"
+  },
+  {
+   "id": "small_wave_alex_1",
+   "trigger": "small_wave",
+   "speaker": "Alex",
+   "text": "Just a few. Warm-up."
+  },
+  {
+   "id": "small_wave_alex_2",
+   "trigger": "small_wave",
+   "speaker": "Alex",
+   "text": "More of them. Keep walking."
+  },
+  {
+   "id": "small_wave_alex_3",
+   "trigger": "small_wave",
+   "speaker": "Alex",
+   "text": "Don’t stop, we’ll lose the parking."
+  },
+  {
+   "id": "small_wave_murat_1",
+   "trigger": "small_wave",
+   "speaker": "Murat",
+   "text": "Behind us! And beside us!"
+  },
+  {
+   "id": "small_wave_murat_2",
+   "trigger": "small_wave",
+   "speaker": "Murat",
+   "text": "A small group. Relatively."
+  },
+  {
+   "id": "small_wave_murat_3",
+   "trigger": "small_wave",
+   "speaker": "Murat",
+   "text": "Do they ever go home?"
+  },
+  {
+   "id": "flag_wave_alex_1",
+   "trigger": "flag_wave",
+   "speaker": "Alex",
+   "text": "Nobody touches the flag!"
+  },
+  {
+   "id": "flag_wave_alex_2",
+   "trigger": "flag_wave",
+   "speaker": "Alex",
+   "text": "Is it done? Is it done now?"
+  },
+  {
+   "id": "flag_wave_alex_3",
+   "trigger": "flag_wave",
+   "speaker": "Alex",
+   "text": "I take left, you take the rest!"
+  },
+  {
+   "id": "flag_wave_murat_1",
+   "trigger": "flag_wave",
+   "speaker": "Murat",
+   "text": "It’s connecting! Keep them off!"
+  },
+  {
+   "id": "flag_wave_murat_2",
+   "trigger": "flag_wave",
+   "speaker": "Murat",
+   "text": "Don’t look at it! It gets shy!"
+  },
+  {
+   "id": "flag_wave_murat_3",
+   "trigger": "flag_wave",
+   "speaker": "Murat",
+   "text": "Worst Wi-Fi in the city!"
+  },
+  {
+   "id": "stay_close_alex_1",
+   "trigger": "stay_close",
+   "speaker": "Alex",
+   "text": "Wait up! My knees!"
+  },
+  {
+   "id": "stay_close_alex_2",
+   "trigger": "stay_close",
+   "speaker": "Alex",
+   "text": "Buddy system, remember?"
+  },
+  {
+   "id": "stay_close_murat_1",
+   "trigger": "stay_close",
+   "speaker": "Murat",
+   "text": "Not so far! You have the snacks!"
+  },
+  {
+   "id": "stay_close_murat_2",
+   "trigger": "stay_close",
+   "speaker": "Murat",
+   "text": "Slow down, I’m tying my shoe!"
+  },
+  {
+   "id": "pops_partner_down_1",
+   "trigger": "pops_partner_down",
+   "speaker": "Pops",
+   "text": "Boys, one of you is lying down. Fix that.",
+   "channel": "radio"
+  },
+  {
+   "id": "pops_partner_down_2",
+   "trigger": "pops_partner_down",
+   "speaker": "Pops",
+   "text": "Go stand next to him. It helps.",
+   "channel": "radio"
+  },
+  {
+   "id": "pops_boss_flag_1",
+   "trigger": "pops_boss_flag",
+   "speaker": "Pops",
+   "text": "That flag won’t connect until the boss is out.",
+   "channel": "radio"
+  },
+  {
+   "id": "pops_boss_flag_2",
+   "trigger": "pops_boss_flag",
+   "speaker": "Pops",
+   "text": "Boss first, boys. Then the flag.",
+   "channel": "radio"
+  },
+  {
+   "id": "pops_finale_1",
+   "trigger": "pops_finale",
+   "speaker": "Pops",
+   "text": "I’m on the old channel. She can’t hear me.",
+   "channel": "radio"
+  }
+ ],
+ "exchanges": [
+  {
+   "id": "boss_gary_1",
+   "trigger": "boss_arrive",
+   "boss": "gary",
+   "lines": [
+    {
+     "speaker": "Gary",
+     "text": "This spot is reserved."
+    },
+    {
+     "speaker": "Alex",
+     "text": "For who?"
+    },
+    {
+     "speaker": "Gary",
+     "text": "For nobody. That’s the point."
+    }
+   ]
+  },
+  {
+   "id": "boss_gary_2",
+   "trigger": "boss_arrive",
+   "boss": "gary",
+   "lines": [
+    {
+     "speaker": "Gary",
+     "text": "No flags without a permit."
+    },
+    {
+     "speaker": "Murat",
+     "text": "Where do we get a permit?"
+    },
+    {
+     "speaker": "Gary",
+     "text": "Closed. Opens never."
+    }
+   ]
+  },
+  {
+   "id": "boss_linda_1",
+   "trigger": "boss_arrive",
+   "boss": "linda",
+   "lines": [
+    {
+     "speaker": "Linda",
+     "text": "This pier is a no-flag zone."
+    },
+    {
+     "speaker": "Alex",
+     "text": "Says who?"
+    },
+    {
+     "speaker": "Linda",
+     "text": "The sign. I made it myself."
+    }
+   ]
+  },
+  {
+   "id": "boss_linda_2",
+   "trigger": "boss_arrive",
+   "boss": "linda",
+   "lines": [
+    {
+     "speaker": "Linda",
+     "text": "Smile. This one is for your file."
+    },
+    {
+     "speaker": "Murat",
+     "text": "I blinked. Can we do it again?"
+    },
+    {
+     "speaker": "Alex",
+     "text": "Murat!"
+    }
+   ]
+  },
+  {
+   "id": "boss_rex_1",
+   "trigger": "boss_arrive",
+   "boss": "rex",
+   "lines": [
+    {
+     "speaker": "Ms. Rex",
+     "text": "You are late, gentlemen."
+    },
+    {
+     "speaker": "Alex",
+     "text": "We have kids."
+    },
+    {
+     "speaker": "Ms. Rex",
+     "text": "So do I."
+    }
+   ]
+  },
+  {
+   "id": "boss_rex_2",
+   "trigger": "boss_arrive",
+   "boss": "rex",
+   "lines": [
+    {
+     "speaker": "Ms. Rex",
+     "text": "You look tired."
+    },
+    {
+     "speaker": "Murat",
+     "text": "We’ve been tired for five years."
+    },
+    {
+     "speaker": "Ms. Rex",
+     "text": "Amateurs."
+    }
+   ]
+  },
+  {
+   "id": "boss_kevin_1",
+   "trigger": "boss_arrive",
+   "boss": "kevin",
+   "lines": [
+    {
+     "speaker": "Kevin",
+     "text": "I’m in charge here. We voted."
+    },
+    {
+     "speaker": "Murat",
+     "text": "Who voted?"
+    },
+    {
+     "speaker": "Kevin",
+     "text": "Me. It was very close."
+    }
+   ]
+  },
+  {
+   "id": "boss_kevin_2",
+   "trigger": "boss_arrive",
+   "boss": "kevin",
+   "lines": [
+    {
+     "speaker": "Kevin",
+     "text": "I move that you leave."
+    },
+    {
+     "speaker": "Alex",
+     "text": "Denied."
+    },
+    {
+     "speaker": "Kevin",
+     "text": "You can do that?"
+    }
+   ]
+  },
+  {
+   "id": "quiet_1",
+   "trigger": "quiet",
+   "lines": [
+    {
+     "speaker": "Alex",
+     "text": "What did you tell your wife?"
+    },
+    {
+     "speaker": "Murat",
+     "text": "Milk. You?"
+    },
+    {
+     "speaker": "Alex",
+     "text": "Also milk."
+    }
+   ]
+  },
+  {
+   "id": "quiet_2",
+   "trigger": "quiet",
+   "lines": [
+    {
+     "speaker": "Murat",
+     "text": "Did you lock the van?"
+    },
+    {
+     "speaker": "Alex",
+     "text": "Did you?"
+    },
+    {
+     "speaker": "Murat",
+     "text": "Let’s not talk about the van."
+    }
+   ]
+  },
+  {
+   "id": "quiet_3",
+   "trigger": "quiet",
+   "lines": [
+    {
+     "speaker": "Alex",
+     "text": "Hear that?"
+    },
+    {
+     "speaker": "Murat",
+     "text": "I don’t hear anything."
+    },
+    {
+     "speaker": "Alex",
+     "text": "Exactly. Beautiful."
+    }
+   ]
+  },
+  {
+   "id": "quiet_4",
+   "trigger": "quiet",
+   "lines": [
+    {
+     "speaker": "Murat",
+     "text": "Is it normal that my son takes sausages to bed?"
+    },
+    {
+     "speaker": "Alex",
+     "text": "Mine too. Must be a phase."
+    }
+   ]
+  },
+  {
+   "id": "quiet_5",
+   "trigger": "quiet",
+   "lines": [
+    {
+     "speaker": "Alex",
+     "text": "When this is over, I’m sitting down."
+    },
+    {
+     "speaker": "Murat",
+     "text": "You said that yesterday."
+    }
+   ]
+  },
+  {
+   "id": "quiet_6",
+   "trigger": "quiet",
+   "lines": [
+    {
+     "speaker": "Murat",
+     "text": "What time is it?"
+    },
+    {
+     "speaker": "Alex",
+     "text": "Don’t look. It’s easier that way."
+    }
+   ]
+  }
+ ]
+}

@@ -50,9 +50,12 @@ const run = async (map, dad) => {
   const played = await page.evaluate(async () => {
     const { game, combat, enemies, stats, progress, pickups, takeUpgrade } = window.__dad;
     const { skills } = await import('/src/game/skills.js'), { world, hazard } = await import('/src/game/world.js'), { choose } = await import('/src/game/progress.js'), { gates, rewards } = await import('/src/game/gates.js');
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), { x, z } = game.player.position;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const wait = async (ms) => { await new Promise((r) => setTimeout(r, ms)); for (let i = 0; i < 3; i++) await frame(); }; // also three frames, in case the page stalled
+    const { x, z } = game.player.position;
     const heal = setInterval(() => { combat.hp = 100; combat.trickleAt = Infinity; world.nextJob = Infinity; }, 30);
-    stats.damage = 0; combat.queue.length = 0;
+    for (const { stats: s } of window.__dad.dads) Object.assign(s, { damage: 0, push: 0 }); // a pushed runner never arrives
+    combat.queue.length = 0;
     for (const e of enemies) Object.assign(e, { active: false, state: 'off' });
     const put = (type, d, more) => {
       const e = enemies.find((q) => !q.active && q.type === type);
@@ -92,15 +95,41 @@ const run = async (map, dad) => {
     combat.started.add(zone); game.flags[zone].progress = 0.5; await wait(1200); game.flags[zone].raised = true; await wait(300);
     combat.hurtAt = game.time; await wait(200);
     clearInterval(heal);
-    return { ...window.__audio.audio.played, gates: gates.length, rewards: rewards.length, bossTrack, mapTrack, alarm, boss };
+    // on fire, low health, the way home (radius 0: the van starts but never leaves, a win would end the map)
+    enemies.forEach(kill); await wait(300); // the fire upgrade may have lit one
+    const cold = !window.__audio.audio.loops.fire, torch = put('pachy', 4); torch.burnUntil = game.time + 9; await wait(500);
+    const fire = window.__audio.audio.loops.fire; kill(torch); await wait(200);
+    const fireOut = !window.__audio.audio.loops.fire;
+    combat.hp = 20; await wait(300); combat.hp = 100;
+    combat.escape = { x, z, r: 0, name: 'x', progress: 0.9, since: game.time }; await wait(3500);
+    const engine = window.__audio.audio.played.van_start; combat.escape = null; combat.hp = 100;
+    // the second dad; he only counts once the game drives him, so his state is written here
+    const { partner, freshSelf } = await import('/src/game/dads.js');
+    const count = () => ({ ...window.__audio.audio.played }), b0 = count();
+    if (partner) {
+      if (!partner.self.volley) Object.assign(partner.self, freshSelf());
+      partner.body.position.set(x + 2, 0, z); await wait(200);
+      const p = partner.self;
+      p.volley = { at: game.time, angle: 0, hits: [] }; p.hurtAt = game.time; await wait(150);
+      partner.skills.dashAt = partner.skills.abilityAt = game.time; await wait(150);
+      partner.build.owned = { ...partner.build.owned, hands: 9 }; await wait(150);
+      p.down = true; await wait(400); p.revive = 0.3; await wait(100); p.revive = 0.6; await wait(200); p.down = false; p.revive = 0; await wait(300);
+    }
+    const b1 = count();
+    const mate = partner && ['dash', partner.kind === 'hank' ? 'partner_shotgun' : 'partner_blast', partner.kind === 'hank' ? 'leaf_blower' : 'cooler_throw', 'partner_hurt', 'ui_select', 'dad_down', 'dad_help', 'dad_up'].filter((n) => !((b1[n] ?? 0) > (b0[n] ?? 0)));
+    return { mate, cold, fire, fireOut, engine, ...window.__audio.audio.played, gates: gates.length, rewards: rewards.length, bossTrack, mapTrack, alarm, boss };
   });
   const want = [dad === 'alex' ? 'alex_shotgun_fire' : 'murat_blast_fire', 'hit_small', 'hit_heavy', 'compy_chirp', 'compy_die', 'raptor_attack', 'raptor_die', 'pachy_grunt', 'pachy_die', 'spit', 'splat', 'boil', 'explosion', 'caller',
     `${played.boss}_roar`, `${played.boss}_attack`, `${played.boss}_die`, 'dash', dad === 'alex' ? 'leaf_blower' : 'cooler_throw', 'grill_burst', 'joke_rimshot', 'joke_crickets', 'sandal_smack', 'zap', 'ice_burst', 'steam', 'splash',
-    'pickup_cap', 'pickup_sandwich', 'level_up', 'ui_select', 'ui_open', 'ui_close', 'flag_start', 'flag_rope', 'flag_raised', 'monitor_squeal', 'wave_horn', 'dad_hurt', ...(map === 'trout-lake' ? [] : ['rumble']), ...(played.gates ? ['gate'] : []), ...(played.rewards ? ['stash'] : [])];
+    'pickup_cap', 'pickup_sandwich', 'level_up', 'ui_select', 'ui_open', 'ui_close', 'flag_start', 'flag_rope', 'flag_raised', 'monitor_squeal', 'wave_horn', 'dad_hurt', 'ignite', 'heartbeat', 'van_start', 'van_horn', ...(map === 'trout-lake' ? [] : ['rumble']), ...(played.gates ? ['gate'] : []), ...(played.rewards ? ['stash'] : [])];
   const silent = want.filter((name) => !played[name]);
   check(`${label} every event is heard`, !silent.length, silent.length ? `without sound: ${silent.join(', ')}` : `${want.length} sounds`);
   check(`${label} boss music and back`, played.bossTrack === 'music_boss' && played.mapTrack === MUSIC[map].stem, `${played.bossTrack}, ${played.mapTrack}`);
   check(`${label} the car alarm runs with its job`, played.alarm === 'car_alarm_1' && !(await page.evaluate(() => window.__audio.audio.loops.alarm)));
+
+  check(`${label} the fire crackles only while something burns`, played.cold && played.fire === 'burning' && played.fireOut, `before: ${played.cold ? 'silent' : 'on'}, burning: ${played.fire}, after: ${played.fireOut ? 'silent' : 'on'}`);
+
+  check(`${label} the second dad is heard`, played.mate && !played.mate.length, played.mate?.length ? `without sound: ${played.mate.join(', ')}` : played.mate ? '' : 'there is no second dad');
 
   await page.keyboard.press('Escape'); await page.waitForSelector('.settings'); await page.waitForTimeout(300);
   const settingsQuiet = await page.evaluate(() => window.__audio.audio.quiet);

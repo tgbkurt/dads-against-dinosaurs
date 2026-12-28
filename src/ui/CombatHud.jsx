@@ -3,17 +3,22 @@ import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
 import { combat, contested, DINOS } from '../game/combat.js';
+import { dads } from '../game/dads.js';
 import { rewards } from '../game/gates.js';
 import { FLAG_SECONDS } from '../game/flags.js';
 import { MAP } from '../level/maps/index.js';
+import { Earned, MetaButtons } from './Meta.jsx';
 import { changeDadLink } from './DadSelect.jsx';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
 import { press } from '../game/input.js';
 import { ability, DASH, skills } from '../game/skills.js';
+import { current } from '../game/dialogue/say.js';
 import { settings } from '../game/settings.js';
 import { world } from '../game/world.js';
+import { Bubble, coversMark, newestJoke } from './hud/Bubble.jsx';
 import { EdgeArrows } from './hud/EdgeArrows.jsx';
 import { Icon } from './hud/Icon.jsx';
+import { DownCall, Partner } from './hud/Partner.jsx';
 import { MiniMap } from './hud/MiniMap.jsx';
 import { createRadio } from './hud/radio.js';
 import { face, JOB } from './hud/faces.js';
@@ -92,7 +97,7 @@ function Skills() {
 }
 
 function Banner() {
-  if (game.time >= combat.messageUntil || !combat.message) return null;
+  if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message)) return null; // DownCall says that
   const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
   const safe = /safe/i.test(main), good = safe || /done|found/i.test(main);
   return <div key={combat.message} className={`banner${good ? ' good' : ''}`}>{safe ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
@@ -110,6 +115,7 @@ const clock = () => `${Math.floor(game.time / 60)}:${String(Math.floor(game.time
 
 function End() {
   const { won } = combat;
+  const [open, setOpen] = useState(null); // The Garage or the goals, on top of this screen
   const [time] = useState(clock); // the game's clock keeps running behind this screen
   return (
     <div className="end">
@@ -122,7 +128,9 @@ function End() {
         <span><b>{time}</b>minutes</span>
         <span><b>{MAP.zones.filter((z) => game.flags[z.id].raised).length}/{MAP.zones.length}</b>flags</span>
       </div>
+      <Earned />
       <button type="button" className="ribbon" autoFocus onClick={() => window.location.reload()}>{won ? 'Play again' : 'Try again'}</button>
+      <MetaButtons open={open} setOpen={setOpen} />
       <a href={changeDadLink()}>Change dad</a>
     </div>
   );
@@ -132,6 +140,7 @@ export function CombatHud() {
   const [, tick] = useState(0);
   const radio = useRef(null);
   const line = useRef(null);
+  const lost = useRef(null); // the text of a bubble that has no place on the screen
   radio.current ??= createRadio();
   useEffect(() => {
     const timer = setInterval(() => { line.current = radio.current(); tick((n) => n + 1); }, 100);
@@ -151,13 +160,14 @@ export function CombatHud() {
   const stash = rewards.find((r) => !r.taken && Math.hypot(game.player.position.x - r.x, game.player.position.z - r.z) < 3);
   const filled = van ? van.progress : (flag?.progress ?? 0) / FLAG_SECONDS;
   const hp = percent(combat.hp, stats.maxHp), xp = percent(progress.xp, xpNeed(progress.level));
-  const talk = line.current;
+  const spoken = current() ?? newestJoke();
+  const talk = current('radio') ?? (spoken && lost.current === spoken.text && !spoken.joke ? { who: spoken.speaker, text: spoken.text } : line.current);
   return (
     <>
       {game.time - combat.hurtAt < 0.25 && <div className="hurt" />}
-      <EdgeArrows target={target} job={job} />
+      <EdgeArrows target={target} job={job} partner={dads[1]} />
       <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} boss={boss} />
-      <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} onOpen={() => window.dispatchEvent(new Event('dad:map'))} />
+      <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} partner={dads[1]} onOpen={() => window.dispatchEvent(new Event('dad:map'))} />
 
       <button type="button" className="hud cog" aria-label="Settings" title="Settings (Esc)" onClick={(e) => { e.currentTarget.blur(); window.dispatchEvent(new Event('dad:settings')); }}><Icon name="cog" /></button>
       <AimNote />
@@ -187,11 +197,13 @@ export function CombatHud() {
             )}
           </>
         )}
+        <DownCall />
       </div>
 
-      <div className={`hud health${combat.hp < stats.maxHp * 0.3 ? ' low' : ''}`}>
+      <Partner />
+      <div className={`hud health${combat.hp < stats.maxHp * 0.3 ? ' low' : ''}${dads[0].self.down ? ' down' : ''}`}>
         <img className="face" src={face(DAD_NAME)} alt="" />
-        <div className="name"><b className="gold-text">{DAD_NAME}</b><span>LEVEL {progress.level}</span></div>
+        <div className="name"><b className="gold-text">{DAD_NAME}</b><span>{UPGRADES[progress.subclass] && <i>{UPGRADES[progress.subclass].name}</i>}LEVEL {progress.level}</span></div>
         <div className="bar hp"><u style={{ width: hp }} /><i style={{ width: hp }} /></div>
         <div className="value">{Math.ceil(combat.hp)} HP</div>
         <div className="caps">
@@ -203,11 +215,11 @@ export function CombatHud() {
       <Weapons />
       <Skills />
 
-      {combat.joke && game.time - combat.jokeAt < 2.8 && <div className="hud joke"><span>“{combat.joke}”</span></div>}
+      {spoken && <Bubble key={`bubble ${spoken.text}`} line={spoken} onLost={(yes) => { lost.current = yes ? spoken.text : null; }} />}
       {talk && (
-        <div className="hud radio" key={talk.text}>
+        <div className="hud radio" key={`radio ${talk.text}`} ref={(el) => el?.classList.toggle('clear', coversMark(el))}>
           {face(talk.who) ? <img src={face(talk.who)} alt="" /> : <Icon name="radio" />}
-          <p><small>{['Alex', 'Murat', 'Pops'].includes(talk.who) ? `${talk.who} on the radio` : talk.who}</small>{talk.text}</p>
+          <p><small>{(dads[1] ? ['Pops'] : ['Alex', 'Murat', 'Pops']).includes(talk.who) ? `${talk.who} on the radio` : talk.who}</small>{talk.text}</p>
         </div>
       )}
     </>

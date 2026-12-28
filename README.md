@@ -2,18 +2,21 @@
 
 A 3D auto-shooter that runs in the browser. Two dads take Vancouver back from the dinosaurs, one neighbourhood at a time.
 
-Your dad aims and shoots by himself. You decide where he goes, when he dashes out of trouble and when he uses his special move.
+Pick one dad and the other fights beside you. Your dad aims and shoots by himself. You decide where he goes, when he dashes out of trouble and when he uses his special move.
 
 **Status:** early development. The game is playable, but the balance, models and maps are still changing.
 
 ## How it plays
 
 - **Pick a dad.** Alex fires wide, short blasts that suit a crowd. Murat fires narrow, long shots that go through a whole line of dinosaurs.
+- **Look after each other.** The other dad moves, shoots and picks his own upgrades. When one of you goes down, the other can help him up. The run ends when both are down.
 - **Raise the flags.** Stand in a flag's ring until it goes up. A raised flag is a safe zone. The last flag unlocks after the others.
-- **Survive the way there.** Gangs wait on the road, waves come at the flags, and a boss guards the end.
+- **Survive the way there.** Gangs wait in the streets, waves come at the flags, and a boss sleeps on the last flag.
 - **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
-- **Level up.** Collect bottle caps and choose one of three cards, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze.
+- **Mix fire, ice and electricity.** Hit a chilled dinosaur with fire, for example, and it bursts into steam.
+- **Level up.** Collect bottle caps and choose one of three cards, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
 - **Get out alive.** After the last flag, run back to the minivan to win the map.
+- **Come back stronger.** Every run earns Dad Points for permanent upgrades in The Garage, and goals unlock new cards. Your progress is saved in your browser.
 
 Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
 
@@ -69,20 +72,20 @@ npm run publish-game
 - [Playwright](https://playwright.dev) for tests in a real browser
 - [Blender](https://www.blender.org) for the models
 
-The code, some of the models, the portraits and minimaps, the music and some of the sounds were made with the help of AI tools.
+The code, some of the models, the portraits, posters and minimaps, the music and some of the sounds were made with the help of AI tools.
 
 ## Where things are
 
 | Folder | What is in it |
 |---|---|
-| `src/game/` | Rules: movement, physics, combat, upgrades |
+| `src/game/` | Rules: movement, physics, combat, the second dad, upgrades, progress between runs |
 | `src/level/` | Maps; each file is the source for both the visuals and the collisions |
 | `src/scene/`, `src/gfx/` | 3D scene, lighting and effects |
 | `src/audio/` | Sound and music |
-| `src/ui/` | Dad select screen, health, cards, map screen, settings |
+| `src/ui/` | Dad select screen, health, cards, The Garage, map screen, settings |
 | `src/vancouver/` | A separate Vancouver diorama page (`/vancouver.html`), built from open map data |
 | `scripts/` | Tests, balance bot and build tools |
-| `public/assets/` | Models, ground textures, sounds, fonts, portraits and minimaps |
+| `public/assets/` | Models, ground textures, sounds, fonts, the flag, portraits, posters and minimaps |
 
 ## Tests
 
@@ -93,6 +96,8 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:mvp` | Camera, movement, collisions, touch |
 | `npm run test:maps` | Every flag can be reached and raised |
 | `npm run test:combat` | Dinosaurs, waves, bosses, upgrades |
+| `npm run test:partner` | The second dad |
+| `npm run test:meta` | Dad Points, The Garage and goals |
 | `npm run test:skills` | Dash, special moves, enemy types |
 | `npm run test:cards` | Level-up cards and evolutions (no browser) |
 | `npm run test:gates` | Barricades and stashes (no browser) |

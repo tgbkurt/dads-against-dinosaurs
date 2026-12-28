@@ -1,23 +1,20 @@
 // Arrows at the edge of the screen: red for dinosaurs coming from outside it, gold for the next flag
-// or the minivan, blue for a side job.
+// or the minivan, blue for a side job, and the second dad with his face. When he is down, he is marked on the screen too.
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { CAMERA } from '../../config.js';
 import { game } from '../../game/state.js';
 import { enemies } from '../../game/combat.js';
+import { face } from './faces.js';
+import { follow, pitch, pixels, project, yaw } from './screen.js';
 
-const pitch = THREE.MathUtils.degToRad(CAMERA.pitchDeg), yaw = THREE.MathUtils.degToRad(CAMERA.yawDeg);
-const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 1, 400); // the game camera without its canvas
-camera.rotation.set(-pitch, yaw, 0, 'YXZ');
-const offset = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(CAMERA.distance);
 const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), down = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 const v = new THREE.Vector3();
 const FAR = 45; // dinosaurs further away than this are not announced
 
 /** Angle on screen from the dad to a ground point, or null while the point is on screen. */
 function outside(x, z, margin) {
-  v.set(x, 0, z).project(camera);
-  if (v.z < 1 && Math.abs(v.x) < margin && Math.abs(v.y) < margin) return null;
+  const p = project(x, 0, z);
+  if (p.z < 1 && Math.abs(p.x) < margin && Math.abs(p.y) < margin) return null;
   v.set(x - game.player.position.x, 0, z - game.player.position.z);
   return Math.atan2(v.dot(down) * Math.sin(pitch), v.dot(right));
 }
@@ -36,18 +33,15 @@ function place(el, angle, w, h) {
 
 const Arrow = <svg viewBox="0 0 30 30"><path d="M4 3L27 15L4 27L9 15Z" /></svg>;
 
-export function EdgeArrows({ target, job }) {
-  const dinos = useRef([]), flag = useRef(), side = useRef(), goals = useRef();
-  goals.current = [[flag, target], [side, job]];
+export function EdgeArrows({ target, job, partner }) {
+  const dinos = useRef([]), flag = useRef(), side = useRef(), mate = useRef(), goals = useRef();
+  goals.current = [[flag, target], [side, job], [mate, partner?.body.position]];
   useLayoutEffect(() => {
     let raf;
     const draw = () => {
       raf = requestAnimationFrame(draw);
       const w = window.innerWidth, h = window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      camera.position.copy(game.cameraFocus).add(offset);
-      camera.updateMatrixWorld();
+      follow();
       const { x: px, z: pz } = game.player.position;
 
       const sides = [0, 1, 2, 3].map(() => ({ n: 0, x: 0, y: 0 })); // right, down, left, up
@@ -71,12 +65,20 @@ export function EdgeArrows({ target, job }) {
         el.lastChild.textContent = `${Math.round(Math.hypot(z.x - px, z.z - pz))} m`;
         place(el, a, w, h);
       }
+      if (partner?.self.down && mate.current.style.display === 'none') { // on the screen: point down at him
+        const el = mate.current, [x, y] = pixels(partner.body.position.x, 2.6, partner.body.position.z);
+        el.style.display = 'flex';
+        el.lastChild.textContent = 'Help!';
+        el.style.transform = `translate(${x}px, ${y}px) translate(-18px, -100%)`;
+        el.firstChild.style.transform = 'rotate(90deg)';
+      }
     };
     draw();
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [partner]);
   return (
     <>
+      <div className={`edge mate${partner?.self.down ? ' down' : ''}`} ref={mate}>{Arrow}{partner && <img src={face(partner.name)} alt="" />}<span /></div>
       <div className="edge flag" ref={flag}>{Arrow}<span /></div>
       <div className="edge job" ref={side}>{Arrow}<span /></div>
       {[0, 1, 2, 3].map((i) => <div key={i} className="edge" ref={(el) => { dinos.current[i] = el; }}>{Arrow}<span /></div>)}

@@ -58,11 +58,12 @@ for (let x = -14; x < 68; x += 8.5) {
 }
 for (const [x, z] of [[-24, 55], [-22, 37], [-8, 25], [6, 12], [30, -1], [44, -20], [44, -38], [36, -38], [-58, 48]]) m.lamp(x, z);
 
-// seawall: pool -> beach -> volleyball -> museum pier
-m.route([[-20, 56], [-27, 45], [-29.5, 35], [-20, 27], [-10, 17], [-3, 7], [6, 3], [15, 0], [25, -3], [34, -12], [39, -22], [41, -38], [41, -56]], 4.5);
-m.gang(-15, 22);
-m.gang(11, 1);
-m.gang(37, -17);
+// seawall: pool -> beach -> volleyball -> museum pier (width 4.5: painted on the ground)
+m.route([[-20, 56], [-27, 45], [-29.5, 35], [-22, 20], [-13, 11], [-3, 7], [6, 3], [15, 2], [20, -6], [26, -14], [30, -23], [38, -23], [41, -38], [41, -56]], 4.5);
+m.gang(-12, 16); // on the coast road
+m.gang(-4, 31);  // on the park path
+m.gang(17, -1);  // before the volleyball courts
+m.gang(37, -20); // on the way to the pier
 m.raid(30, 30, -1, -1); // from the park
 m.raid(60, -4, -1, 0);
 m.raid(-2, 50, 0, -1);
@@ -113,5 +114,46 @@ rim.lamps('south', -68, -20);
 rim.lamps('south', 0, 68);
 rim.lamps('east', -56, 4);
 rim.lamps('east', 22, 68);
+
+// ---- hedges and barricades: the coast road squeezes him, the park is the long way round ----
+// The pool first. It opens the coast road (short) and a way in from the park (long, round the back).
+// The beach opens the courts, the courts open the pier, and the last flag opens a short way home.
+// The painting of this map stays true: only hedges, fences and barricades were added.
+const hedge = (x0, z0, x1, z1) => m.fenceLine(x0, z0, x1, z1);
+// between the coast and the park, in steps along the shore
+hedge(-18, 31, -10, 31); hedge(-10, 22, -10, 31); hedge(-10, 22, -9, 22); hedge(1, 14, 1, 22); hedge(1, 14, 12, 14);
+hedge(12, 6, 24, 6); hedge(24, -6, 24, 6); hedge(24, -6, 34, -6); hedge(34, -16, 44, -16); hedge(44, -23, 44, -16);
+// across the coast road
+hedge(-18, 6, -18, 13); hedge(-18, 25, -18, 31);
+hedge(12, -18, 12, -4); hedge(12, 8, 12, 14);
+hedge(34, -37, 34, -29); hedge(34, -17, 34, -6);
+// north end of the park, behind the museum
+hedge(59, -38, 60, -38); hedge(69, -38, 70, -38);
+// the park: one of two ways through is closed, chosen each run
+hedge(26, -6, 26, 15); hedge(26, 27, 26, 46); hedge(26, 58, 26, 66);
+// dead end in the park
+m.fenceLine(52, 30, 62, 30, 'fence'); m.fenceLine(62, 30, 62, 42, 'fence'); m.fenceLine(52, 42, 62, 42, 'fence');
+
+const barricades = (x0, z0, x1, z1) => { // a row of barricades over a gap
+  const alongX = z0 === z1, length = alongX ? x1 - x0 : z1 - z0, n = Math.round(length / 3);
+  return Array.from({ length: n }, (_, q) => ({
+    name: 'dtlBorderBarricade', rot: alongX ? 0 : 90, scale: length / n / 3,
+    x: alongX ? x0 + (length * (q + 0.5)) / n : x0, z: alongX ? z0 : z0 + (length * (q + 0.5)) / n,
+  }));
+};
+const gate = (id, x0, z0, x1, z1, options) => {
+  const alongX = z0 === z1;
+  m.gate(id, alongX ? x0 : x0 - 0.75, alongX ? z0 - 0.75 : z0, alongX ? x1 : x1 + 0.75, alongX ? z1 + 0.75 : z1,
+    { ...options, models: barricades(x0, z0, x1, z1) });
+};
+gate('coast-road', -18, 13, -18, 25, { opens: 'pool', slide: [0, 13] });
+gate('park-path', -9, 22, 1, 22, { opens: 'pool', slide: [11, 0] });
+gate('to-courts', 12, -4, 12, 8, { opens: 'sand', slide: [0, 13] });
+gate('to-pier', 34, -29, 34, -17, { opens: 'volleyball', slide: [0, 13] });
+gate('park-home', 60, -38, 69, -38, { opens: 'pier', slide: [-10, 0] });
+gate('park-north', 26, 15, 26, 27, { group: 'park', slide: [0, 13] });
+gate('park-south', 26, 46, 26, 58, { group: 'park', slide: [0, 13] });
+m.reward('pool-stash', -53, 35);  // at the far end of the pool deck
+m.reward('park-stash', 59, 36);   // dead end in the park
 
 export default m.finish();

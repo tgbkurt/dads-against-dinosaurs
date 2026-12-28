@@ -4,6 +4,7 @@ import { game } from '../game/state.js';
 import { MAP, MAPS } from '../level/maps/index.js';
 import { HALF } from '../level/maps/builder.js';
 import { combat } from '../game/combat.js';
+import { dads } from '../game/dads.js';
 import { world } from '../game/world.js';
 import { Settings } from './Settings.jsx';
 import { Crate, MapMarks, mapPicture } from './hud/MapMarks.jsx';
@@ -20,7 +21,7 @@ const link = (id) => {
 // The map is rotated by 45 degrees to match the directions on screen.
 const turn = (x, z) => [(x - z) * Math.SQRT1_2, (x + z) * Math.SQRT1_2];
 
-export function Plan({ map, player, van, job }) {
+export function Plan({ map, player, partner, van, job }) {
   const R = HALF * Math.SQRT2 + 4;
   const picture = mapPicture(map);
   const rect = (r, fill, key, extra) => <rect key={key} x={r.x - r.w / 2} y={r.z - r.d / 2} width={r.w} height={r.d} fill={fill} {...extra} />;
@@ -71,6 +72,7 @@ export function Plan({ map, player, van, job }) {
         const [x, y] = turn(spot.x, spot.z);
         return <g key={color}><rect x={x - 3.4} y={y - 2.2} width="6.8" height="4.4" rx="1" fill={color} stroke="#160b08" strokeWidth="0.8" /><text x={x} y={y + 7} className="plan-zone">{spot.name}</text></g>;
       })}
+      {partner && (() => { const [x, y] = turn(partner.body.position.x, partner.body.position.z); return <circle cx={x} cy={y} r="2.1" fill={partner.self.down ? '#ff4a26' : '#fff3df'} stroke="#160b08" strokeWidth="0.8" />; })()}
       {player && (() => { const [x, y] = turn(player.x, player.z); return <circle cx={x} cy={y} r="2.4" fill="#4fd6ff" stroke="#062030" strokeWidth="0.8" />; })()}
     </svg>
   );
@@ -106,7 +108,7 @@ export function MapHud() {
       {open === 'settings' && <Settings onClose={() => setOpen(null)} onMap={MAP && (() => setOpen('map'))} />}
       {MAP && open === 'map' && (
         <div className="plan" onClick={() => setOpen(null)}>
-          <Plan map={MAP} player={game.player.position} van={combat.escape} job={world.job} />
+          <Plan map={MAP} player={game.player.position} partner={dads[1]} van={combat.escape} job={world.job} />
           <aside>
             <h2 className="gold-text">{MAP.name}</h2>
             <ol>

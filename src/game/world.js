@@ -1,4 +1,6 @@
 // What the map itself does: hazards along the route and side jobs away from it.
+import { count } from './meta.js';
+import { dads, distanceTo } from './dads.js';
 import { MAP } from '../level/maps/index.js';
 import { game } from './state.js';
 import { drop, pickups, progress } from './progress.js';
@@ -62,7 +64,7 @@ function updateVents(px, pz) {
       v.struck = true;
       v.next = game.time + hazard.every * (0.8 + Math.random() * 0.4);
       combat.blasts.push({ x: v.x, z: v.z, r: hazard.r, at: game.time, kind: hazard.kind });
-      if (Math.hypot(px - v.x, pz - v.z) < hazard.r + HITBOX) hurt(hazard.hurt, 'hazard');
+      for (const d of dads) if (distanceTo(d, v.x, v.z) < hazard.r + HITBOX) hurt(hazard.hurt, 'hazard', d);
       around(v.x, v.z, hazard.r, (e) => { hit(e, hazard.damage, 0.8); hazard.touch(e); });
     } else if (v.struck && game.time >= v.next) {
       if (Math.hypot(px - v.x, pz - v.z) > NEAR) { v.next = game.time + 1; continue; }
@@ -75,6 +77,7 @@ function updateVents(px, pz) {
 
 function reward({ x, z }) {
   world.done++;
+  count('jobs');
   progress.rerolls++;
   for (let i = 0; i < 5; i++) drop('cap', x, z, 3 + progress.level);
   drop('sandwich', x, z, 30);
@@ -121,7 +124,7 @@ function updateJob(dt, px, pz) {
     if (e.state === 'die' || !e.active) { reward(job); over(); }
     return; // he follows the dad, so he has no time limit
   }
-  if (Math.hypot(px - job.x, pz - job.z) < job.r) job.progress += dt / job.seconds;
+  if (!combat.down && Math.hypot(px - job.x, pz - job.z) < job.r) job.progress += dt / job.seconds;
   if (job.pack && game.time >= job.packAt) { job.packAt = game.time + 12; spawnPack(px, pz, job.pack); }
   if (job.progress >= 1) { reward(job); over(); } else if (game.time > job.until) { say('Too late for that job', 2); over(); }
 }

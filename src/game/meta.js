@@ -1,0 +1,119 @@
+// What stays between runs: Dad Points, The Garage (permanent upgrades) and the goals that unlock cards.
+// Saved in a cookie, not in localStorage: the start script may pick another port, and cookies ignore the port.
+const KEY = 'dad_save';
+
+export const meta = {
+  points: 0,
+  tree: {}, // level per upgrade
+  counts: { home: 0, kills: 0, jobs: 0, stashes: 0, bursts: 0, tour: 0 }, // over all runs
+  maps: [], // maps he escaped from
+  done: [], // goals reached
+  fresh: [], // goals reached in this run
+  earned: null, // once a run is over: {total, lines: [[text, points], ...]}
+};
+
+export const BRANCHES = { body: 'The Dad', gun: 'The Gun', gear: 'The Garage Shelf' };
+
+// `needs`: levels of other upgrades that have to be there first. `cost`: one price per level.
+export const TREE = {
+  health: { name: 'Second Helping', text: '+8 max health', branch: 'body', cost: [20, 40, 70, 110, 160], apply: (s) => { s.maxHp += 8; } },
+  recovery: { name: 'Afternoon Nap', text: 'Recover health a little faster', branch: 'body', needs: { health: 1 }, cost: [40, 80, 140], apply: (s) => { s.regen += 1; } },
+  armor: { name: 'Thick Skin', text: 'Take 5% less damage', branch: 'body', needs: { health: 3 }, cost: [70, 130, 200], apply: (s) => { s.armor *= 0.95; } },
+  damage: { name: 'Clean Barrel', text: '+5% damage', branch: 'gun', cost: [20, 40, 70, 110, 160], apply: (s) => { s.damage *= 1.05; } },
+  speed: { name: 'Range Practice', text: 'Shoot 4% faster', branch: 'gun', needs: { damage: 1 }, cost: [40, 80, 130, 190], apply: (s) => { s.interval *= 0.96; } },
+  reach: { name: 'Reading Glasses', text: '+5% range', branch: 'gun', needs: { damage: 2 }, cost: [50, 100, 160], apply: (s) => { s.range *= 1.05; } },
+  magnet: { name: 'Magnet on a String', text: 'Collect caps from 20% further away', branch: 'gear', cost: [20, 50, 90], apply: (s) => { s.magnet *= 1.2; } },
+  legs: { name: 'Morning Jog', text: 'Run 3% faster', branch: 'gear', needs: { magnet: 1 }, cost: [50, 100, 160], apply: (s) => { s.speed *= 1.03; } },
+  rerolls: { name: 'Change of Mind', text: 'Start with one more reroll', branch: 'gear', needs: { magnet: 1 }, cost: [60, 120], apply: (s, p) => { p.rerolls += 1; } },
+  banishes: { name: 'Not in My House', text: 'Start with one more banish', branch: 'gear', needs: { rerolls: 1 }, cost: [80, 150], apply: (s, p) => { p.banishes += 1; } },
+};
+for (const node of Object.values(TREE)) node.max = node.cost.length;
+
+// `count` of what `of` counts in meta.counts; `unlocks` is a card in progress.js that comes up from then on.
+export const GOALS = {
+  home: { name: 'Home in One Piece', text: 'Escape in the minivan', of: 'home', count: 1, unlocks: 'sparetire' },
+  crowd: { name: 'Pest Control', text: 'Knock out 1,000 dinos', of: 'kills', count: 1000, unlocks: 'ducttape' },
+  chores: { name: 'Honey-Do List', text: 'Finish 5 side jobs', of: 'jobs', count: 5, unlocks: 'coupons' },
+  treasure: { name: 'Yard Sale', text: 'Open 3 guarded stashes', of: 'stashes', count: 3, unlocks: 'socks' },
+  chemistry: { name: 'Garage Chemistry', text: 'Set off 25 steam, ice or electric bursts', of: 'bursts', count: 25, unlocks: 'weather' },
+  tour: { name: 'Family Road Trip', text: 'Escape from all four maps', of: 'tour', count: 4, unlocks: 'moustache' },
+};
+const lockedBy = Object.fromEntries(Object.entries(GOALS).map(([id, g]) => [g.unlocks, id]));
+
+const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
+function load() {
+  try {
+    const text = document.cookie.split('; ').find((c) => c.startsWith(`${KEY}=`));
+    if (!text) return;
+    const saved = JSON.parse(decodeURIComponent(text.slice(KEY.length + 1)));
+    meta.points = whole(saved.points);
+    for (const id in TREE) if (whole(saved.tree?.[id])) meta.tree[id] = Math.min(TREE[id].max, whole(saved.tree[id]));
+    for (const id in meta.counts) meta.counts[id] = whole(saved.counts?.[id]);
+    if (Array.isArray(saved.maps)) meta.maps = saved.maps.filter((m) => typeof m === 'string');
+    if (Array.isArray(saved.done)) meta.done = saved.done.filter((id) => GOALS[id]);
+  } catch { /* no cookies (Node) or a damaged save: start fresh */ }
+}
+function save() {
+  const { points, tree, counts, maps, done } = meta;
+  try { document.cookie = `${KEY}=${encodeURIComponent(JSON.stringify({ points, tree, counts, maps, done }))}; max-age=34560000; path=/; samesite=strict`; } catch { /* it still counts for this page */ }
+}
+load();
+
+// ---- The Garage ----
+export const level = (id) => meta.tree[id] ?? 0;
+/** What the next level costs; null when it is full. */
+export const price = (id) => TREE[id].cost[level(id)] ?? null;
+export const canBuy = (id) => price(id) !== null && meta.points >= price(id)
+  && Object.entries(TREE[id].needs ?? {}).every(([q, n]) => level(q) >= n);
+
+export function buy(id) {
+  if (!canBuy(id)) return false;
+  meta.points -= price(id);
+  meta.tree[id] = level(id) + 1;
+  save();
+  return true;
+}
+
+/** Gives back every point spent. */
+export function refund() {
+  for (const id in meta.tree) meta.points += TREE[id].cost.slice(0, level(id)).reduce((a, b) => a + b, 0);
+  meta.tree = {};
+  save();
+}
+
+/** Puts the bought upgrades on a new run. */
+export function applyTree(stats, progress) {
+  for (const id in meta.tree) for (let i = 0; i < level(id); i++) TREE[id].apply(stats, progress);
+}
+
+// ---- goals ----
+export const reached = (id) => meta.done.includes(id);
+export const goalProgress = (id) => (reached(id) ? GOALS[id].count : Math.min(GOALS[id].count, meta.counts[GOALS[id].of]));
+/** False while a card still waits for its goal. */
+export const unlocked = (card) => !lockedBy[card] || reached(lockedBy[card]);
+
+export function count(what, n = 1) {
+  meta.counts[what] += n;
+  let news = false;
+  for (const id in GOALS) {
+    if (GOALS[id].of !== what || reached(id) || meta.counts[what] < GOALS[id].count) continue;
+    meta.done.push(id);
+    meta.fresh.push(id);
+    news = true;
+  }
+  if (news || (what !== 'kills' && what !== 'bursts')) save(); // those two come by the hundred and are saved with the next one
+}
+
+/** A run is over: turns it into Dad Points, once. */
+export function finish({ won, map, kills, flags, jobs, stashes }) {
+  if (meta.earned) return;
+  if (won) {
+    if (!meta.maps.includes(map)) { meta.maps.push(map); count('tour'); }
+    count('home');
+  }
+  const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const lines = [[some(kills, 'dino'), Math.floor(kills / 10)], [some(flags, 'flag'), flags * 5], [some(jobs, 'side job'), jobs * 5], [some(stashes, 'stash', 'stashes'), stashes * 5], ['Made it home', won ? 25 : 0]].filter(([, n]) => n > 0);
+  meta.earned = { lines, total: lines.reduce((sum, [, n]) => sum + n, 0) };
+  meta.points += meta.earned.total;
+  save();
+}

@@ -14,6 +14,10 @@ The Gastown test area's buildings, trees, steam clock and ground textures are ge
 
 Some models are stylised versions of real places in Vancouver. The game is not affiliated with or endorsed by the owners of those places.
 
+## D.A.D flag
+
+`public/assets/flag/dad-flag.webp` is original artwork for this game, drawn in code by `scripts/make-flag.mjs`.
+
 ## Ground textures
 
 `public/assets/ground/` is packed by `scripts/pack-ground.mjs` from six [Poly Haven](https://polyhaven.com) textures, all [CC0 1.0](https://polyhaven.com/license): `asphalt_02`, `concrete_pavement`, `forrest_ground_01`, `brown_mud_leaves_01`, `coast_sand_01`, `wood_planks_grey`.
@@ -25,13 +29,14 @@ Some models are stylised versions of real places in Vancouver. The game is not a
 | `public/assets/ui/fonts/Anton-Regular.woff2` | [Anton](https://fonts.google.com/specimen/Anton) by the Anton Project Authors | SIL Open Font License 1.1 (`OFL-anton.txt` in the folder) |
 | `public/assets/ui/fonts/BarlowCondensed-*.woff2` | [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) by the Barlow Project Authors | SIL Open Font License 1.1 (`OFL-barlowcondensed.txt` in the folder) |
 | Icon shapes in `src/ui/hud/Icon.jsx` | [game-icons.net](https://game-icons.net) by Lorc and Delapouite, some adapted | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) (also credited on the map screen, M) |
-| `public/assets/ui/faces/`, `public/assets/ui/maps/` | Pictures made for this game with an AI image tool, after the game's own characters and maps | Part of this project |
+| `public/assets/ui/faces/`, `public/assets/ui/maps/`, `public/assets/ui/posters/` | Pictures made for this game with an AI image tool, after the game's own characters and maps | Part of this project |
+| `public/share-preview.jpg`, `public/icon-64.png`, `public/icon-180.png` | Made for this project from its own portraits and the Anton and Barlow Condensed fonts above | Part of this project |
 
 ## Sound and music
 
 | Files | Source | Licence |
 |---|---|---|
-| Recorded effects in `public/assets/sounds/` | [OpenGameArt](https://opengameart.org) packs by rubberduck, zer0_sol, Kenney and The Free Firearm Sound Library | CC0 1.0 |
+| Recorded effects in `public/assets/sounds/` | [OpenGameArt](https://opengameart.org) packs by rubberduck, zer0_sol, Kenney, looneybits, GGBotNet, bart, LEGIT Audio and The Free Firearm Sound Library | CC0 1.0 |
 | Other effects and the maps' rain and wind in `public/assets/sounds/` | Generated for this game with [MOSS-SoundEffect v2.0](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) | Part of this project; the model is Apache 2.0 |
 | `public/assets/sounds/music_*.ogg` | Generated for this game with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) | Part of this project; the model is MIT |
 

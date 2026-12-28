@@ -5,10 +5,12 @@ import { game } from './state.js';
 import { HALF } from '../level/maps/builder.js';
 import { MAP } from '../level/maps/index.js';
 import { resetSkills, untouchable, updateAbility } from './skills.js';
-import { ELITE, footing, resetWorld, updateWorld } from './world.js';
-import { gates, updateRewards } from './gates.js';
-import { settings } from './settings.js';
+import { ELITE, footing, resetWorld, updateWorld, world } from './world.js';
+import { gates, rewards, updateRewards } from './gates.js';
+import { count, finish, GOALS, meta } from './meta.js';
 import { checkLevel, drop, progress, pullAll, resetProgress, stats, updatePickups } from './progress.js';
+import { dads, distanceTo, freshSelf, lead, partner } from './dads.js';
+import { updateTalk } from './talk.js';
 
 const params = new URLSearchParams(window.location.search);
 export const COMBAT = !!MAP && params.get('dinos') !== '0';
@@ -16,8 +18,8 @@ export const COMBAT = !!MAP && params.get('dinos') !== '0';
 // speed in m/s, range is the attack distance, pool is the most alive at once, xp is the caps it drops,
 // threat is how many metres closer it counts when the gun picks a target
 export const DINOS = {
-  compy: { file: 'Compy', hp: 14, speed: 4.6, damage: 2, threat: 0, range: 1.0, radius: 0.4, scale: 1.6, run: 2.8, hit: 0.224, attack: 0.53, die: 0.9, pool: 44, xp: 1 },
-  raptor: { file: 'Raptor_OfficeWorker', hp: 46, speed: 5.4, damage: 5, threat: 1, range: 1.7, radius: 0.6, scale: 1, run: 3.18, hit: 0.308, attack: 0.73, die: 1.2, pool: 18, xp: 3 },
+  compy: { file: 'Compy', hp: 14, speed: 4.6, damage: 2, threat: 0, range: 1.0, radius: 0.4, scale: 1.6, run: 2.8, hit: 0.224, attack: 0.53, die: 0.9, pool: 120, xp: 1 },
+  raptor: { file: 'Raptor_OfficeWorker', hp: 46, speed: 5.4, damage: 5, threat: 1, range: 1.7, radius: 0.6, scale: 1, run: 3.18, hit: 0.308, attack: 0.73, die: 1.2, pool: 45, xp: 3 },
   pachy: { file: 'Pachy_Salesman', hp: 120, speed: 4.4, damage: 8, threat: 1.5, range: 1.7, radius: 0.7, scale: 1, run: 2.89, hit: 0.45, attack: 0.9, die: 1.2, pool: 6, xp: 8 },
   // roles: the spitter keeps its distance, the bomber runs in and blows up, the caller sends for more
   dilo: { file: 'Dilo_Spitter', hp: 40, speed: 4.2, damage: 8, threat: 2, range: 9, radius: 0.6, scale: 1, run: 2.81, hit: 0.5, attack: 1, die: 1.2, pool: 5, xp: 4, keep: 6, wait: 2.8, splash: 1.5, flight: 0.95 },
@@ -31,14 +33,20 @@ export const DINOS = {
 // A boss hit is in slow motion: you can walk out until the red circle on the ground fills up (Gear.jsx).
 export const BOSS_SLOW = 1.8;
 for (const spec of Object.values(DINOS)) if (spec.boss) { spec.hit *= BOSS_SLOW; spec.attack *= BOSS_SLOW; }
+// Two dads shoot twice as much, so there are more dinosaurs and they take more.
+export const DUO = partner ? { hp: 2.1, boss: 2.4, more: 1.7 } : { hp: 1, boss: 1, more: 1 };
+for (const spec of Object.values(DINOS)) spec.hp = Math.round(spec.hp * (spec.boss ? DUO.boss : DUO.hp));
 export const REACH = 0.5; // a hit still lands this far beyond the range
 // The salesman lowers his head and runs down a lane: `wind` seconds of warning, then `time` seconds of running.
 export const CHARGE = { from: 3.5, to: 9, wind: 0.75, time: 0.7, speed: 13, damage: 12, width: 1.1, wait: 6 };
 // Everything that lingers on a dinosaur. Fire on a chilled one (or the other way round) bursts into steam;
 // a dazed one takes more damage from everything.
-export const STATUS = { burn: 3, burnEvery: 0.5, burnDamage: 6, spread: 2.6, steam: 34, steamRadius: 2.8, dazed: 1.5, shatter: 22, shatterRadius: 2.4 };
+export const STATUS = { burn: 3, burnEvery: 0.5, burnDamage: 6, spread: 2.6, steam: 34, steamRadius: 2.8, dazed: 1.5, shatter: 22, shatterRadius: 2.4,
+  conduct: 24, conductRadius: 4, conductMost: 5, overload: 30, overloadRadius: 2.4 }; // electricity on a chilled or a burning one
 // After the last flag the dad runs back to the minivan while the whole neighbourhood comes after him.
-export const ESCAPE = { radius: 4.5, seconds: 2.5, every: 2.6, pack: 7 };
+export const ESCAPE = { radius: 4.5, seconds: 2.5, every: 1.6, pack: 14, most: 90 };
+// A dad without health is down. The other one gets him up by standing next to him; the map is lost when both are down.
+export const REVIVE = { radius: 2.4, seconds: 3, hp: 0.4 };
 export const HITBOX = 0.25; // the dad's own size for paint, charges and blasts: smaller than he looks
 export const BOSS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin' }[MAP?.id];
 
@@ -48,19 +56,22 @@ export const TRICKLE = { first: 8, every: 6.5, perFlag: 0.35, pack: 4, growEvery
 export const SAFE = { margin: 1.5, heal: 14, slow: 0.5 };
 export const SHOTS = 10; // most bullet trails drawn at once
 const WAKE = 18; // a gang wakes up at this distance
-const CAP = 28; // most dinosaurs attacking at once (waves wait)
+const CAP = Math.round(28 * DUO.more); // most dinosaurs attacking at once (waves wait)
+// While the last flag goes up, more keep coming once the wave is through. The boss waits there from the start.
+const REINFORCE = { every: 8, size: 7 };
+const GUARD = 14; // the boss gets up at this distance, once the other flags are up
 
 // ---- grid: which cells can be walked and which block fire, from the collision boxes ----
 const CELL = 1;
 let fieldAge = 0;
-const N = (HALF * 2) / CELL;
-const index = (x, z) => {
+export const N = (HALF * 2) / CELL;
+export const index = (x, z) => {
   const i = Math.floor((x + HALF) / CELL), j = Math.floor((z + HALF) / CELL);
   return i < 0 || j < 0 || i >= N || j >= N ? -1 : i + j * N;
 };
-const centre = (k) => [(k % N) * CELL - HALF + CELL / 2, Math.floor(k / N) * CELL - HALF + CELL / 2];
-const walk = new Uint8Array(N * N);
-const wall = new Uint8Array(N * N);
+export const centre = (k) => [(k % N) * CELL - HALF + CELL / 2, Math.floor(k / N) * CELL - HALF + CELL / 2];
+export const walk = new Uint8Array(N * N);
+export const wall = new Uint8Array(N * N);
 const openWalk = new Uint8Array(N * N), openWall = new Uint8Array(N * N); // the same with every barricade open
 
 function buildGrid() {
@@ -97,8 +108,9 @@ export function refreshGrid() {
   fieldAge = 0;
 }
 
-// Distance field outwards from the player: dinosaurs walk around walls.
-const field = new Int32Array(N * N), toPlayerField = field, toVan = new Int32Array(N * N);
+// Distance field outwards from the dads who are standing: dinosaurs walk around walls.
+export const field = new Int32Array(N * N), toVan = new Int32Array(N * N);
+const toLead = new Int32Array(N * N);
 const queue = new Int32Array(N * N);
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -115,13 +127,17 @@ function nearestOpen(x, z, ok = (k) => walk[k]) {
   return -1;
 }
 
-function buildField(x, z, field = toPlayerField) {
+/** `from` is a list of {x, z}; every cell gets its distance to the nearest of them. */
+function buildField(from, field) {
   field.fill(-1);
-  const start = nearestOpen(x, z);
-  if (start < 0) return;
-  field[start] = 0;
-  queue[0] = start;
-  for (let head = 0, tail = 1; head < tail; head++) {
+  let tail = 0;
+  for (const { x, z } of from) {
+    const start = nearestOpen(x, z);
+    if (start < 0 || field[start] === 0) continue;
+    field[start] = 0;
+    queue[tail++] = start;
+  }
+  for (let head = 0; head < tail; head++) {
     const k = queue[head];
     const i = k % N, j = (k / N) | 0;
     for (const [di, dj] of STEPS) {
@@ -143,7 +159,7 @@ export function openSpot(x, z) {
 /** Can the dad walk there in about this many metres? */
 export function reachable(x, z, most) {
   const k = index(x, z);
-  return k >= 0 && toPlayerField[k] >= 0 && toPlayerField[k] < most;
+  return k >= 0 && field[k] >= 0 && field[k] < most;
 }
 
 /** Points along the shortest way from (x, z) to the minivan, for the arrows on the ground. */
@@ -165,7 +181,26 @@ export function wayToVan(x, z, length = 16) {
   return way;
 }
 
-function clear(grid, open, ax, az, bx, bz) {
+/** The next cell on the way to the lead, for the partner; null when he stands in it or there is no way. */
+let leadAt = -1;
+export function guide(x, z) {
+  if (game.time - leadAt > 0.25 || game.time < leadAt) { leadAt = game.time; buildField([lead.body.position], toLead); }
+  const k = nearestOpen(x, z, (c) => toLead[c] >= 0);
+  if (k < 0) return null;
+  if (k !== index(x, z)) return centre(k); // caught between two cells: back onto the way first
+  const i = k % N, j = (k / N) | 0;
+  let best = k;
+  for (const [di, dj] of STEPS) {
+    const a = i + di, b = j + dj, q = a + b * N;
+    if (a < 0 || b < 0 || a >= N || b >= N || toLead[q] < 0 || toLead[q] >= toLead[best] || !walk[i + b * N] || !walk[a + j * N]) continue;
+    best = q;
+  }
+  return best === k ? null : centre(best);
+}
+export const openGround = (x, z) => { const k = index(x, z); return k >= 0 && !!walk[k]; };
+export const clearWalk = (ax, az, bx, bz) => clear(walk, 1, ax, az, bx, bz);
+
+export function clear(grid, open, ax, az, bx, bz) {
   const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5);
   for (let s = 1; s < steps; s++) {
     const k = index(ax + ((bx - ax) * s) / steps, az + ((bz - az) * s) / steps);
@@ -176,21 +211,17 @@ function clear(grid, open, ax, az, bx, bz) {
 
 // ---- state ----
 export const enemies = [];
-export const combat = {
-  hp: 100, maxHp: 100, dead: false, won: false, kills: 0, hurtAt: -10,
-  target: null, targetAt: 0, shooting: false, cooldown: 0, muzzle: new THREE.Vector3(), shots: [],
-  volley: { at: -1, angle: 0, hits: [] }, // the last shot fired, for drawing the bullets
+// What the whole fight shares, plus the lead's own part (freshSelf in dads.js), so combat.hp is his health.
+export const combat = Object.assign(lead.self, freshSelf(), {
+  dead: false, won: false, kills: 0, goals: 0, // dead: every dad is down; goals: how many of meta.fresh were announced
   message: '', messageUntil: 0, started: new Set(), queue: [], boss: null,
-  trickleAt: TRICKLE.first, raised: 0, hurtBy: {},
-  sandals: [], // {x, z}
-  grillAt: 0, grillRadius: 0, nextGrill: 0, // last grill burst
-  jokeAt: 0, jokeRadius: 0, joke: '', nextJoke: 0,
+  trickleAt: TRICKLE.first, moreAt: 0, packAt: 0, raised: 0, // packAt: when the last small pack came
   escape: null, // the run to the minivan: {x, z, r, name, progress 0-1, since}
   arcs: [], // jumps of the jumper cables to draw: {x0, z0, x, z, at}
   warnings: [], // marks on the ground before something hits: {x, z, r, from, until, by} or a lane {x, z, angle, len, width, ...}
   globs: [], // paint in the air: {x0, z0, x, z, at, land}
   blasts: [], // explosions to draw: {x, z, r, at, kind}
-};
+});
 
 export const isSafe = (x, z) => MAP.zones.some((q) => game.flags[q.id].raised && Math.hypot(x - q.x, z - q.z) < q.r + SAFE.margin);
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -198,8 +229,10 @@ const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))
 export function resetCombat() {
   resetProgress();
   resetSkills();
-  if (!COMBAT) return;
+  if (partner) Object.assign(partner.self, freshSelf());
+  if (!MAP) return;
   buildGrid();
+  if (!COMBAT) return;
   resetWorld();
   for (const [type, spec] of Object.entries(DINOS)) {
     if (spec.boss && type !== BOSS) continue;
@@ -213,7 +246,13 @@ export function resetCombat() {
       if (k >= 0) spawn(type, ...centre(k), 'wait', gang);
     });
   });
+  const last = MAP.zones.find((q) => q.final), at = BOSS && last ? nearestOpen(last.x, last.z) : -1;
+  if (at >= 0) spawn(BOSS, ...centre(at), 'wait', 'boss');
 }
+export const MAP_END = MAP?.zones.find((q) => q.final); // the boss's flag
+const bossAlive = () => enemies.some((e) => e.type === BOSS && e.active && e.state !== 'die');
+/** The boss sleeps on the last flag until the others are up; nothing wakes or hurts him before. */
+export const asleep = (e) => e.gang === 'boss' && e.state === 'wait' && MAP.zones.some((q) => q.final && game.flags[q.id].locked);
 
 export function spawn(type, x, z, state = 'chase', gang = -1) {
   const e = enemies.find((q) => !q.active && q.type === type);
@@ -229,14 +268,13 @@ function startWave(zone) {
   combat.started.add(zone.id);
   const n = combat.started.size;
   const list = [];
-  for (let i = 0; i < 12 + n * 4; i++) list.push('compy');
-  for (let i = 0; i < 3 + n * 2; i++) list.splice((i * 4 + 3) % list.length, 0, 'raptor');
+  for (let i = 0; i < (12 + n * 4) * DUO.more; i++) list.push('compy');
+  for (let i = 0; i < (3 + n * 2) * DUO.more; i++) list.splice((i * 4 + 3) % list.length, 0, 'raptor');
   for (let i = 1; i <= n; i++) list.push('pachy');
   const mix = (type, count) => { for (let i = 0; i < count; i++) list.splice(Math.floor(((i + 0.6) / count) * list.length), 0, type); };
   mix('dilo', n);
   mix('bomber', n);
   if (n > 1) mix('caller', 1);
-  if (zone.final && BOSS) list.push(BOSS); // the pack first, the boss last
   list.forEach((type, i) => combat.queue.push({ type, zone, at: game.time + 0.6 + i * 0.4 }));
   say(zone.final ? 'Final wave!' : `Wave incoming: ${zone.name}`);
 }
@@ -251,14 +289,13 @@ function spawnFromRaid(item) {
   const k = nearestOpen(x, z, (c) => field[c] >= 0 && Math.hypot(centre(c)[0] - player.position.x, centre(c)[1] - player.position.z) > 11);
   const at = k >= 0 ? centre(k) : centre(nearestOpen(zone.x, zone.z));
   const e = spawn(type, ...at);
-  if (e && DINOS[type].boss) { combat.boss = e; say(`Here comes ${DINOS[type].boss}!`, 3); }
   return e;
 }
 
 /** The flag does not rise while there is a dinosaur in the zone (or, at the last flag, a boss alive). */
 export function contested(zone) {
   if (!COMBAT) return false;
-  if (zone.final && BOSS && (!combat.started.has(zone.id) || combat.queue.some((q) => q.type === BOSS) || (combat.boss?.active && combat.boss.state !== 'die'))) return true;
+  if (zone.final && (!combat.started.has(zone.id) || bossAlive())) return true;
   return enemies.some((e) => e.active && e.state !== 'die' && Math.hypot(e.x - zone.x, e.z - zone.z) < zone.r + 0.5);
 }
 
@@ -268,11 +305,12 @@ function trickle(px, pz, chasing) {
   const { escape } = combat;
   const left = 1 - TRICKLE.perFlag * (combat.raised / Math.max(1, MAP.zones.length - 1));
   combat.trickleAt = game.time + (escape ? ESCAPE.every : TRICKLE.every / left);
-  if (combat.queue.length || chasing > CAP - 8) return;
-  spawnPack(px, pz, escape ? ESCAPE.pack : Math.min(TRICKLE.maxPack, TRICKLE.pack + Math.floor(game.time / TRICKLE.growEvery)));
+  if (combat.queue.length || chasing > (escape ? ESCAPE.most : CAP - 8)) return;
+  spawnPack(px, pz, escape ? ESCAPE.pack : Math.round(DUO.more * Math.min(TRICKLE.maxPack, TRICKLE.pack + Math.floor(game.time / TRICKLE.growEvery))));
 }
 
 export function spawnPack(px, pz, size) {
+  combat.packAt = game.time;
   const far = (c) => field[c] >= 0 && Math.hypot(centre(c)[0] - px, centre(c)[1] - pz) > TRICKLE.distance - 5;
   const first = Math.floor(Math.random() * MAP.raids.length);
   for (let n = 0; n < MAP.raids.length; n++) { // if that direction is off the map, try the next
@@ -289,14 +327,65 @@ export function spawnPack(px, pz, size) {
   }
 }
 
+const over = (won) => finish({ won, map: MAP.id, kills: combat.kills, flags: combat.raised, jobs: world.done, stashes: rewards.filter((r) => r.taken).length });
+
 // A short immunity after a hit, so that health does not melt away inside a pack.
 const GRACE = 0.5;
-export function hurt(amount, type) {
-  if (combat.dead || combat.won || untouchable() || game.time - combat.hurtAt < GRACE) return;
-  combat.hp = Math.max(0, combat.hp - amount);
-  combat.hurtAt = game.time;
-  combat.hurtBy[type] = (combat.hurtBy[type] ?? 0) + amount; // read by the balance script
-  if (combat.hp === 0) { combat.dead = true; combat.target = null; combat.shooting = false; }
+export function hurt(amount, type, d = lead) {
+  const { self, stats, skills, body: { position } } = d;
+  if (self.down || combat.dead || combat.won || untouchable(d) || game.time - self.hurtAt < GRACE) return;
+  amount *= stats.armor;
+  self.hp = Math.max(0, self.hp - amount);
+  self.hurtAt = game.time;
+  self.hurtBy[type] = (self.hurtBy[type] ?? 0) + amount; // read by the balance script
+  if (self.hp > 0) return;
+  if (stats.revive) { // the spare tire
+    stats.revive = 0;
+    self.hp = stats.maxHp / 2;
+    skills.safeUntil = game.time + 2;
+    around(position.x, position.z, 5, (e) => stun(e, 1.5));
+    say('Good thing you kept that spare tire', 3);
+    return;
+  }
+  Object.assign(self, { down: true, downAt: game.time, revive: 0, target: null, shooting: false });
+  if (dads.some((o) => !o.self.down)) { say(d === lead ? `You are down! ${partner.name} is coming` : `${d.name} is down! Stand next to him`, 3); return; }
+  combat.dead = true;
+  over(false);
+}
+
+function getUp(d) {
+  Object.assign(d.self, { down: false, upAt: game.time, revive: 0, hp: d.stats.maxHp * REVIVE.hp });
+  d.skills.safeUntil = game.time + 2;
+}
+
+// Someone standing next to a dad who is down gets him up; it slips back when he has to leave.
+function updateDown(dt) {
+  for (const d of dads) {
+    if (!d.self.down) continue;
+    const { x, z } = d.body.position, helped = dads.some((o) => !o.self.down && distanceTo(o, x, z) < REVIVE.radius);
+    d.self.revive = Math.max(0, d.self.revive + (helped ? dt : -dt / 2) / REVIVE.seconds);
+    if (d.self.revive >= 1) getUp(d);
+  }
+}
+
+/** Which dad a dinosaur goes for: the nearest one standing; it only turns to the other if he is clearly closer. */
+export function chooseFoe(e) {
+  let best = lead, near = Infinity;
+  for (const d of dads) {
+    if (d.self.down) continue;
+    const dist = distanceTo(d, e.x, e.z) - (d === e.foe ? 2 : 0);
+    if (dist < near) { near = dist; best = d; }
+  }
+  return best;
+}
+
+// Whose weapon is at work: decides which cards count for a hit and from where it pushes.
+let by = lead;
+function as(d, act) {
+  const before = by;
+  by = d;
+  act();
+  by = before;
 }
 
 function turnTo(e, angle, dt) {
@@ -311,13 +400,19 @@ function move(e, dx, dz) {
   else if (open(e.x, e.z + dz)) e.z += dz;
 }
 
-const wake = (gang) => { for (const q of enemies) if (q.active && q.gang === gang && q.state === 'wait') q.state = 'chase'; };
+function wake(gang) {
+  for (const q of enemies) {
+    if (!q.active || q.gang !== gang || q.state !== 'wait') continue;
+    q.state = 'chase';
+    if (gang === 'boss') { combat.boss = q; say(`${DINOS[q.type].boss} guards the last flag!`, 3); } // from here on he has his health bar and music
+  }
+}
 
 const SLIDE = 9; // how fast a push dies down; pushes are speeds, so dinosaurs slide back instead of jumping
 
 /** Dazes a dinosaur and breaks off what it was doing. */
 export function stun(e, seconds) {
-  if (e.state === 'die') return;
+  if (e.state === 'die' || asleep(e)) return;
   e.stun = Math.max(e.stun, seconds * (DINOS[e.type].boss ? 0.4 : 1));
   if (e.state === 'wait') wake(e.gang);
   if (e.state === 'attack' || e.state === 'charge') { e.state = 'chase'; e.t = 0; }
@@ -325,15 +420,17 @@ export function stun(e, seconds) {
 
 const burning = (e) => game.time < e.burnUntil, chilled = (e) => game.time < e.chillUntil;
 function steam(e) {
+  count('bursts');
   e.burnUntil = e.chillUntil = 0;
   combat.blasts.push({ x: e.x, z: e.z, r: STATUS.steamRadius, at: game.time, kind: 'steam' });
-  around(e.x, e.z, STATUS.steamRadius, (q) => hit(q, STATUS.steam, 1));
+  around(e.x, e.z, STATUS.steamRadius, (q) => hit(q, STATUS.steam * by.stats.burst, 1));
 }
 export function ignite(e) {
   if (e.state === 'die') return;
   if (chilled(e)) { steam(e); return; }
   if (!burning(e)) e.burnAt = game.time + STATUS.burnEvery;
   e.burnUntil = game.time + STATUS.burn;
+  e.burnBy = by;
 }
 export function chill(e, seconds) {
   if (e.state === 'die') return;
@@ -341,12 +438,32 @@ export function chill(e, seconds) {
   e.chillUntil = Math.max(e.chillUntil, game.time + seconds * (DINOS[e.type].boss ? 0.5 : 1));
 }
 
+/** Electricity sets off what lingers: from a chilled dinosaur it arcs to those around it and dazes them, a burning one blows up. */
+export function shock(e) {
+  if (chilled(e)) {
+    e.chillUntil = 0;
+    count('bursts');
+    let left = STATUS.conductMost;
+    around(e.x, e.z, STATUS.conductRadius, (q) => {
+      if (q === e || left-- <= 0) return;
+      combat.arcs.push({ x0: e.x, z0: e.z, x: q.x, z: q.z, at: game.time });
+      stun(q, 0.6);
+      hit(q, STATUS.conduct * by.stats.burst);
+    });
+  } else if (burning(e)) {
+    e.burnUntil = 0;
+    count('bursts');
+    combat.blasts.push({ x: e.x, z: e.z, r: STATUS.overloadRadius, at: game.time, kind: 'fire' });
+    around(e.x, e.z, STATUS.overloadRadius, (q) => hit(q, STATUS.overload * by.stats.burst, 1.5));
+  }
+}
+
 /** The hit shared by all weapons: health drops, the dinosaur is pushed back, and it drops caps when it dies. */
 export function hit(e, damage, push = 0) {
-  if (e.state === 'die' || !e.active) return;
-  const spec = DINOS[e.type];
-  const { x: px, z: pz } = game.player.position;
-  e.hp -= damage * (e.stun > 0 ? STATUS.dazed : 1);
+  if (e.state === 'die' || !e.active || asleep(e)) return;
+  const spec = DINOS[e.type], { stats, self } = by;
+  const { x: px, z: pz } = by.body.position;
+  e.hp -= damage * (e.stun > 0 ? STATUS.dazed : 1) * (chilled(e) ? stats.frost : 1);
   e.hitAt = game.time;
   if (e.state === 'wait') wake(e.gang);
   if (push && !spec.boss && !e.elite) {
@@ -358,21 +475,24 @@ export function hit(e, damage, push = 0) {
   e.state = 'die';
   e.t = 0;
   combat.kills++;
+  count('kills');
+  if (!self.down) self.hp = Math.min(stats.maxHp, self.hp + stats.leech);
   drop('cap', e.x, e.z, e.elite ? ELITE.xp : spec.xp ?? 20);
   if (Math.random() < { compy: 0.015, raptor: 0.1, pachy: 0.5, caller: 1 }[e.type]) drop('sandwich', e.x, e.z, 20);
   if (spec.blast) blast(e, false);
   if (stats.fire && burning(e)) around(e.x, e.z, STATUS.spread, ignite);
   if (stats.freeze && chilled(e)) {
+    count('bursts');
     combat.blasts.push({ x: e.x, z: e.z, r: STATUS.shatterRadius, at: game.time, kind: 'ice' });
-    around(e.x, e.z, STATUS.shatterRadius, (q) => hit(q, STATUS.shatter, 0.5));
+    around(e.x, e.z, STATUS.shatterRadius, (q) => hit(q, STATUS.shatter * by.stats.burst, 0.5));
   }
 }
 
-// The bomber goes off: next to the dad it hurts him, and in any case the dinosaurs around it.
+// The bomber goes off: next to a dad it hurts him, and in any case the dinosaurs around it.
 function blast(e, reached) {
-  const { blast: r, damage } = DINOS[e.type], { x, z } = game.player.position;
+  const { blast: r, damage } = DINOS[e.type];
   combat.blasts.push({ x: e.x, z: e.z, r, at: game.time, kind: 'fire' });
-  if (reached && Math.hypot(x - e.x, z - e.z) < r + HITBOX) hurt(damage, e.type);
+  if (reached) for (const d of dads) if (distanceTo(d, e.x, e.z) < r + HITBOX) hurt(damage, e.type, d);
   around(e.x, e.z, r, (q) => { if (q !== e) hit(q, 40, 1.5); });
 }
 
@@ -381,13 +501,14 @@ const warn = (e, seconds, mark) => combat.warnings.push({ x: e.x, z: e.z, from: 
 // What happens at the moment an attack lands.
 function strike(e, spec, dist) {
   if (e.type === 'dilo') { // paint flies to where the dad stands now
-    const { x, z } = game.player.position;
+    const { x, z } = e.foe.body.position;
     combat.globs.push({ x0: e.x + Math.sin(e.facing) * 0.9, z0: e.z + Math.cos(e.facing) * 0.9, x, z, at: game.time, land: game.time + spec.flight, r: spec.splash, damage: spec.damage });
     warn(e, spec.flight, { x, z, r: spec.splash, by: null });
   } else if (e.type === 'bomber') {
     e.state = 'die'; // gone with its own blast: no caps for this one
     e.t = 0;
     combat.kills++;
+    count('kills');
     blast(e, true);
   } else if (e.type === 'caller') {
     combat.blasts.push({ x: e.x, z: e.z, r: 9, at: game.time, kind: 'call' });
@@ -396,16 +517,20 @@ function strike(e, spec, dist) {
       const k = nearestOpen(e.x + (Math.random() - 0.5) * 5, e.z + (Math.random() - 0.5) * 5, (c) => field[c] >= 0);
       if (k >= 0) spawn('compy', ...centre(k));
     }
-  } else if (dist < spec.range + REACH) hurt(spec.damage * (e.elite ? ELITE.damage : 1), e.type);
+  } else if (dist < spec.range + REACH) {
+    if (spec.boss) { // his red circle counts for everyone in it
+      for (const d of dads) if (distanceTo(d, e.x, e.z) < spec.range + REACH) hurt(spec.damage, e.type, d);
+    } else hurt(spec.damage * (e.elite ? ELITE.damage : 1), e.type, e.foe);
+  }
 }
 
-function charge(e, dt, dist) {
+function charge(e, dt) {
   const running = e.t - CHARGE.wind;
   if (running < 0) { e.speed = 0; return; }
   const { x, z } = e;
   e.speed = CHARGE.speed;
   move(e, Math.sin(e.facing) * CHARGE.speed * dt, Math.cos(e.facing) * CHARGE.speed * dt);
-  if (!e.struck && dist < CHARGE.width + HITBOX) { e.struck = true; hurt(CHARGE.damage, e.type); }
+  for (const d of dads) if (!e.struck && !d.self.down && distanceTo(d, e.x, e.z) < CHARGE.width + HITBOX) { e.struck = true; hurt(CHARGE.damage, e.type, d); }
   const stopped = Math.hypot(e.x - x, e.z - z) < CHARGE.speed * dt * 0.3;
   if (stopped || running > CHARGE.time) {
     e.state = 'chase';
@@ -416,11 +541,10 @@ function charge(e, dt, dist) {
 }
 
 function updateGlobs() {
-  const { x, z } = game.player.position;
   for (const g of combat.globs) {
     if (game.time < g.land) continue;
     combat.blasts.push({ x: g.x, z: g.z, r: g.r, at: game.time, kind: 'paint' });
-    if (Math.hypot(x - g.x, z - g.z) < g.r + HITBOX) hurt(g.damage, 'dilo');
+    for (const d of dads) if (distanceTo(d, g.x, g.z) < g.r + HITBOX) hurt(g.damage, 'dilo', d);
   }
   combat.globs = combat.globs.filter((g) => game.time < g.land);
   combat.arcs = combat.arcs.filter((a) => game.time - a.at < 0.18);
@@ -428,11 +552,13 @@ function updateGlobs() {
   combat.warnings = combat.warnings.filter((w) => game.time < w.until && (!w.by || (w.by.active && (w.by.state === 'attack' || w.by.state === 'charge'))));
 }
 
-function updateEnemy(e, dt, px, pz) {
+function updateEnemy(e, dt) {
   const spec = DINOS[e.type];
+  if (!e.foe || (e.state !== 'attack' && e.state !== 'charge')) e.foe = chooseFoe(e);
+  const { x: px, z: pz } = e.foe.body.position;
   const cold = chilled(e);
   e.t += dt * (cold ? 0.6 : 1);
-  if (e.state !== 'die' && burning(e) && game.time >= e.burnAt) { e.burnAt += STATUS.burnEvery; hit(e, STATUS.burnDamage * stats.power); }
+  if (e.state !== 'die' && burning(e) && game.time >= e.burnAt) { e.burnAt += STATUS.burnEvery; as(e.burnBy ?? lead, () => hit(e, STATUS.burnDamage * by.stats.heat)); }
   if (Math.abs(e.pushX) + Math.abs(e.pushZ) > 0.05) {
     move(e, e.pushX * dt, e.pushZ * dt);
     const k = Math.exp(-dt * SLIDE);
@@ -446,11 +572,13 @@ function updateEnemy(e, dt, px, pz) {
   if (e.stun > 0) { e.stun -= dt; e.speed = 0; return; }
   if (e.state === 'wait') {
     const steps = field[index(e.x, e.z)]; // a closed barricade keeps them asleep
-    if (dist < WAKE && steps >= 0 && steps < WAKE * 2) { wake(e.gang); say('The gang is awake!'); }
+    if (e.gang === 'boss') {
+      if (!asleep(e) && dist < GUARD && steps >= 0 && steps < GUARD * 1.5) wake(e.gang);
+    } else if (dist < WAKE && steps >= 0 && steps < WAKE * 2) { wake(e.gang); say('The gang is awake!'); }
     return;
   }
   const toPlayer = Math.atan2(px - e.x, pz - e.z);
-  if (e.state === 'charge') { charge(e, dt, dist); return; }
+  if (e.state === 'charge') { charge(e, dt); return; }
   if (e.state === 'attack') {
     turnTo(e, toPlayer, dt);
     if (!e.struck && e.t >= spec.hit) {
@@ -524,29 +652,31 @@ export function freeLine(x, z, angle, far) {
 
 // The gun picks its own target in every direction: the nearest dinosaur in the line of fire, where a
 // dangerous one counts as closer (`threat`), and so does one that is about to bite.
-function shoot(dt, px, pz) {
-  combat.cooldown -= dt;
+function shoot(d, dt) {
+  const { stats, self, input, body: { heading, position: { x: px, z: pz } } } = d;
+  self.cooldown -= dt;
   const seen = [];
   let target = null, best = Infinity;
   for (const e of enemies) {
-    if (!e.active || e.state === 'die') continue;
+    if (!e.active || e.state === 'die' || asleep(e)) continue;
     const spec = DINOS[e.type], d = Math.hypot(e.x - px, e.z - pz) - spec.radius;
     if (d > stats.range || !clear(wall, 0, px, pz, e.x, e.z)) continue;
-    const off = settings.manualAim ? angleGap(Math.atan2(e.x - px, e.z - pz), game.player.heading) : 0;
+    const off = input.angle !== null ? angleGap(Math.atan2(e.x - px, e.z - pz), heading) : 0;
     seen.push({ e, d });
     if (off > 0.4) continue; // aiming by hand: only what the gun points at
     let score = d - spec.threat + off * 12;
     if (e.state === 'attack') score -= 1.5;
     if (e.state === 'wait') score += 4;
-    if (e === combat.target) score -= 0.8; // no flicker between two equals
+    if (e === self.target) score -= 0.8; // no flicker between two equals
+    if (input.prefer) score += input.prefer(e);
     if (score < best) { best = score; target = e; }
   }
-  if (target !== combat.target) { combat.target = target; combat.targetAt = game.time; }
-  combat.shooting = !!target;
-  if (!target || combat.cooldown > 0) return;
+  if (target !== self.target) { self.target = target; self.targetAt = game.time; }
+  self.shooting = !!target;
+  if (!target || self.cooldown > 0) return;
   const angle = Math.atan2(target.x - px, target.z - pz);
-  if (angleGap(angle, game.player.heading) > 0.4) return; // the gun is still swinging round (aim.js)
-  combat.cooldown = stats.interval;
+  if (angleGap(angle, heading) > 0.4) return; // the gun is still swinging round (aim.js)
+  self.cooldown = stats.interval;
 
   const covered = stats.line
     ? ({ e }) => { // piercing shot: everyone in line with the target
@@ -556,14 +686,15 @@ function shoot(dt, px, pz) {
     : ({ e }) => angleGap(Math.atan2(e.x - px, e.z - pz), angle) < (stats.angle * Math.PI) / 180;
   const struck = [target, ...seen.sort((q, r) => q.d - r.d).filter((q) => q.e !== target && covered(q)).map((q) => q.e)].slice(0, stats.targets);
   if (stats.back) struck.push(...seen.filter(({ e }) => !struck.includes(e) && angleGap(Math.atan2(e.x - px, e.z - pz), angle + Math.PI) < (stats.angle * Math.PI) / 180).slice(0, stats.targets).map((q) => q.e));
-  combat.volley = { at: game.time, angle, hits: [] };
+  self.volley = { at: game.time, angle, hits: [] };
   for (const e of struck) {
     const shot = { x: e.x, y: DINOS[e.type].boss ? 1.8 : e.type === 'compy' ? 0.5 : 0.9, z: e.z, at: game.time };
-    combat.shots.push(shot);
-    if (combat.shots.length > SHOTS) combat.shots.shift();
-    hit(e, stats.damage, stats.push);
-    combat.volley.hits.push({ ...shot, killed: e.hp <= 0, big: DINOS[e.type].radius });
+    self.shots.push(shot);
+    if (self.shots.length > SHOTS) self.shots.shift();
+    hit(e, stats.damage * (Math.random() < stats.luck ? 3 : 1), stats.push);
+    self.volley.hits.push({ ...shot, killed: e.hp <= 0, big: DINOS[e.type].radius });
     if (stats.fire) ignite(e);
+    if (stats.shock) shock(e);
     if (stats.freeze) chill(e, 1.6);
   }
   let last = struck.at(-1);
@@ -574,6 +705,7 @@ function shoot(dt, px, pz) {
     combat.arcs.push({ x0: last.x, z0: last.z, x: next.x, z: next.z, at: game.time });
     struck.push(next);
     last = next;
+    if (stats.shock || stats.chain > 3) shock(next);
     hit(next, stats.damage * 0.6, stats.push);
   }
 }
@@ -598,14 +730,14 @@ export const around = (px, pz, radius, fn) => {
   }
 };
 
-function gear(px, pz) {
+function gear({ stats, self, body: { position: { x: px, z: pz } } }) {
   const { sandals, grill, joke } = stats;
   const flying = sandals * (stats.storm ? 2 : 1); // the evolution adds a wider ring turning the other way
-  combat.sandals.length = flying;
+  self.sandals.length = flying;
   for (let i = 0; i < flying; i++) {
     const outer = i >= sandals, reach = outer ? 4.1 : 2.3;
     const a = game.time * (outer ? -2.6 : 3.4) + (i / sandals) * Math.PI * 2;
-    const s = (combat.sandals[i] ??= {});
+    const s = (self.sandals[i] ??= {});
     s.x = px + Math.sin(a) * reach;
     s.z = pz + Math.cos(a) * reach;
     around(s.x, s.z, 0.35, (e) => {
@@ -614,26 +746,26 @@ function gear(px, pz) {
       hit(e, 7 + sandals * 2, 0.7);
     });
   }
-  if (grill && game.time >= combat.nextGrill) {
+  if (grill && game.time >= self.nextGrill) {
     const radius = 3.2 + grill * 0.5;
     let any = false;
     around(px, pz, radius, () => { any = true; });
     if (any) { // does not go off for nothing, only when a dinosaur is close
-      combat.nextGrill = game.time + 5 - grill * 0.6;
-      combat.grillAt = game.time;
-      combat.grillRadius = radius;
+      self.nextGrill = game.time + 5 - grill * 0.6;
+      self.grillAt = game.time;
+      self.grillRadius = radius;
       around(px, pz, radius, (e) => { hit(e, 12 + grill * 8, 1); if (stats.embers) ignite(e); });
     }
   }
-  if (joke && game.time >= combat.nextJoke) {
+  if (joke && game.time >= self.nextJoke) {
     const radius = 5 + joke;
     let near = 0;
     around(px, pz, radius, () => { near++; });
     if (near >= 3 || (combat.boss?.active && near)) {
-      combat.nextJoke = game.time + 11 - joke;
-      combat.jokeAt = game.time;
-      combat.jokeRadius = radius;
-      combat.joke = JOKES[Math.floor(Math.random() * JOKES.length)];
+      self.nextJoke = game.time + 11 - joke;
+      self.jokeAt = game.time;
+      self.jokeRadius = radius;
+      self.joke = JOKES[Math.floor(Math.random() * JOKES.length)];
       around(px, pz, radius, (e) => {
         stun(e, 1.3 + joke * 0.5);
         if (stats.punchline) hit(e, stats.punchline);
@@ -643,63 +775,77 @@ function gear(px, pz) {
 }
 
 function collect(kind, value) {
-  if (kind === 'cap') progress.xp += value;
-  else combat.hp = Math.min(stats.maxHp, combat.hp + value);
+  if (kind === 'cap') progress.xp += value * stats.caps;
+  else for (const { self, stats } of dads) if (!self.down) self.hp = Math.min(stats.maxHp, self.hp + value); // a sandwich is shared
 }
 
 export function updateCombat(dt) {
   if (!COMBAT || game.paused) return;
   const { x: px, z: pz } = game.player.position;
   fieldAge -= dt;
-  if (fieldAge <= 0) { fieldAge = 0.3; buildField(px, pz); }
+  if (fieldAge <= 0) { fieldAge = 0.3; buildField(dads.filter((d) => !d.self.down || combat.dead).map((d) => d.body.position), field); }
+
+  if (meta.fresh.length > combat.goals) say(`Goal reached: ${GOALS[meta.fresh[combat.goals++]].name}! New card unlocked`, 4);
 
   if (!combat.dead) {
-    if (stats.maxHp > combat.maxHp) { combat.hp += stats.maxHp - combat.maxHp; combat.maxHp = stats.maxHp; }
+    for (const { self, stats } of dads) if (stats.maxHp > self.maxHp) { if (!self.down) self.hp += stats.maxHp - self.maxHp; self.maxHp = stats.maxHp; }
+    updateDown(dt);
     const raised = MAP.zones.filter((q) => game.flags[q.id].raised).length;
     if (raised > combat.raised) { // new flag: all caps on the ground fly to the dad
       progress.rerolls += raised - combat.raised;
       combat.raised = raised;
       pullAll();
+      for (const d of dads) if (d.self.down) getUp(d);
       if (raised < MAP.zones.length) say('Safe zone! Rest here to heal.', 3);
     }
     for (const zone of MAP.zones) {
       const s = game.flags[zone.id];
-      if (!combat.started.has(zone.id) && !s.raised && !s.locked && Math.hypot(px - zone.x, pz - zone.z) < zone.r) startWave(zone);
+      if (!combat.started.has(zone.id) && !s.raised && !s.locked && !combat.down && Math.hypot(px - zone.x, pz - zone.z) < zone.r) startWave(zone);
+      if (zone.final && combat.started.has(zone.id) && !s.raised) { // no rest at the last flag
+        if (combat.queue.length) combat.moreAt = game.time + REINFORCE.every;
+        else if (game.time >= combat.moreAt) for (let i = 0; i < REINFORCE.size * DUO.more; i++) combat.queue.push({ type: i % 4 === 3 ? 'raptor' : 'compy', zone, at: game.time + i * 0.4 });
+      }
     }
     if (!combat.escape && raised === MAP.zones.length) {
       const [x, , z] = MAP.escape ?? MAP.spawn; // the minivan is parked where the night began
       combat.escape = { x, z, r: ESCAPE.radius, name: 'The minivan', progress: 0, since: game.time };
       combat.queue.length = 0;
       combat.trickleAt = game.time + 1.5;
-      buildField(x, z, toVan);
+      buildField([{ x, z }], toVan);
       say('Everyone is awake! Run to the minivan', 4);
     }
     const { escape } = combat;
     if (escape && !combat.won) {
-      const inside = Math.hypot(px - escape.x, pz - escape.z) < escape.r;
+      const inside = !combat.down && Math.hypot(px - escape.x, pz - escape.z) < escape.r;
       escape.progress = Math.max(0, Math.min(1, escape.progress + (inside ? dt : -dt) / ESCAPE.seconds));
       if (escape.progress >= 1) {
         combat.won = true;
+        over(true);
         for (const e of enemies) if (e.active && e.state !== 'die') { e.state = 'die'; e.t = 0; }
       }
     }
     if (!combat.won) {
       const chasing = enemies.filter((e) => e.active && e.state !== 'wait' && e.state !== 'die').length;
       const next = combat.queue[0];
-      if (next && game.time >= next.at && (chasing < CAP || DINOS[next.type].boss) && spawnFromRaid(next)) combat.queue.shift();
-      else if (next && game.time >= next.at && chasing < CAP && !DINOS[next.type].boss) combat.queue.push(combat.queue.shift()); // pool is full: change the order
+      if (next && game.time >= next.at && chasing < CAP && spawnFromRaid(next)) combat.queue.shift();
+      else if (next && game.time >= next.at && chasing < CAP) combat.queue.push(combat.queue.shift()); // pool is full: change the order
       trickle(px, pz, chasing);
     }
-    shoot(dt, px, pz);
-    gear(px, pz);
+    for (const d of dads) {
+      if (d.self.down) continue;
+      as(d, () => { shoot(d, dt); gear(d); updateAbility(d); });
+      const { self, stats, body: { position } } = d;
+      const heal = (game.time - self.hurtAt > stats.regenDelay ? stats.regen : 0) + (isSafe(position.x, position.z) ? SAFE.heal : 0);
+      self.hp = Math.min(stats.maxHp, self.hp + heal * dt);
+    }
     updateWorld(dt, px, pz);
-    updateRewards(dt, px, pz);
-    updateAbility(px, pz);
-    updatePickups(dt, px, pz, collect);
+    if (!combat.down) {
+      updateRewards(dt, px, pz);
+      updatePickups(dt, px, pz, collect);
+    }
     if (!combat.won) checkLevel();
-    const heal = (game.time - combat.hurtAt > stats.regenDelay ? stats.regen : 0) + (isSafe(px, pz) ? SAFE.heal : 0);
-    combat.hp = Math.min(stats.maxHp, combat.hp + heal * dt);
   }
-  for (const e of enemies) if (e.active) updateEnemy(e, dt, px, pz);
+  for (const e of enemies) if (e.active) updateEnemy(e, dt);
   updateGlobs();
+  updateTalk();
 }

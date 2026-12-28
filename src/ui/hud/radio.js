@@ -1,15 +1,18 @@
 // The radio box: watches the game and picks one short line at a time. Lines never pause the game.
 // Texts are from the "Cutscenes and dialogue" tab of the concept document.
 import { DAD_NAME } from '../../config.js';
+import { partner } from '../../game/dads.js';
+import { tell } from '../../game/dialogue/say.js';
 import { game } from '../../game/state.js';
 import { combat } from '../../game/combat.js';
 import { progress, stats } from '../../game/progress.js';
 import { MAP } from '../../level/maps/index.js';
 
-const OTHER = DAD_NAME === 'Alex' ? 'Murat' : 'Alex'; // the dad who stays in the minivan
+const OTHER = DAD_NAME === 'Alex' ? 'Murat' : 'Alex'; // the dad who stays in the minivan if the player is alone
 const SECONDS = 3.6, GAP = 5;
 
-// [who, line]; the dad on the field does not talk to himself, so only the other dad's lines are used
+// [who, line]; a dad on the field is not on the radio: alone, only the other dad's lines are used, and with both
+// dads out there only Pops's (what those two say to each other is in game/dialogue)
 const LINES = {
   start: [['Pops', 'Kids are asleep. Clock’s running.'], ['Alex', 'One hour. In and out.'], ['Murat', 'Technically, it has never been one hour.']],
   gang: [['Murat', 'Office workers. Twelve o’clock.'], ['Alex', 'They look like they need a break.']],
@@ -25,7 +28,7 @@ const BOSS = {
   kevin: ['Kevin', ['All in favour of biting?', 'We’ll have to start the vote again!']],
   msrex: ['Ms. Rex', ['Extinct. Extinct. Extinct.', 'Kevin. The stamp.']],
 };
-// said by the other dad when the zone first comes near
+// said by a dad when the zone first comes near: on the radio, or in a bubble when both are on the field
 const PLACES = {
   'Community Centre Yard': [['Murat', 'Small footprints. Very small.'], ['Alex', 'And an empty sausage packet.']],
   'Kits Beach': [['Alex', 'Did something just take my picture?']],
@@ -46,7 +49,7 @@ export function createRadio() {
     return true;
   };
   const pick = (key, list, urgent) => {
-    const fit = list.filter(([who]) => who === 'Pops' || who === OTHER);
+    const fit = list.filter(([who]) => who === 'Pops' || (!partner && who === OTHER));
     if (!fit.length) return false;
     const n = used[key] ?? 0;
     if (!say(...fit[n % fit.length], urgent)) return false;
@@ -75,7 +78,7 @@ export function createRadio() {
     const { x, z } = game.player.position;
     for (const zone of MAP.zones) {
       if (seen.has(zone.id) || !PLACES[zone.name] || Math.hypot(x - zone.x, z - zone.z) > zone.r + 12) continue;
-      if (pick(zone.id, PLACES[zone.name])) seen.add(zone.id);
+      if (partner ? tell(...PLACES[zone.name][0]) : pick(zone.id, PLACES[zone.name])) seen.add(zone.id);
     }
 
     const boss = combat.boss;

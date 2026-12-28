@@ -7,12 +7,10 @@ const WORLD_GROUP = 0x0002;
 const groups = (member, filter) => (member << 16) | filter;
 
 let world;
-let body;
-let collider;
-let controller;
-let verticalSpeed = 0;
+const walkers = []; // one per dad: {body, collider, controller, fall, side}
 
-export async function initPhysics(colliders) {
+/** `spots`: where the other walkers start, [x, z] each; the first one starts at the spawn point. */
+export async function initPhysics(colliders, spots = []) {
   await RAPIER.init();
   world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = STEP;
@@ -27,18 +25,22 @@ export async function initPhysics(colliders) {
   }
 
   const [x, y, z] = PLAYER.spawn;
-  body = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y + centerHeight + 0.05, z),
-  );
-  collider = world.createCollider(
-    RAPIER.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius)
-      .setCollisionGroups(groups(PLAYER_GROUP, WORLD_GROUP)),
-    body,
-  );
-  controller = world.createCharacterController(0.02);
-  controller.enableAutostep(0.3, 0.15, true); // so that he can step onto the kerb
-  controller.enableSnapToGround(0.3);
-  controller.setSlideEnabled(true);
+  walkers.length = 0;
+  for (const [sx, sz] of [[x, z], ...spots]) { // they walk through each other
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(sx, y + centerHeight + 0.05, sz),
+    );
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc.capsule(PLAYER.halfHeight, PLAYER.radius)
+        .setCollisionGroups(groups(PLAYER_GROUP, WORLD_GROUP)),
+      body,
+    );
+    const controller = world.createCharacterController(0.02);
+    controller.enableAutostep(0.3, 0.15, true); // so that he can step onto the kerb
+    controller.enableSnapToGround(0.3);
+    controller.setSlideEnabled(true);
+    walkers.push({ body, collider, controller, fall: 0, side: 1 });
+  }
   world.step();
 }
 
@@ -50,8 +52,8 @@ export function addWall({ x, y, z, hx, hy, hz }) {
 
 const centerHeight = PLAYER.halfHeight + PLAYER.radius;
 
-function tryMove(vx, vz) {
-  controller.computeColliderMovement(collider, { x: vx * STEP, y: verticalSpeed * STEP, z: vz * STEP }, undefined, groups(PLAYER_GROUP, WORLD_GROUP));
+function tryMove({ controller, collider, fall }, vx, vz) {
+  controller.computeColliderMovement(collider, { x: vx * STEP, y: fall * STEP, z: vz * STEP }, undefined, groups(PLAYER_GROUP, WORLD_GROUP));
   return controller.computedMovement();
 }
 
@@ -59,52 +61,65 @@ function tryMove(vx, vz) {
 // The probe floats above kerb height, so steps do not count as obstacles.
 const FLOAT = 0.35, NO_TURN = { x: 0, y: 0, z: 0, w: 1 };
 let probe;
-let lastSide = 1;
-function free(x, z, vx, vz, far) {
+function free({ body }, x, z, vx, vz, far) {
   probe ??= new RAPIER.Capsule(PLAYER.halfHeight - FLOAT / 2, PLAYER.radius - 0.03);
   return !world.castShape({ x, y: body.translation().y + FLOAT / 2, z }, NO_TURN, { x: vx, y: 0, z: vz }, probe, 0, far, true, undefined, groups(PLAYER_GROUP, WORLD_GROUP));
 }
-function wayAround(dx, dz) {
-  const p = body.translation();
+function wayAround(who, dx, dz) {
+  const p = who.body.translation();
   for (let s = 0.25; s <= 1.5; s += 0.25) {
-    for (const side of [lastSide, -lastSide]) {
+    for (const side of [who.side, -who.side]) {
       const ox = -dz * side, oz = dx * side;
-      if (free(p.x, p.z, ox, oz, s) && free(p.x + ox * s, p.z + oz * s, dx, dz, 0.8)) return (lastSide = side);
+      if (free(who, p.x, p.z, ox, oz, s) && free(who, p.x + ox * s, p.z + oz * s, dx, dz, 0.8)) return (who.side = side);
     }
   }
   return 0;
 }
 
 /**
- * Moves the character by one fixed step and writes the foot position into `feet`. He slides along walls;
+ * Moves one walker by one fixed step; `stepWorld` completes it for all of them. He slides along walls;
  * when a post, a car corner or a door frame stops him almost completely, he steps around it.
  */
-export function stepPlayer(velocity, feet) {
-  verticalSpeed = controller.computedGrounded() ? -1 : verticalSpeed - 9.81 * STEP;
+export function stepWalker(i, velocity) {
+  const who = walkers[i], { body, controller } = who;
+  who.fall = controller.computedGrounded() ? -1 : who.fall - 9.81 * STEP;
   const { x: vx, z: vz } = velocity, speed = Math.hypot(vx, vz);
-  let move = tryMove(vx, vz);
+  let move = tryMove(who, vx, vz);
   const share = speed > 1 ? Math.hypot(move.x, move.z) / (speed * STEP) : 1;
   if (share < 0.98) {
     const dx = vx / speed, dz = vz / speed, at = body.translation();
     // On flat ground the controller now and then reports a block that is not there: keep walking.
-    if (free(at.x, at.z, dx, dz, speed * STEP + 0.06)) move = { x: vx * STEP, y: 0, z: vz * STEP };
+    if (free(who, at.x, at.z, dx, dz, speed * STEP + 0.06)) move = { x: vx * STEP, y: 0, z: vz * STEP };
     else if (share < 0.45) {
-      const side = wayAround(dx, dz);
-      if (side) move = tryMove((dx * 0.25 - dz * side * 0.95) * speed, (dz * 0.25 + dx * side * 0.95) * speed);
+      const side = wayAround(who, dx, dz);
+      if (side) move = tryMove(who, (dx * 0.25 - dz * side * 0.95) * speed, (dz * 0.25 + dx * side * 0.95) * speed);
     }
   }
   const p = body.translation();
   const next = { x: p.x + move.x, y: p.y + move.y, z: p.z + move.z };
   // The controller can sink into the ground a little on every step until he is stuck in it: put him back on top.
   const floor = world.castRay(new RAPIER.Ray(next, { x: 0, y: -1, z: 0 }), centerHeight + 0.02, true, undefined, groups(PLAYER_GROUP, WORLD_GROUP), undefined, body);
-  if (floor) { next.y += centerHeight + 0.02 - floor.timeOfImpact; verticalSpeed = 0; }
+  if (floor) { next.y += centerHeight + 0.02 - floor.timeOfImpact; who.fall = 0; }
   body.setNextKinematicTranslation(next);
-  world.step();
+}
+export const stepWorld = () => world.step();
+
+/** The first walker on his own, for scripts/walk-check.mjs. */
+export function stepPlayer(velocity, feet) {
+  stepWalker(0, velocity);
+  stepWorld();
   return readFeet(feet);
 }
 
-export function readFeet(feet) {
-  const p = body.translation();
+/** Puts a walker somewhere else at once. */
+export function placeWalker(i, x, z) {
+  const { body } = walkers[i], { y } = walkers[0].body.translation();
+  body.setTranslation({ x, y: y + 0.05, z }, true);
+  walkers[i].fall = 0;
+}
+
+export function readFeet(feet, i = 0) {
+  const p = walkers[i].body.translation();
   return feet.set(p.x, p.y - centerHeight - 0.02, p.z);
 }
 
@@ -115,5 +130,5 @@ export function isBlocked(from, to) {
   const dz = to.z - from.z;
   const len = Math.hypot(dx, dy, dz);
   const ray = new RAPIER.Ray(from, { x: dx / len, y: dy / len, z: dz / len });
-  return world.castRay(ray, len, true, undefined, groups(PLAYER_GROUP, WORLD_GROUP), undefined, body) !== null;
+  return world.castRay(ray, len, true, undefined, groups(PLAYER_GROUP, WORLD_GROUP), undefined, walkers[0].body) !== null;
 }

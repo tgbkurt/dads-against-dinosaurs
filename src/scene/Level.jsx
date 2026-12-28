@@ -8,12 +8,14 @@ import { Batch } from '../level/geometry.js';
 import { signTexture } from '../level/textures.js';
 import { seeded } from '../level/random.js';
 import { materials, withCutaway } from './materials.js';
+import { MAP } from '../level/maps/index.js';
+import { NEEDS_DAD } from '../ui/DadSelect.jsx';
 import { NO_MIRROR_LAYER } from './uniforms.js';
 
 const KIT = '/assets/kaykit-city/';
 const KIT_SCALE = 4.75; // KayKit units -> metres
 const kitTypes = [...new Set(props.map((p) => p.type)), 'watertower'].filter((t) => t !== 'barrier' && t !== 'steamclock');
-kitTypes.forEach((t) => useGLTF.preload(`${KIT}${t}.gltf`, false));
+if (!MAP && !NEEDS_DAD) kitTypes.forEach((t) => useGLTF.preload(`${KIT}${t}.gltf`, false));
 
 export function Level() {
   return (

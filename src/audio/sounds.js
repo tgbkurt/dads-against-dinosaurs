@@ -10,11 +10,21 @@ export const SOUNDS = {
   dad_step_alex: { gain: 0.13, most: 2, order: 0, vary: 0.1 },
   dad_step_murat: { gain: 0.13, most: 2, order: 0, vary: 0.1 },
   step_mud: { gain: 0.2, most: 2, order: 1, vary: 0.1 },
+  heartbeat: { gain: 0.6, most: 1, order: 7, vary: 0 },
   dad_hurt: { gain: 0.6, most: 1, order: 6 },
   game_over: { gain: 0.8, most: 1, order: 9, vary: 0 },
   dash: { gain: 0.45, most: 1, order: 5 },
   leaf_blower: { gain: 0.6, most: 1, order: 5 },
   cooler_throw: { gain: 0.4, most: 1, order: 5 },
+
+  // the partner: quieter and less important than the player and than any attack warning
+  partner_shotgun: { file: 'alex_shotgun_fire', gain: 0.2, most: 2, order: 2, vary: 0.05 },
+  partner_blast: { file: 'murat_blast_fire', gain: 0.14, most: 2, order: 2, vary: 0.05 },
+  partner_hurt: { file: 'dad_hurt', gain: 0.3, most: 1, gap: 0.4, order: 3 },
+  // either dad goes down and is helped up
+  dad_down: { file: 'dad_hurt', gain: 0.75, most: 2, order: 8, rate: 0.7, vary: 0 },
+  dad_help: { file: 'flag_rope', gain: 0.35, most: 1, order: 6, rate: 1.15, vary: 0 },
+  dad_up: { file: 'level_up', gain: 0.4, most: 1, order: 8, rate: 1.12, vary: 0 },
 
   // hits and dinosaurs
   hit_small: { gain: 0.2, most: 3, gap: 0.05, order: 1, vary: 0.12 },
@@ -42,10 +52,9 @@ export const SOUNDS = {
   msrex_roar: { gain: 0.85, most: 1, order: 8, vary: 0.03 },
   msrex_attack: { gain: 0.65, most: 1, order: 7, vary: 0.04 },
   msrex_die: { gain: 0.85, most: 1, order: 8, vary: 0 },
-  // Kevin is a big raptor and has no voice of his own yet
-  kevin_roar: { file: 'raptor_attack', gain: 0.9, most: 1, order: 8, rate: 0.45, vary: 0.03 },
-  kevin_attack: { file: 'raptor_attack', gain: 0.7, most: 1, order: 7, rate: 0.58 },
-  kevin_die: { file: 'raptor_die', gain: 0.9, most: 1, order: 8, rate: 0.42, vary: 0 },
+  kevin_roar: { gain: 0.8, most: 1, order: 8, vary: 0.03 },
+  kevin_attack: { gain: 0.6, most: 1, order: 7, vary: 0.05 },
+  kevin_die: { gain: 0.8, most: 1, order: 8, vary: 0 },
   boss_step: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
 
   // extra weapons and blasts
@@ -53,6 +62,8 @@ export const SOUNDS = {
   grill_burst: { gain: 0.45, most: 1, order: 4 },
   joke_rimshot: { gain: 0.6, most: 1, order: 6, vary: 0 },
   joke_crickets: { gain: 0.3, most: 1, order: 3, vary: 0 },
+  ignite: { gain: 0.3, most: 2, gap: 0.12, order: 3, vary: 0.12 },
+  burning: { gain: 0.3 }, // a loop, see watchFire
   explosion: { gain: 0.55, most: 3, gap: 0.08, order: 5, vary: 0.1 },
   crackers: { file: 'explosion', gain: 0.3, most: 6, gap: 0, order: 4, rate: 2.2, vary: 0.3 },
   ice_burst: { gain: 0.4, most: 2, gap: 0.12, order: 4, vary: 0.1 },
@@ -70,6 +81,8 @@ export const SOUNDS = {
   gate: { gain: 0.6, most: 2, gap: 0.15, order: 7 },
   stash: { gain: 0.5, most: 1, order: 7, vary: 0 },
   van_door: { gain: 0.6, most: 2, order: 8, vary: 0 },
+  van_start: { gain: 0.55, most: 1, gap: 3, order: 8, vary: 0 },
+  van_horn: { gain: 0.45, most: 2, order: 8, vary: 0 },
 
   // caps, level-up and menus
   pickup_cap: { gain: 0.16, most: 3, gap: 0.045, order: 2, vary: 0 },

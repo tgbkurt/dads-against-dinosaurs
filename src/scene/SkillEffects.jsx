@@ -4,10 +4,11 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
-import { combat, wayToVan } from '../game/combat.js';
-import { ability, skills } from '../game/skills.js';
+import { combat, REVIVE, wayToVan } from '../game/combat.js';
+import { dads } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { hazard, vents, world } from '../game/world.js';
+import { ZONE, zoneRing } from '../gfx/zoneRing.js';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
@@ -42,7 +43,7 @@ const wind = `
 /** `count` flat marks; `list` gives what to show this frame, `place` sets one of them up. */
 function Marks({ count, shader, list, place, order = 2 }) {
   const refs = useRef([]);
-  const materials = useMemo(() => Array.from({ length: count }, () => ground(shader)), [count, shader]);
+  const materials = useMemo(() => Array.from({ length: count }, () => (typeof shader === 'function' ? shader() : ground(shader))), [count, shader]);
   useFrame(() => {
     const items = list();
     refs.current.forEach((mesh, i) => {
@@ -89,13 +90,19 @@ const chevron = `
   float d = abs(p.y + abs(p.x) * 0.8 - 0.25);
   a = 0.85 * smoothstep(0.24, 0.14, d) * step(abs(p.x), 0.85) * k;`;
 const van = () => (combat.escape && !combat.won ? [combat.escape] : []);
+// the same circle as a flag zone (gfx/zoneRing.js)
+function zone(u, r, k, color, at) {
+  const { x, z } = game.player.position;
+  u.time.value = game.time;
+  u.r.value = r;
+  u.k.value = k;
+  u.filling.value = Math.hypot(x - at.x, z - at.z) < r ? 1 : 0;
+  u.color.value.copy(color);
+}
 function placeVan(mesh, u, v) {
   mesh.position.set(v.x, 0.33, v.z);
   mesh.scale.setScalar(v.r);
-  u.size.value.set(v.r, v.r);
-  u.k.value = v.progress;
-  const beat = 0.75 + 0.25 * Math.sin(game.time * 5);
-  u.color.value.setRGB(0.25 * beat, 1.5 * beat, 0.5 * beat);
+  zone(u, v.r, v.progress, ZONE.safe, v);
 }
 let way = [], wayAt = -1;
 function arrows() {
@@ -140,15 +147,13 @@ function placeHazard(mesh, u, v) {
   u.color.value.setRGB(...(muddy ? [0.1, 0.055, 0.024] : RIM[hazard.kind]));
 }
 
-// A side job: a golden circle that fills while he works on it. The elite carries his around with him.
+// A side job: a blue circle that fills while he works on it. The elite carries his around with him.
 const jobs = () => (world.job && !combat.dead ? [world.job] : []);
 function placeJob(mesh, u, job) {
-  const r = job.r || 1.5, beat = 0.8 + 0.2 * Math.sin(game.time * 5);
+  const r = job.r || 1.5;
   mesh.position.set(job.x, 0.33, job.z);
   mesh.scale.setScalar(r);
-  u.size.value.set(r, r);
-  u.k.value = job.progress;
-  u.color.value.setRGB(1.5 * beat, 0.95 * beat, 0.15);
+  zone(u, r, job.progress, ZONE.job, job);
 }
 
 const alarmOn = new THREE.Color(2.4, 0.5, 0.05), alarmOff = new THREE.Color(0.25, 0.05, 0.01);
@@ -178,16 +183,15 @@ function JobThing() {
       </group>
       <mesh ref={beam} visible={false} renderOrder={4}>
         <cylinderGeometry args={[0.35, 0.6, 10, 16, 1, true]} />
-        <meshBasicMaterial color={[1.4, 0.9, 0.2]} transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+        <meshBasicMaterial color={[0.45, 1.1, 1.4]} transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
       </mesh>
     </>
   );
 }
 
 const WIND = 0.55;
-const winds = () => (ability.id === 'blower' && game.time - skills.abilityAt < WIND ? [skills] : []);
-function placeWind(mesh, u) {
-  const { position } = game.player;
+const winds = () => dads.filter((d) => d.ability.id === 'blower' && game.time - d.skills.abilityAt < WIND);
+function placeWind(mesh, u, { ability, skills, body: { position } }) {
   mesh.position.set(position.x, 0.8, position.z);
   mesh.rotation.y = skills.abilityAngle;
   mesh.scale.setScalar(ability.range);
@@ -227,6 +231,17 @@ function Arcs() {
   );
 }
 
+// A dad who is down: the circle fills while the other one stands next to him.
+const fallen = () => (combat.dead ? [] : dads.filter((d) => d.self.down));
+function placeFallen(mesh, u, { self, body: { position } }) {
+  const beat = 0.75 + 0.25 * Math.sin(game.time * 6);
+  mesh.position.set(position.x, 0.35, position.z);
+  mesh.scale.setScalar(REVIVE.radius);
+  u.size.value.set(REVIVE.radius, REVIVE.radius);
+  u.k.value = self.revive;
+  u.color.value.setRGB(0.2 * beat, 0.9 * beat, 1.6 * beat);
+}
+
 function Thrown() {
   const globs = useRef(), cooler = useRef();
   useFrame(() => {
@@ -239,9 +254,10 @@ function Thrown() {
     });
     globs.current.count = Math.min(12, combat.globs.length);
     globs.current.instanceMatrix.needsUpdate = true;
-    cooler.current.visible = !!skills.cooler;
-    if (skills.cooler) {
-      arc(skills.cooler, 2.2, 1.2);
+    const thrown = dads.find((d) => d.skills.cooler)?.skills.cooler; // only Murat has one
+    cooler.current.visible = !!thrown;
+    if (thrown) {
+      arc(thrown, 2.2, 1.2);
       cooler.current.position.copy(dummy.position);
       cooler.current.rotation.set(game.time * 9, game.time * 5, 0);
     }
@@ -262,11 +278,11 @@ function Thrown() {
 
 // The dash leaves a short row of fading streaks behind.
 const GHOSTS = 6;
-function DashTrail() {
+function DashTrail({ d: { skills, body } }) {
   const ref = useRef();
   const from = useRef({ at: -10, x: 0, z: 0 });
   useFrame(() => {
-    const { position } = game.player, f = from.current;
+    const { position } = body, f = from.current;
     if (f.at !== skills.dashAt) Object.assign(f, { at: skills.dashAt, x: position.x, z: position.z });
     const k = (game.time - skills.dashAt) / 0.38;
     ref.current.visible = k >= 0 && k < 1;
@@ -298,15 +314,16 @@ export function SkillEffects() {
       <Marks count={14} shader={circle} list={circles} place={placeCircle} />
       <Marks count={6} shader={lane} list={lanes} place={placeLane} />
       <Marks count={14} shader={ring} list={blasts} place={placeBlast} order={3} />
+      <Marks count={2} shader={circle} list={fallen} place={placeFallen} order={3} />
       <Marks count={1} shader={wind} list={winds} place={placeWind} order={4} />
-      <Marks count={1} shader={circle} list={van} place={placeVan} />
+      <Marks count={1} shader={zoneRing} list={van} place={placeVan} order={1} />
       <Marks count={8} shader={chevron} list={arrows} place={placeArrow} order={3} />
       <Marks count={16} shader={hazard?.kind === 'mud' ? mud : cover} list={hazards} place={placeHazard} order={1} />
-      <Marks count={1} shader={circle} list={jobs} place={placeJob} />
+      <Marks count={1} shader={zoneRing} list={jobs} place={placeJob} order={1} />
       <JobThing />
       <Arcs />
       <Thrown />
-      <DashTrail />
+      {dads.map((d) => <DashTrail key={d.kind} d={d} />)}
     </>
   );
 }

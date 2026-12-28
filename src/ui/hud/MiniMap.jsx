@@ -33,8 +33,8 @@ const Drawing = memo(function Drawing({ raised, vanX, vanZ }) {
   );
 });
 
-export function MiniMap({ raised, van, job, onOpen }) {
-  const board = useRef(), you = useRef();
+export function MiniMap({ raised, van, job, partner, onOpen }) {
+  const board = useRef(), you = useRef(), mate = useRef();
   useLayoutEffect(() => {
     let raf;
     const follow = () => {
@@ -44,13 +44,17 @@ export function MiniMap({ raised, van, job, onOpen }) {
       board.current.style.transform = `translate(${-x * SCALE}px, ${-y * SCALE}px)`;
       const [dx, dy] = turn(Math.sin(heading), Math.cos(heading));
       you.current.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
+      if (mate.current) {
+        const [mx, my] = turn(partner.body.position.x, partner.body.position.z);
+        mate.current.style.transform = `translate(${mx * SCALE}px, ${my * SCALE}px)`;
+      }
     };
     follow();
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [partner]);
   return (
     <button type="button" className="hud mini" aria-label="Open the map" onClick={(e) => { e.currentTarget.blur(); onOpen(); }}>
-      <span className="disc"><span ref={board} style={{ position: 'absolute', inset: 0 }}><Drawing raised={raised} vanX={van?.x} vanZ={van?.z} /><svg viewBox={VIEW}><MapMarks turn={turn} size={1.3} /></svg>{job && <i className="job" style={{ transform: `translate(${turn(job.x, job.z).map((v) => `${v * SCALE}px`).join(', ')}) rotate(45deg)` }} />}</span></span>
+      <span className="disc"><span ref={board} style={{ position: 'absolute', inset: 0 }}><Drawing raised={raised} vanX={van?.x} vanZ={van?.z} /><svg viewBox={VIEW}><MapMarks turn={turn} size={1.3} /></svg>{job && <i className="job" style={{ transform: `translate(${turn(job.x, job.z).map((v) => `${v * SCALE}px`).join(', ')}) rotate(45deg)` }} />}{partner && <i ref={mate} className={`mate${partner.self.down ? ' down' : ''}`} />}</span></span>
       <svg ref={you} className="you" viewBox="0 0 18 20"><path d="M9 1L17 19L9 15L1 19Z" /></svg>
       <kbd>M</kbd>
     </button>

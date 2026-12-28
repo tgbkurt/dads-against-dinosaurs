@@ -2,21 +2,16 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { DAD, PLAYER, QUALITY } from '../config.js';
+import { PLAYER, QUALITY } from '../config.js';
 import { game } from '../game/state.js';
-import { aimPlayer, turn, wrap } from '../game/aim.js';
-import { combat } from '../game/combat.js';
-import { stats } from '../game/progress.js';
+import { turn, wrap } from '../game/aim.js';
+import { dads, lead } from '../game/dads.js';
 import { readMoveDirection } from '../game/input.js';
+import { moveDads, placeDads } from '../game/move.js';
+import { STEP } from '../game/physics.js';
+import { settings } from '../game/settings.js';
 import { gfx } from '../gfx/look.js';
-import { readFeet, STEP, stepPlayer } from '../game/physics.js';
-import { footing } from '../game/world.js';
-import { DASH, skills, updateDash } from '../game/skills.js';
-
-const direction = new THREE.Vector3();
-const previous = new THREE.Vector3();
-const current = new THREE.Vector3();
-let accumulator = 0;
+import { NEEDS_DAD } from '../ui/DadSelect.jsx';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const side = new THREE.Vector3();
@@ -29,24 +24,25 @@ function turnBone(bone, axis, angle) {
   bone.updateMatrixWorld(true);
 }
 
-const MODEL = `/assets/dads/${DAD}.glb`;
+const model = (d) => `/assets/dads/${d.kind}.glb`;
 const RUN_CLIP_SPEED = 3.85; // the Run clip was animated for this speed (m/s)
-useGLTF.preload(MODEL, false);
+if (!NEEDS_DAD) for (const d of dads) useGLTF.preload(model(d), false); // the select screen shows no 3D model
 
 /**
- * Player: the dad modelled in Blender (hank or jerry). The legs follow the walk and the upper body turns
+ * One dad, modelled in Blender (hank or jerry). The legs follow the walk and the upper body turns
  * to the target, so he can run one way and shoot another; running away from it, the legs step backwards.
  */
-export function Player() {
+function Dad({ d }) {
+  const { body: place, self, walk } = d;
   const root = useRef();
   const body = useRef();
   const aim = useRef();
   const runWeight = useRef(0);
   const lightTarget = useMemo(() => new THREE.Object3D(), []);
-  const { scene, animations } = useGLTF(MODEL, false);
+  const { scene, animations } = useGLTF(model(d), false);
   const { actions } = useAnimations(animations, body);
   const [muzzle, spine, chest] = useMemo(() => ['Muzzle', 'spine', 'chest'].map((name) => scene.getObjectByName(name)), [scene]);
-  const legs = useRef({ yaw: game.player.heading, back: false });
+  const legs = useRef({ yaw: place.heading, back: false });
 
   useEffect(() => {
     scene.traverse((o) => {
@@ -66,61 +62,24 @@ export function Player() {
     actions.Die.clampWhenFinished = true;
   }, [actions]);
 
-  useMemo(() => {
-    readFeet(current);
-    previous.copy(current);
-    game.player.position.copy(current);
-  }, []);
-
-  // Simulation: fixed 60 Hz physics, interpolated to the drawn frame.
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1);
-    const { player } = game;
-    if (game.paused) return;
-    game.time += dt;
-    readMoveDirection(direction);
-    if (combat.dead) direction.set(0, 0, 0);
-    updateDash(direction);
-
-    const pace = PLAYER.speed * stats.speed * footing(current.x, current.z);
-    accumulator += dt;
-    while (accumulator >= STEP) {
-      const k = 1 - Math.exp(-STEP / PLAYER.accelTime);
-      if (skills.dashLeft > 0) {
-        skills.dashLeft -= STEP;
-        const v = skills.dashLeft > 0 ? DASH.speed : PLAYER.speed; // comes out of it at running speed
-        player.velocity.set(skills.dashX * v, 0, skills.dashZ * v);
-      } else {
-        player.velocity.x += (direction.x * pace - player.velocity.x) * k;
-        player.velocity.z += (direction.z * pace - player.velocity.z) * k;
-      }
-      previous.copy(current);
-      stepPlayer(player.velocity, current);
-      accumulator -= STEP;
-    }
-    player.position.lerpVectors(previous, current, accumulator / STEP);
-
-    if (!combat.dead) aimPlayer(direction, dt);
-  }, -10);
-
   // Visual: blends idle and run by real speed. No running against a wall.
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
-    const { position, heading } = game.player;
+    const { position, heading } = place, { current, previous } = walk;
     const speed = Math.hypot(current.x - previous.x, current.z - previous.z) / STEP;
     root.current.position.copy(position);
     aim.current.rotation.y = heading;
     const l = legs.current;
-    if (!combat.dead && !game.paused) {
+    if (!self.down && !game.paused) {
       if (speed > 0.6) {
-        const walk = Math.atan2(current.x - previous.x, current.z - previous.z), off = Math.abs(wrap(walk - heading));
+        const way = Math.atan2(current.x - previous.x, current.z - previous.z), off = Math.abs(wrap(way - heading));
         l.back = l.back ? off > 1.4 : off > 1.9;
-        l.yaw = turn(l.yaw, l.back ? walk + Math.PI : walk, 0.05, dt);
+        l.yaw = turn(l.yaw, l.back ? way + Math.PI : way, 0.05, dt);
       } else { l.back = false; l.yaw = turn(l.yaw, heading, 0.09, dt); }
     }
     body.current.rotation.y = l.yaw;
     root.current.updateMatrixWorld();
-    if (combat.dead) {
+    if (self.down) {
       if (!down.current) {
         down.current = true;
         for (const name of ['Idle', 'Run', 'Shoot', 'RunShoot']) actions[name].stop();
@@ -128,8 +87,13 @@ export function Player() {
       }
       return;
     }
+    if (down.current) { // helped up again
+      down.current = false;
+      actions.Die.fadeOut(0.25);
+      for (const name of ['Idle', 'Run', 'Shoot', 'RunShoot']) actions[name].reset().play();
+    }
     runWeight.current += (Math.min(speed / (PLAYER.speed * 0.6), 1) - runWeight.current) * (1 - Math.exp(-dt * 12));
-    shootWeight.current += ((combat.shooting ? 1 : 0) - shootWeight.current) * (1 - Math.exp(-dt * 14));
+    shootWeight.current += ((self.shooting ? 1 : 0) - shootWeight.current) * (1 - Math.exp(-dt * 14));
     const run = runWeight.current, fire = shootWeight.current;
     const pace = Math.max(speed / RUN_CLIP_SPEED, 0.6) * (l.back ? -1 : 1);
     actions.Idle.setEffectiveWeight((1 - run) * (1 - fire));
@@ -140,28 +104,44 @@ export function Player() {
 
   // After the animation (priority 0, subscribed after useAnimations): turn the upper body to the target and kick back.
   useFrame(() => {
-    if (!combat.dead && spine && chest) {
-      const twist = THREE.MathUtils.clamp(wrap(game.player.heading - legs.current.yaw), -1.9, 1.9);
-      const kick = Math.max(0, 1 - (game.time - combat.volley.at) / 0.14);
-      side.set(Math.cos(game.player.heading), 0, -Math.sin(game.player.heading));
+    if (!self.down && spine && chest) {
+      const twist = THREE.MathUtils.clamp(wrap(place.heading - legs.current.yaw), -1.9, 1.9);
+      const kick = Math.max(0, 1 - (game.time - self.volley.at) / 0.14);
+      side.set(Math.cos(place.heading), 0, -Math.sin(place.heading));
       turnBone(spine, UP, twist * 0.45);
       turnBone(chest, UP, twist * 0.55);
       if (kick > 0) turnBone(chest, side, -0.16 * kick * kick);
     }
-    muzzle?.getWorldPosition(combat.muzzle);
+    muzzle?.getWorldPosition(self.muzzle);
   });
 
   return (
     <group ref={root}>
       <group ref={body}><primitive object={scene} /></group>
       <group ref={aim}>
+      {d === lead && <>
       {/* under-barrel flashlight: shows from afar where the character is looking */}
       <spotLight ref={(l) => { gfx.torch = l; }} position={[-0.12, 1.35, 1.15]} target={lightTarget} color="#ffe2b0" intensity={260} distance={15} angle={0.5} penumbra={0.75} decay={1.6}
         castShadow={!QUALITY.low} shadow-mapSize={[512, 512]} shadow-bias={-0.004} shadow-camera-near={0.4} />
       <primitive object={lightTarget} position={[-0.12, 0.2, 6]} />
+      </>}
       </group>
       {/* faint fill light that separates the character from the dark ground */}
       <pointLight position={[0.9, 2.6, 1.1]} color="#ffd9b0" intensity={9} distance={5} decay={1.6} />
     </group>
   );
+}
+
+/** Both dads. Moves them first, then draws them. */
+export function Player() {
+  useMemo(placeDads, []);
+  useFrame((_, delta) => {
+    if (game.paused) return;
+    const dt = Math.min(delta, 0.1);
+    game.time += dt;
+    readMoveDirection(lead.input.move);
+    lead.input.angle = settings.manualAim ? game.mouseAngle : null;
+    moveDads(dt);
+  }, -10);
+  return dads.map((d) => <Dad key={d.kind} d={d} />);
 }

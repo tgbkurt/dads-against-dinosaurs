@@ -1,12 +1,13 @@
 // Keeps characters readable in the dark: a cold rim on dinosaurs, a warm one on the dad, plus a little
 // of their own colour. Characters are recognised by their skeleton, so their components stay untouched.
+// Big smooth bodies would be washed out by it, and are easy to see anyway: they get much less.
 import { useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { gfx } from './look.js';
 
 const DINO = new THREE.Color('#9cc8ff').multiplyScalar(2.1), DAD = new THREE.Color('#ffd09a').multiplyScalar(0.5);
-const done = new WeakSet();
+const done = new WeakSet(), box = new THREE.Box3(), size = new THREE.Vector3();
 
 function rim(material, color, own) {
   if (done.has(material) || !material.isMeshStandardMaterial) return;
@@ -40,7 +41,9 @@ export function Silhouettes() {
       if (!skinned) continue;
       seen.current.add(child);
       const dad = !!child.getObjectByName('Muzzle');
-      child.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) rim(m, dad ? DAD : DINO, dad ? 0.16 : 0.5); });
+      const { x, y, z } = box.setFromObject(child).getSize(size), k = dad ? 1 : Math.min(1, (3.5 / Math.max(x, y, z)) ** 2);
+      const color = dad ? DAD : DINO.clone().multiplyScalar(k);
+      child.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) rim(m, color, dad ? 0.16 : 0.5 * k); });
     }
   }, -7);
   return null;

@@ -82,11 +82,13 @@ m.lamp(-59, 52, 'lampBroken');
 // market lights: a string of bulbs on the corridor side of each stall row
 for (const x of [31, 37, 43, 49, 55]) for (const z of [-58.5, -40.5]) m.prop('lampMarket', x + 3.6, z, { rot: 90, scale: 1.7, solid: false });
 
-// route: station -> beach -> Community Centre -> forest path -> market
-m.route([[-44, 53], [-24, 48], [-8, 41], [7, 37], [-10, 32], [-24, 16], [-28, 2], [-25, -12], [-25, -28], [-25, -41], [-19, -50], [6, -50], [26, -50], [45.5, -50]]);
+// route: station -> beach -> lake shore -> Community Centre yard -> forest path -> market
+// (width 0: the route is only for the hazards and the map, nothing is painted on the grass)
+m.route([[-44, 53], [-24, 49], [-8, 44], [7, 37], [-10, 26], [-23, 23], [-23, 10], [-22, -8], [-14, -28], [-25, -28], [-25, -38], [-21, -44], [-19, -50], [6, -50], [26, -50], [45.5, -50]], 0);
 m.gang(-18, 45);
 m.gang(-28, 4);
 m.gang(4, -50);
+m.gang(50, -2);  // on the way over the fields
 m.raid(56, 10, -1, 0);   // from the sports fields
 m.raid(-57, 20, 1, 0);   // from Commercial Drive
 m.raid(6, -64, 0, 1);    // from the forest
@@ -152,5 +154,42 @@ rim.lamps('south', -22, 28);
 rim.lamps('south', 36, 68);
 rim.lamps('east', -66, -8);
 rim.lamps('east', 8, 68);
+
+// ---- hedges and barricades: an open park, but one way on at a time ----
+// The beach first. It opens the lake shore (short, with a gang) and the park gate (long, by the playground).
+// The yard opens the forest path and the way back east over the fields. The market opens a short way home.
+// The paintings of this map stay true: only hedges, fences and barricades were added.
+const hedge = (x0, z0, x1, z1) => m.fenceLine(x0, z0, x1, z1);
+hedge(-70, 42, -49, 42); hedge(-39, 42, -29, 42); // north side of the station forecourt
+hedge(-29, -14, -29, 42);                         // west side of the shore path
+hedge(-29, 18, -26, 18); hedge(-20, 18, -8, 18);  // across the shore path, down to the water
+hedge(-26, 56, 8, 56); hedge(14, 56, 23, 56);     // south side of the way to the beach
+hedge(23, 14, 23, 28); hedge(23, 38, 23, 70);     // east of the beach
+hedge(-70, -40, -63, -40); hedge(-53, -40, -25, -40); hedge(-16, -40, 6, -40); // in front of the forest
+hedge(6, -40, 6, -33);                            // down to the north end of the lake
+m.fenceLine(8, 56, 8, 68, 'fence'); m.fenceLine(14, 56, 14, 68, 'fence'); m.fenceLine(8, 68, 14, 68, 'fence'); // dead end
+m.fenceLine(28, -4, 30, -4, 'fence'); m.fenceLine(39, -4, 55, -4, 'fence'); m.fenceLine(64, -4, 70, -4, 'fence'); // between the two fields
+
+const barricades = (x0, z0, x1, z1) => { // a row of barricades over a gap
+  const alongX = z0 === z1, length = alongX ? x1 - x0 : z1 - z0, n = Math.round(length / 3);
+  return Array.from({ length: n }, (_, k) => ({
+    name: 'dtlBorderBarricade', rot: alongX ? 0 : 90, scale: length / n / 3,
+    x: alongX ? x0 + (length * (k + 0.5)) / n : x0, z: alongX ? z0 : z0 + (length * (k + 0.5)) / n,
+  }));
+};
+const gate = (id, x0, z0, x1, z1, options) => {
+  const alongX = z0 === z1;
+  m.gate(id, alongX ? x0 : x0 - 0.75, alongX ? z0 - 0.75 : z0, alongX ? x1 : x1 + 0.75, alongX ? z1 + 0.75 : z1,
+    { ...options, models: barricades(x0, z0, x1, z1) });
+};
+gate('park', -49, 42, -39, 42, { opens: 'beach', slide: [11, 0] }); // wide: the stampede comes through here
+gate('shore-west', -26, 18, -20, 18, { opens: 'beach', slide: [7, 0] });
+gate('forest', -25, -40, -16, -40, { opens: 'yard', slide: [10, 0] });
+gate('shore-east', 23, 28, 23, 38, { opens: 'yard', slide: [0, 11] });
+gate('drive-home', -63, -40, -53, -40, { opens: 'market', slide: [11, 0] });
+gate('field-west', 30, -4, 39, -4, { group: 'fields', slide: [10, 0] });
+gate('field-east', 55, -4, 64, -4, { group: 'fields', slide: [10, 0] });
+m.reward('centre-stash', -59, -36);     // dead end behind the Community Centre
+m.reward('garden-stash', 11, 65);       // dead end south of the beach
 
 export default m.finish();

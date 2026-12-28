@@ -1,9 +1,10 @@
-// What the minimap and the map screen share: the painted maps, closed barricades and stashes nobody has taken yet.
+// What the minimap and the map screen share: the painted maps, hedges, closed barricades and stashes nobody has taken yet.
 // Everything here goes inside an svg whose units are metres.
 import { gates, rewards } from '../../game/gates.js';
 import { HALF } from '../../level/maps/builder.js';
+import { MAP } from '../../level/maps/index.js';
 
-const PAINTED = ['trout-lake', 'kitsilano', 'chinatown']; // maps with a painted picture; the others are drawn from the map data
+const PAINTED = ['trout-lake', 'kitsilano', 'downtown', 'chinatown']; // maps with a painted picture; any other is drawn from the map data
 
 /** The painted map, exactly as big as the map itself; null if there is none. Goes inside the turned group. */
 export const mapPicture = (map) => PAINTED.includes(map.id) && <image href={`/assets/ui/maps/${map.id}.webp`} x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} />;
@@ -15,6 +16,10 @@ export function MapMarks({ turn, size = 1 }) {
   return (
     <>
       <g transform="rotate(45)">
+        {(MAP?.walls ?? []).map((w, i) => {
+          const wide = Math.max(w.w, 1.6 * size), deep = Math.max(w.d, 1.6 * size);
+          return <rect key={i} x={w.x - wide / 2} y={w.z - deep / 2} width={wide} height={deep} fill="#10240f" stroke="#9fbf8a" strokeWidth={0.3 * size} />;
+        })}
         {gates.filter((g) => !g.open).map((g) => {
           const w = Math.max(g.w, THICK * size), d = Math.max(g.d, THICK * size);
           return <rect key={g.id} className="gate" x={g.x - w / 2} y={g.z - d / 2} width={w} height={d} fill="#ff4a26" stroke="#fff3df" strokeWidth={0.7 * size} />;
