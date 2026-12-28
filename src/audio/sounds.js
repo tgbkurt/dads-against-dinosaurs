@@ -1,0 +1,98 @@
+// Every effect and how it is mixed. The files are in public/assets/sounds (list: files.json).
+// gain: loudness; most: how many of it at once; gap: shortest time between two (seconds); order: how
+// important it is when too much is playing; vary: random pitch change; rate: pitch; file: borrows another sound's files.
+export const SOUNDS = {
+  // the dads
+  alex_shotgun_fire: { gain: 0.42, most: 3, order: 4, vary: 0.05 },
+  shell_drop: { gain: 0.1, most: 1, order: 0 },
+  murat_blast_fire: { gain: 0.3, most: 3, order: 4, vary: 0.05 },
+  zap: { gain: 0.2, most: 2, gap: 0.15 },
+  dad_step_alex: { gain: 0.13, most: 2, order: 0, vary: 0.1 },
+  dad_step_murat: { gain: 0.13, most: 2, order: 0, vary: 0.1 },
+  step_mud: { gain: 0.2, most: 2, order: 1, vary: 0.1 },
+  dad_hurt: { gain: 0.6, most: 1, order: 6 },
+  game_over: { gain: 0.8, most: 1, order: 9, vary: 0 },
+  dash: { gain: 0.45, most: 1, order: 5 },
+  leaf_blower: { gain: 0.6, most: 1, order: 5 },
+  cooler_throw: { gain: 0.4, most: 1, order: 5 },
+
+  // hits and dinosaurs
+  hit_small: { gain: 0.2, most: 3, gap: 0.05, order: 1, vary: 0.12 },
+  hit_heavy: { gain: 0.32, most: 2, gap: 0.08, order: 2, vary: 0.1 },
+  compy_chirp: { gain: 0.16, most: 3, gap: 0.12, order: 0, vary: 0.15 },
+  compy_die: { gain: 0.24, most: 3, gap: 0.05, order: 1, vary: 0.12 },
+  raptor_attack: { gain: 0.3, most: 2, gap: 0.12, order: 2, vary: 0.1 },
+  raptor_die: { gain: 0.32, most: 2, gap: 0.08, order: 2, vary: 0.1 },
+  pachy_grunt: { gain: 0.45, most: 2, gap: 0.15, order: 3 },
+  pachy_die: { gain: 0.45, most: 1, order: 3 },
+  gang: { file: 'raptor_attack', gain: 0.55, most: 1, gap: 1, order: 5, rate: 0.75 },
+  elite: { file: 'raptor_attack', gain: 0.6, most: 1, gap: 0.6, order: 5, rate: 0.62 },
+  spit: { gain: 0.5, most: 2, order: 4 },
+  splat: { gain: 0.4, most: 2, gap: 0.08, order: 3 },
+  boil: { gain: 0.6, most: 2, gap: 0.1, order: 5 },
+  caller: { file: 'wave_horn', gain: 0.4, most: 1, gap: 1, order: 5, rate: 1.55 }, // its crest really was a horn
+
+  // bosses
+  gary_roar: { gain: 0.8, most: 1, order: 8, vary: 0.03 },
+  gary_attack: { gain: 0.6, most: 1, order: 7, vary: 0.04 },
+  gary_die: { gain: 0.8, most: 1, order: 8, vary: 0 },
+  linda_roar: { gain: 0.75, most: 1, order: 8, vary: 0.03 },
+  linda_attack: { gain: 0.6, most: 1, order: 7, vary: 0.04 },
+  linda_die: { gain: 0.75, most: 1, order: 8, vary: 0 },
+  msrex_roar: { gain: 0.85, most: 1, order: 8, vary: 0.03 },
+  msrex_attack: { gain: 0.65, most: 1, order: 7, vary: 0.04 },
+  msrex_die: { gain: 0.85, most: 1, order: 8, vary: 0 },
+  // Kevin is a big raptor and has no voice of his own yet
+  kevin_roar: { file: 'raptor_attack', gain: 0.9, most: 1, order: 8, rate: 0.45, vary: 0.03 },
+  kevin_attack: { file: 'raptor_attack', gain: 0.7, most: 1, order: 7, rate: 0.58 },
+  kevin_die: { file: 'raptor_die', gain: 0.9, most: 1, order: 8, rate: 0.42, vary: 0 },
+  boss_step: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
+
+  // extra weapons and blasts
+  sandal_smack: { gain: 0.3, most: 2, gap: 0.12, order: 2, vary: 0.12 },
+  grill_burst: { gain: 0.45, most: 1, order: 4 },
+  joke_rimshot: { gain: 0.6, most: 1, order: 6, vary: 0 },
+  joke_crickets: { gain: 0.3, most: 1, order: 3, vary: 0 },
+  explosion: { gain: 0.55, most: 3, gap: 0.08, order: 5, vary: 0.1 },
+  crackers: { file: 'explosion', gain: 0.3, most: 6, gap: 0, order: 4, rate: 2.2, vary: 0.3 },
+  ice_burst: { gain: 0.4, most: 2, gap: 0.12, order: 4, vary: 0.1 },
+  steam: { gain: 0.45, most: 2, gap: 0.15, order: 4 },
+  splash: { gain: 0.5, most: 2, gap: 0.1, order: 4 },
+  rumble: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
+
+  // flags, waves and the way home
+  flag_start: { gain: 0.4, most: 1, order: 6, vary: 0 },
+  flag_rope: { gain: 0.45, most: 1, order: 5, vary: 0.03 },
+  flag_raised: { gain: 0.7, most: 1, order: 8, vary: 0 },
+  monitor_squeal: { gain: 0.22, most: 1, order: 6, vary: 0 },
+  wave_horn: { gain: 0.5, most: 1, order: 7, vary: 0.02 },
+  herd_stampede: { gain: 0.55, most: 1, order: 6, vary: 0.03 },
+  gate: { gain: 0.6, most: 2, gap: 0.15, order: 7 },
+  stash: { gain: 0.5, most: 1, order: 7, vary: 0 },
+  van_door: { gain: 0.6, most: 2, order: 8, vary: 0 },
+
+  // caps, level-up and menus
+  pickup_cap: { gain: 0.16, most: 3, gap: 0.045, order: 2, vary: 0 },
+  pickup_sandwich: { gain: 0.45, most: 1, order: 5 },
+  level_up: { gain: 0.5, most: 1, order: 8, vary: 0 },
+  ui_select: { gain: 0.4, most: 2, order: 8, vary: 0 },
+  ui_open: { gain: 0.35, most: 1, order: 8, vary: 0 },
+  ui_close: { gain: 0.35, most: 1, order: 8, vary: 0 },
+  ui_locked: { gain: 0.4, most: 1, order: 8, vary: 0 },
+};
+
+// How loud the music and the background sound of each map are.
+export const MUSIC = {
+  title: { stem: 'music_title', level: 0.5 },
+  boss: { stem: 'music_boss', level: 0.5 },
+  'trout-lake': { stem: 'music_trout_lake', level: 0.42 },
+  kitsilano: { stem: 'music_kitsilano', level: 0.42 },
+  downtown: { stem: 'music_downtown', level: 0.36 },
+  chinatown: { stem: 'music_chinatown', level: 0.45 },
+};
+export const BACKGROUND = {
+  'trout-lake': { stem: 'amb_trout_lake', level: 0.22 },
+  kitsilano: { stem: 'amb_kitsilano', level: 0.22 },
+  downtown: { stem: 'amb_downtown', level: 0.35 },
+  chinatown: { stem: 'loop_rain', level: 0.2 },
+};

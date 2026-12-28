@@ -12,7 +12,10 @@ export const GUNS = {
 };
 
 export const stats = {};
-export const progress = { level: 1, xp: 0, owned: {}, choices: null };
+// rerolls and banishes: how many are left in this run (every raised flag adds a reroll).
+// banished: cards that never come again; locked: a card that stays until it is taken.
+const START = { rerolls: 2, banishes: 2 };
+export const progress = { level: 1, xp: 0, owned: {}, choices: null, ...START, banished: [], locked: null };
 export const xpNeed = (level) => 5 + level * 5;
 
 // Each upgrade can be taken at most `max` times. `gear` marks extra weapons that work by themselves.
@@ -29,25 +32,53 @@ export const UPGRADES = {
   sandals: { name: 'Flying Sandals', text: 'Sandals circle you and smack dinos', more: '+1 sandal, harder smack', gear: true, max: 4, apply: (s) => { s.sandals += 1; } },
   grill: { name: 'Backyard Grill', text: 'A burst of fire around you every few seconds', more: 'Bigger, hotter, more often', gear: true, max: 4, apply: (s) => { s.grill += 1; } },
   joke: { name: 'Dad Joke', text: 'Tell a joke so bad that nearby dinos freeze', more: 'Louder joke, longer silence', gear: true, max: 4, apply: (s) => { s.joke += 1; } },
+
+  // Evolutions change how a weapon works. They only show up once the cards in `needs` are at that level.
+  dragon: { name: "Dragon's Breath", text: 'Shells set dinos on fire, and fire spreads when they fall', evolution: true, dad: 'hank', needs: { shells: 2, grill: 1 }, max: 1, apply: (s) => { s.fire = 1; } },
+  barrels: { name: 'Both Barrels', text: 'Every shot also fires behind you', evolution: true, dad: 'hank', needs: { hands: 2, birds: 1 }, max: 1, apply: (s) => { s.back = 1; } },
+  chain: { name: 'Jumper Cables', text: 'Bolts jump on to four more dinos', evolution: true, dad: 'jerry', needs: { shells: 2, birds: 1 }, max: 1, apply: (s) => { s.chain = 4; } },
+  freezer: { name: 'Garage Freezer', text: 'Bolts chill dinos, and chilled ones shatter when they fall', evolution: true, dad: 'jerry', needs: { hands: 2, joke: 1 }, max: 1, apply: (s) => { s.freeze = 1; } },
+  storm: { name: 'Sandalstorm', text: 'A second, wider ring of sandals', evolution: true, needs: { sandals: 3, sneakers: 1 }, max: 1, apply: (s) => { s.storm = 1; } },
+  feast: { name: 'Eternal Barbecue', text: 'The grill sets everything it touches on fire', evolution: true, needs: { grill: 3, coffee: 1 }, max: 1, apply: (s) => { s.embers = 1; } },
+  worst: { name: 'Worst Joke Ever', text: 'It actually hurts', evolution: true, needs: { joke: 3, dadbod: 1 }, max: 1, apply: (s) => { s.punchline = 40; } },
 };
 
 export function resetProgress() {
   Object.assign(stats, GUNS[DAD], {
     speed: 1, maxHp: 100, regen: 5, regenDelay: 3, magnet: 3.2, sandals: 0, grill: 0, joke: 0,
+    dash: 1, haste: 1, power: 1, // dash and ability cooldown, ability damage
+    fire: 0, back: 0, chain: 0, freeze: 0, storm: 0, embers: 0, punchline: 0, // evolutions
   });
-  Object.assign(progress, { level: 1, xp: 0, owned: {}, choices: null });
+  Object.assign(progress, { level: 1, xp: 0, owned: {}, choices: null, ...START, banished: [], locked: null });
   pickups.length = 0;
 }
 
-function offer() {
-  const open = Object.keys(UPGRADES).filter((id) => (progress.owned[id] ?? 0) < UPGRADES[id].max);
+const available = (id) => {
+  const { max, dad, needs = {} } = UPGRADES[id];
+  return (progress.owned[id] ?? 0) < max && !progress.banished.includes(id) && (!dad || dad === DAD)
+    && Object.entries(needs).every(([q, level]) => (progress.owned[q] ?? 0) >= level);
+};
+
+/** Three cards. The locked one keeps its place; `not` are cards that should not come back at once. */
+function offer(not = []) {
+  const { locked, choices } = progress;
+  let open = Object.keys(UPGRADES).filter((id) => available(id) && id !== locked);
+  const fresh = open.filter((id) => !not.includes(id));
+  if (fresh.length >= 3) open = fresh;
   for (let i = open.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [open[i], open[j]] = [open[j], open[i]];
   }
-  const pick = open.slice(0, 3);
+  const pick = open.slice(0, locked ? 2 : 3);
+  if (locked) pick.splice(Math.max(0, choices?.indexOf(locked) ?? 0), 0, locked);
   // without any extra weapon yet, one of the three cards is always one
-  if (!Object.keys(progress.owned).some((id) => UPGRADES[id].gear) && !pick.some((id) => UPGRADES[id].gear)) pick[2] = open.find((id) => UPGRADES[id].gear);
+  if (!Object.keys(progress.owned).some((id) => UPGRADES[id].gear) && !pick.some((id) => UPGRADES[id].gear)) {
+    const gear = open.find((id) => UPGRADES[id].gear), last = pick[2] === locked ? 1 : 2;
+    if (gear && pick.length === 3) pick[last] = gear;
+  }
+  // an evolution that is ready comes at once (a reroll may still turn it away)
+  const evolved = !not.length && open.find((id) => UPGRADES[id].evolution);
+  if (evolved && !pick.includes(evolved)) pick[pick[0] === locked && pick.length > 1 ? 1 : 0] = evolved;
   return pick;
 }
 
@@ -67,8 +98,37 @@ export function takeUpgrade(id) {
   UPGRADES[id].apply(stats);
 }
 
+// The three ways to steer the cards. Each returns true if it did something.
+export function reroll() {
+  if (!progress.choices || progress.rerolls < 1) return false;
+  progress.rerolls--;
+  progress.choices = offer(progress.choices);
+  return true;
+}
+
+/** Removes a card for the rest of the run and puts another in its place. */
+export function banish(id) {
+  if (!progress.choices?.includes(id) || progress.banishes < 1) return false;
+  const rest = progress.choices.filter((q) => q !== id);
+  const next = Object.keys(UPGRADES).filter((q) => q !== id && available(q) && !rest.includes(q));
+  if (!next.length && !rest.length) return false; // the last card has to be taken
+  progress.banishes--;
+  progress.banished.push(id);
+  if (progress.locked === id) progress.locked = null;
+  progress.choices = next.length ? progress.choices.map((q) => (q === id ? next[Math.floor(Math.random() * next.length)] : q)) : rest;
+  return true;
+}
+
+/** Keeps one card for the next level-up and through rerolls; the same card again lets it go. */
+export function lock(id) {
+  if (!progress.choices?.includes(id)) return false;
+  progress.locked = progress.locked === id ? null : id;
+  return true;
+}
+
 export function choose(id) {
   if (!progress.choices?.includes(id)) return false;
+  if (progress.locked === id) progress.locked = null;
   takeUpgrade(id);
   progress.choices = null;
   game.choosing = false;

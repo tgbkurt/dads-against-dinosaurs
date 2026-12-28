@@ -1,6 +1,7 @@
 // Chinatown (first version): Millennium Gate, back alley, Keefer night market,
 // memorial plaza and Sun Yat-Sen Garden for the boss. The real street grid is simplified.
 import { createMap } from './builder.js';
+import { borders } from './borders.js';
 
 const m = createMap({ id: 'chinatown', name: 'Chinatown', spawn: [-38, 0, 56], ground: '#6f6a66', seed: 41 });
 m.lampModel = 'lampDragon';
@@ -96,6 +97,9 @@ for (const [x, z] of [[28, 14], [34, 14], [-10, 16], [2, 16]]) m.prop('bushSet',
 for (const [name, x, z, rot] of [['sedan', 41.2, 18, 0], ['wagon', 46.8, -24, 0], ['hatchback', -35.2, 22, 0], ['sedan', 20, 41.8, 90], ['hatchback', -50, 32.2, 90]]) m.prop(name, x, z, { rot, height: 1.4 });
 for (const [x, z] of [[49, -44], [49, 14], [-43, -8]]) m.prop('utilityPole', x, z, { solid: false });
 
+// the dads' minivan, parked just behind the spawn (the escape circle there stays clear)
+m.prop('minivan', -38, 63.8, { scale: 1.2 });
+
 // dragon street lamps
 for (const x of [-48, -16, -2, 10, 25, 39, 52, 64]) m.lamp(x, -4.2);
 for (const x of [-47, -18, -4, 10, 24, 38, 54]) m.lamp(x, 6.2);
@@ -126,5 +130,29 @@ m.layer('dtlRoadMarksChinatown');
 
 // more warm light where it was dark: memorial plaza, garden and the southern streets
 for (const [x, z] of [[47, 50], [66, 60], [-24, -19], [-2, -19], [-24, 22], [6, 52], [-50, -6]]) m.lamp(x, z);
+
+// the edges of the map (see borders.js)
+const rim = borders(m);
+// the four streets are barricaded where they leave the district; brick walls close the gaps
+const ROADS = { west: [[-5, 7], [31, 43]], east: [[-5, 7], [31, 43]], north: [[-42, -34], [40, 48]], south: [[-42, -34], [40, 48]] };
+for (const [side, roads] of Object.entries(ROADS)) {
+  let at = -70;
+  for (const [from, to] of roads) {
+    rim.wall(side, at, from);
+    rim.blockade(side, from, to, '#3f424a');
+    at = to;
+  }
+  rim.wall(side, at, 70);
+}
+// more buildings beyond the far edges
+rim.town('north', -66, -46, BUILD, 6.4, 3);
+rim.town('north', -30, 36, BUILD, 6.4, 3);
+rim.town('north', 52, 68, BUILD, 6.4, 3);
+rim.town('west', -66, -10, BUILD, 6.4, 3);
+rim.town('west', 46, 68, BUILD, 6.4, 3);
+
+rim.lamps('south', -28, 34);
+rim.lamps('east', -66, -12);
+rim.lamps('east', 46, 68);
 
 export default m.finish();

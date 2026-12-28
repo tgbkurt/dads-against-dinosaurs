@@ -8,6 +8,7 @@ export const game = {
     velocity: new THREE.Vector3(),
     heading: Math.PI / 4, // where the gun points, in radians around the Y axis
   },
+  mouseAngle: null, // direction from the dad to the mouse on the ground (FollowCamera.jsx)
   cameraFocus: new THREE.Vector3(),
   menu: false, // map screen is open
   choosing: false, // level-up cards are open

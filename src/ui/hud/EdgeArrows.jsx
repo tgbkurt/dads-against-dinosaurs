@@ -1,4 +1,5 @@
-// Arrows at the edge of the screen: red for dinosaurs coming from outside it, gold for the next flag.
+// Arrows at the edge of the screen: red for dinosaurs coming from outside it, gold for the next flag
+// or the minivan, blue for a side job.
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { CAMERA } from '../../config.js';
@@ -24,19 +25,20 @@ function outside(x, z, margin) {
 // Where a ray from the middle leaves the free part of the screen (panels sit in the corners).
 function place(el, angle, w, h) {
   const phone = w < 700 && h > w, short = h < 460;
-  const left = 26, side = phone ? 112 : 84, top = phone ? 215 : short ? 100 : 170, bottom = phone ? 260 : short ? 100 : 170;
+  el.style.display = 'flex';
+  const left = 26, side = el.offsetWidth + (phone ? 74 : 14), // the label stays inside; phones have the weapons on this side
+    top = phone ? 215 : short ? 100 : 170, bottom = phone ? 260 : short ? 100 : 170;
   const c = Math.cos(angle), s = Math.sin(angle), cx = w / 2, cy = h / 2;
   const t = Math.min(c > 0 ? (w - side - cx) / c : c < 0 ? (left - cx) / c : Infinity, s > 0 ? (h - bottom - cy) / s : s < 0 ? (Math.min(top, cy - 40) - cy) / s : Infinity);
-  el.style.display = 'flex';
   el.style.transform = `translate(${cx + c * t}px, ${cy + s * t}px) translateY(-50%)`;
   el.firstChild.style.transform = `rotate(${angle}rad)`;
 }
 
 const Arrow = <svg viewBox="0 0 30 30"><path d="M4 3L27 15L4 27L9 15Z" /></svg>;
 
-export function EdgeArrows({ target }) {
-  const dinos = useRef([]), flag = useRef(), goal = useRef(target);
-  goal.current = target;
+export function EdgeArrows({ target, job }) {
+  const dinos = useRef([]), flag = useRef(), side = useRef(), goals = useRef();
+  goals.current = [[flag, target], [side, job]];
   useLayoutEffect(() => {
     let raf;
     const draw = () => {
@@ -63,11 +65,12 @@ export function EdgeArrows({ target }) {
         el.lastChild.textContent = side.n;
       });
 
-      const z = goal.current, a = z && outside(z.x, z.z, 0.9);
-      if (z && a !== null) {
-        place(flag.current, a, w, h);
-        flag.current.lastChild.textContent = `${Math.round(Math.hypot(z.x - px, z.z - pz))} m`;
-      } else flag.current.style.display = 'none';
+      for (const [{ current: el }, z] of goals.current) {
+        const a = z ? outside(z.x, z.z, 0.9) : null;
+        if (a === null) { el.style.display = 'none'; continue; }
+        el.lastChild.textContent = `${Math.round(Math.hypot(z.x - px, z.z - pz))} m`;
+        place(el, a, w, h);
+      }
     };
     draw();
     return () => cancelAnimationFrame(raf);
@@ -75,6 +78,7 @@ export function EdgeArrows({ target }) {
   return (
     <>
       <div className="edge flag" ref={flag}>{Arrow}<span /></div>
+      <div className="edge job" ref={side}>{Arrow}<span /></div>
       {[0, 1, 2, 3].map((i) => <div key={i} className="edge" ref={(el) => { dinos.current[i] = el; }}>{Arrow}<span /></div>)}
     </>
   );

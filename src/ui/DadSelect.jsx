@@ -4,9 +4,10 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import { GUNS } from '../game/progress.js';
 
+// `art`: a square, transparent full-body picture, for example '/assets/ui/posters/alex.webp'. Without one the 3D model is shown.
 const DADS = [
-  { id: 'alex', name: 'Alex', file: 'hank', text: 'Wide, short blasts. Best against a crowd.' },
-  { id: 'murat', name: 'Murat', file: 'jerry', text: 'Narrow, long shots that go through a whole line of dinos.' },
+  { id: 'alex', name: 'Alex', file: 'hank', art: null, text: 'Wide, short blasts. Best against a crowd.' },
+  { id: 'murat', name: 'Murat', file: 'jerry', art: null, text: 'Narrow, long shots that go through a whole line of dinos.' },
 ];
 
 const params = () => new URLSearchParams(window.location.search);
@@ -78,12 +79,12 @@ export function DadSelect() {
           <button type="button" className="poster" key={d.id} onClick={() => start(d.id)}
             onPointerEnter={() => setActive(d.id)} onPointerLeave={() => setActive(null)} onFocus={() => setActive(d.id)} onBlur={() => setActive(null)}>
             <span className="view">
-              <Canvas dpr={[1, 2]} camera={{ fov: 23, position: [0, 1.5, 5] }} onCreated={({ camera }) => camera.lookAt(0, 0.95, 0)}>
+              {d.art ? <img src={d.art} alt="" /> : <Canvas dpr={[1, 2]} camera={{ fov: 23, position: [0, 1.5, 5] }} onCreated={({ camera }) => camera.lookAt(0, 0.95, 0)}>
                 <hemisphereLight args={['#cfe0ff', '#4a3a28', 1.6]} />
                 <directionalLight position={[2.5, 4, 4]} intensity={3} color="#ffe2b0" />
                 <directionalLight position={[-3, 3, -3]} intensity={2.5} color="#ff8a3d" />
                 <Suspense fallback={null}><Model file={d.file} active={active === d.id} /></Suspense>
-              </Canvas>
+              </Canvas>}
             </span>
             <b>{d.name}</b>
             <span className="gun"><Fan gun={GUNS[d.file]} /><span><strong>{GUNS[d.file].name}</strong>{d.text}</span></span>

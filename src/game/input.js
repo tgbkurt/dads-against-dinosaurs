@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { CAMERA, INPUT } from '../config.js';
+import { setSetting, settings } from './settings.js';
 
 // The player only moves; aiming and firing are automatic (combat.js).
 //  - Keyboard: WASD or arrow keys, aligned to the screen (W = up on screen).
+//  - Space or Shift dashes, E or Q uses the dad's ability (skills.js).
 //  - Touch: the first point touched becomes the centre of a virtual joystick.
 export const pointer = { held: false, touch: false, id: null, x: 0, y: 0, ox: 0, oy: 0 };
+export const mouse = { x: 0, y: 0, seen: false }; // -1 to 1 across the screen, only used when aiming by hand
 export const input = { moved: false }; // the player has moved at least once: the hint can go
 
 // By key position, not by letter, so that it works on every keyboard layout.
@@ -13,6 +16,20 @@ const KEYS = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const pressed = new Map(); // code -> press order
+
+// T switches between automatic aim and the mouse.
+const ACTIONS = { Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'ability', KeyQ: 'ability' };
+const asked = {}; // action -> when it was asked for
+const BUFFER = 150; // ms: pressing a moment too early still counts
+
+/** Asks for a dash or the ability: called by the keys and by the buttons on the screen. */
+export const press = (action) => { asked[action] = performance.now(); };
+/** True once for every press. */
+export function take(action) {
+  if (!(performance.now() - asked[action] < BUFFER)) return false;
+  delete asked[action];
+  return true;
+}
 
 const yaw = THREE.MathUtils.degToRad(CAMERA.yawDeg);
 const screenRight = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -34,6 +51,9 @@ export function attachPointer(el) {
       x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY,
     });
   };
+  const point = (e) => {
+    if (e.pointerType === 'mouse') Object.assign(mouse, { x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2, seen: true });
+  };
   const move = (e) => {
     if (e.pointerId !== pointer.id) return;
     pointer.x = e.clientX;
@@ -44,6 +64,12 @@ export function attachPointer(el) {
   };
   const block = (e) => e.preventDefault();
   const keyDown = (e) => {
+    if (ACTIONS[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('button, a, input')) {
+      e.preventDefault(); // Space would scroll the page
+      if (!e.repeat) press(ACTIONS[e.code]);
+      return;
+    }
+    if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { setSetting('manualAim', !settings.manualAim); return; }
     if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); // arrows would scroll the page
     if (!e.repeat || !pressed.has(e.code)) pressed.set(e.code, ++order);
@@ -56,6 +82,7 @@ export function attachPointer(el) {
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   el.addEventListener('contextmenu', block);
+  window.addEventListener('pointermove', point); // on the window: panels lie over the canvas
   window.addEventListener('keydown', keyDown);
   window.addEventListener('keyup', keyUp);
   window.addEventListener('blur', letGo);
@@ -66,6 +93,7 @@ export function attachPointer(el) {
     el.removeEventListener('pointerup', up);
     el.removeEventListener('pointercancel', up);
     el.removeEventListener('contextmenu', block);
+    window.removeEventListener('pointermove', point);
     window.removeEventListener('keydown', keyDown);
     window.removeEventListener('keyup', keyUp);
     window.removeEventListener('blur', letGo);

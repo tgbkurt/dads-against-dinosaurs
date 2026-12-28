@@ -3,14 +3,27 @@
 import * as THREE from 'three';
 import { gfx, LOOK, USE } from './look.js';
 import { SHORE_HALF } from './shore.js';
+import { groundMaps, LAYER } from './groundMaps.js';
 
 const hsl = {};
-// Ground kind comes from the map colour: 0 wet hard ground, 1 grass, 2 sand, 3 dry hard ground
+// Ground kind comes from the map colour: 0 wet hard ground, 1 grass, 2 sand, 3 dry hard ground.
+// surface: the photographed layer, metres one tile covers, how bumpy it is.
+const SURFACE = {
+  asphalt: { layer: LAYER.asphalt, tile: 6.5, bump: 1.5 },
+  slab: { layer: LAYER.slab, tile: 5, bump: 1.1 },
+  grass: { layer: LAYER.grass, tile: 5, bump: 1.3 },
+  sand: { layer: LAYER.sand, tile: 6, bump: 1.2 },
+  planks: { layer: LAYER.planks, tile: 2.6, bump: 1.2 },
+  smooth: null, // the ice rink and the sea bed
+};
+const NAMED = { '#8d8a85': 'asphalt', '#9a7650': 'planks', '#cfe6f2': 'smooth', '#2f6f99': 'smooth' };
 export function kindOf(color) {
   new THREE.Color(color).getHSL(hsl);
-  if (hsl.h > 0.1 && hsl.h < 0.15 && hsl.s > 0.45 && hsl.l > 0.4) return 2;
-  if (hsl.h > 0.17 && hsl.h < 0.45 && hsl.s > 0.1) return 1;
-  return !LOOK.wetOn || LOOK.wetOn.includes(color) ? 0 : 3;
+  let kind = !LOOK.wetOn || LOOK.wetOn.includes(color) ? 0 : 3;
+  if (hsl.h > 0.1 && hsl.h < 0.15 && hsl.s > 0.45 && hsl.l > 0.4) kind = 2;
+  else if (hsl.h > 0.17 && hsl.h < 0.45 && hsl.s > 0.1) kind = 1;
+  const name = NAMED[color] ?? (kind === 2 ? 'sand' : kind === 1 ? 'grass' : hsl.s > 0.2 && hsl.h < 0.17 ? 'sand' : hsl.l < 0.36 ? 'asphalt' : 'slab');
+  return { kind, name, surface: USE.tex ? SURFACE[name] : null };
 }
 
 export const waterHelpers = /* glsl */ `
@@ -35,12 +48,13 @@ const ripples = /* glsl */ `
   }`;
 
 // shape: 'plane' and 'disc' are the map's flat pieces, 'strip' a path (attribute aSide: metres from its middle, half width).
-export function wetGround(material, kind, shape = 'plane') {
+export function wetGround(material, { kind, name, surface }, shape = 'plane') {
   if (!USE.wet) return material;
+  const hard = name === 'asphalt' || name === 'slab';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uNoise: gfx.uNoise, uShore: gfx.uShore, uTime: gfx.uTime, uMirror: gfx.uMirror, uMirrorMatrix: gfx.uMirrorMatrix, uMirrorOn: gfx.uMirrorOn,
-      uWet: { value: LOOK.wet }, uPuddle: { value: LOOK.puddle }, uSurf: { value: LOOK.surf },
+      uWet: { value: LOOK.wet }, uPuddle: { value: LOOK.puddle }, uSurf: { value: LOOK.surf }, ...groundMaps,
     });
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', `varying vec3 vGround;\n${shape === 'strip' ? 'attribute vec2 aSide;' : ''} varying vec2 vSide; varying vec2 vHalf;\nvoid main() {`)
@@ -49,9 +63,34 @@ export function wetGround(material, kind, shape = 'plane') {
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', /* glsl */ `
         #define KIND ${kind}
+        #define TEX ${surface ? 1 : 0}
+        #define LEAVES ${surface && (hard || kind === 1) ? 1 : 0}
+        precision highp sampler2DArray;
+        uniform sampler2DArray uGroundColor, uGroundSurface;
         varying vec3 vGround; varying vec2 vSide; varying vec2 vHalf; uniform sampler2D uMirror; uniform mat4 uMirrorMatrix; uniform float uMirrorOn, uWet, uPuddle, uSurf;
         ${waterHelpers}
         ${ripples}
+        // A photographed surface; a second, turned and shifted copy takes over in patches so the tile never shows.
+        void surfaceAt(vec2 p, float layer, float tile, float turn, out vec3 col, out vec3 surf) {
+          vec2 a = p / tile, b = vec2(-p.y, p.x) / (tile * 1.27) + 0.43;
+          vec3 ca = texture(uGroundColor, vec3(a, layer)).rgb, sa = texture(uGroundSurface, vec3(a, layer)).rgb;
+          vec3 cb = texture(uGroundColor, vec3(b, layer)).rgb, sb = texture(uGroundSurface, vec3(b, layer)).rgb;
+          vec2 na = vec2(sa.x, 1.0 - sa.y) * 2.0 - 1.0, nb = vec2(sb.x, 1.0 - sb.y) * 2.0 - 1.0;
+          col = mix(ca, cb, turn) * 4.0;
+          surf = vec3(mix(na, vec2(nb.y, -nb.x), turn), mix(sa.z, sb.z, turn));
+        }
+        // Fallen leaves, one per cell at most: colour and cover.
+        vec4 leafAt(vec2 p, float amount) {
+          vec2 cell = floor(p), f = fract(p) - 0.5;
+          vec4 h = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)), dot(cell, vec2(97.3, 157.1)))) * 43758.5453);
+          vec2 d = f - (h.xy - 0.5) * 0.45;
+          float a = h.z * 6.283, c = cos(a), s = sin(a);
+          d = vec2(c * d.x - s * d.y, s * d.x + c * d.y) / (0.17 + 0.1 * h.w);
+          float w = 0.62 * (1.0 - d.x * d.x) * (0.8 + 0.2 * cos(d.x * 14.0)); // pointed at both ends, toothed edge
+          float cover = step(h.w, amount) * smoothstep(0.0, 0.12, w - abs(d.y));
+          vec3 tint = mix(vec3(0.30, 0.10, 0.025), vec3(0.42, 0.25, 0.05), fract(h.x * 7.0)) * (0.55 + 0.6 * fract(h.y * 9.0));
+          return vec4(tint * (0.65 + 0.35 * smoothstep(0.0, 0.1, abs(d.y))), cover);
+        }
         void main() {
           vec2 gp = vGround.xz;
           vec4 wide = texture2D(uNoise, gp / 37.0), mid = texture2D(uNoise, gp / 9.0), fine = texture2D(uNoise, gp / 2.6);
@@ -60,10 +99,29 @@ export function wetGround(material, kind, shape = 'plane') {
             if (inside < mid.g * 0.8 + fine.g * 0.35 - 0.2) discard; // worn, uneven edge (Kits sand is laid in strips that must touch)
           #endif
           float puddle = 0.0, damp = 0.0;
+          vec3 texCol = vec3(1.0), texSurf = vec3(0.0, 0.0, 0.8);
+          float low = 0.0; // 1 in cracks and joints, where water collects
+          #if TEX
+            // slabs and planks are laid in rows and must not be turned
+            surfaceAt(gp, ${(surface?.layer ?? 0).toFixed(1)}, ${(surface?.tile ?? 1).toFixed(2)}, ${name === 'slab' || name === 'planks' ? '0.0' : 'smoothstep(0.46, 0.54, wide.g * 0.6 + mid.r * 0.4)'}, texCol, texSurf);
+            low = smoothstep(0.75, 0.25, dot(texCol, vec3(0.333)));
+          #endif
+          #if LEAVES
+            float drift = smoothstep(${kind === 1 ? '0.42, 0.72' : '0.50, 0.78'}, wide.r * 0.6 + mid.a * 0.4);
+            vec4 leafA = leafAt(gp * 1.7, 0.03 + 0.6 * drift), leafB = leafAt(gp.yx * 2.3 + 5.7, 0.02 + 0.5 * drift);
+            vec4 leaf = leafB.a > 0.5 ? leafB : leafA;
+          #else
+            vec4 leaf = vec4(0.0);
+          #endif
           #if KIND == 0
-            float pool = texture2D(uNoise, gp / 31.0, 2.0).r * 0.55 + texture2D(uNoise, gp / 53.0 + 0.37, 2.5).a * 0.45 + (mid.g - 0.5) * 0.035;
+            float pool = texture2D(uNoise, gp / 31.0, 2.0).r * 0.55 + texture2D(uNoise, gp / 53.0 + 0.37, 2.5).a * 0.45 + (mid.g - 0.5) * 0.035 + (low - 0.25) * 0.05;
             puddle = smoothstep(uPuddle, uPuddle + 0.03, pool);
-            damp = uWet * (0.55 + 0.45 * smoothstep(uPuddle - 0.2, uPuddle, pool));
+            #if TEX
+              // wet around the puddles and in the joints, drier and rough on the high spots
+              damp = uWet * clamp(0.12 + 0.88 * smoothstep(uPuddle - 0.13, uPuddle - 0.01, pool + (texSurf.z - 0.7) * -0.08) + 0.35 * low, 0.0, 1.0);
+            #else
+              damp = uWet * (0.55 + 0.45 * smoothstep(uPuddle - 0.2, uPuddle, pool));
+            #endif
           #elif KIND == 1
             damp = uWet * 0.3;
             vec2 shore = shoreAt(gp);
@@ -78,7 +136,35 @@ export function wetGround(material, kind, shape = 'plane') {
           #endif`)
       .replace('#include <color_fragment>', /* glsl */ `
         #include <color_fragment>
-        #if KIND == 0 || KIND == 3
+        #if TEX
+          float shade = 0.72 + 0.45 * wide.a * mid.r + 0.14 * fine.b;
+          #if KIND == 1
+            // trodden mud with leaves shows through the lawn
+            vec3 mudCol, mudSurf;
+            surfaceAt(gp, 3.0, 4.5, 0.0, mudCol, mudSurf);
+            mudCol = mix(vec3(dot(mudCol, vec3(0.3, 0.6, 0.1))), mudCol, 0.35); // the photo is red clay; Vancouver mud is brown
+            float mud = smoothstep(0.50, 0.62, mid.a * 0.55 + wide.g * 0.45 + (low - 0.3) * 0.16) * (1.0 - beach);
+            vec3 lawn = diffuseColor.rgb * mix(vec3(0.60, 0.66, 0.5), vec3(1.05, 1.0, 0.8), wide.r) * 0.72 * texCol * mix(vec3(1.0), texCol, 0.5);
+            vec3 shoreSand = vec3(0.768, 0.610, 0.287) * (0.84 + 0.22 * mid.r + 0.16 * fine.b);
+            diffuseColor.rgb = mix(mix(lawn, vec3(0.066, 0.064, 0.048) * mudCol, mud), shoreSand, beach);
+            texSurf = mix(texSurf, mudSurf, mud);
+            damp = max(damp, mud * 0.6 * uWet);
+          #else
+            #if KIND != 2
+              diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.75) * ${name === 'asphalt' ? '1.05' : '0.62'};
+              // oil, mud and old repairs
+              diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.44, 0.38), smoothstep(0.50, 0.66, mid.a * 0.6 + wide.r * 0.4));
+            #else
+              diffuseColor.rgb *= 0.78;
+            #endif
+            #if ${name === 'slab' ? 1 : 0}
+              vec2 stone = floor(vec2(gp.x / 1.667 + 0.5 * mod(floor(gp.y / 0.833), 2.0), gp.y / 0.833));
+              diffuseColor.rgb *= 0.80 + 0.34 * fract(sin(dot(stone, vec2(12.99, 78.23))) * 43758.55); // no two slabs alike
+            #endif
+            diffuseColor.rgb *= texCol * mix(vec3(1.0), texCol, ${name === 'sand' ? '0.2' : name === 'asphalt' ? '1.0' : '0.45'}) * shade;
+          #endif
+          diffuseColor.rgb = mix(diffuseColor.rgb, leaf.rgb, leaf.a);
+        #elif KIND == 0 || KIND == 3
           // worn asphalt: darker repairs, oil and mud stains, gritty grain
           diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.7);
           diffuseColor.rgb *= 0.42 + 0.34 * wide.a * mid.r + 0.26 * fine.b;
@@ -94,7 +180,13 @@ export function wetGround(material, kind, shape = 'plane') {
         diffuseColor.rgb *= mix(1.0, 0.55, puddle);`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         #include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.34 + 0.2 * fine.g, damp);
+        #if TEX
+          roughnessFactor = clamp(0.62 + 0.42 * texSurf.z, 0.0, 1.0);
+          roughnessFactor = mix(roughnessFactor, 0.26 + 0.42 * texSurf.z, damp);
+          roughnessFactor = mix(roughnessFactor, 0.42, leaf.a);
+        #else
+          roughnessFactor = mix(roughnessFactor, 0.34 + 0.2 * fine.g, damp);
+        #endif
         roughnessFactor = mix(roughnessFactor, 0.06, puddle);`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         #include <normal_fragment_maps>
@@ -107,7 +199,13 @@ export function wetGround(material, kind, shape = 'plane') {
           float rip = 0.55;
         #endif
         vec2 slope = vec2(texture2D(uNoise, q + e.xy).g - texture2D(uNoise, q - e.xy).g, texture2D(uNoise, q + e.yx).g - texture2D(uNoise, q - e.yx).g) * rip;
-        slope *= (1.0 - puddle) * (1.0 - 0.6 * damp);
+        #if TEX
+          slope = slope * 0.6 - texSurf.xy * ${(surface?.bump ?? 0).toFixed(2)};
+          slope *= 1.0 - 0.7 * leaf.a;
+          slope *= (1.0 - puddle) * (1.0 - 0.25 * damp);
+        #else
+          slope *= (1.0 - puddle) * (1.0 - 0.6 * damp);
+        #endif
         slope += (texture2D(uNoise, gp / 5.0 + uTime * 0.013).rg - texture2D(uNoise, gp / 4.0 - uTime * 0.011).rg) * 0.035 * puddle;
         slope += (ringsAt(gp * 1.1, uTime * 1.3) + ringsAt(gp * 1.9 + 7.3, uTime * 1.7)) * 0.10 * puddle;
         normal = normalize(normal - (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz);`)
@@ -120,10 +218,10 @@ export function wetGround(material, kind, shape = 'plane') {
           float fres = 0.22 + 0.78 * pow(facing, 3.0);
           vec3 sharp = textureLod(uMirror, muv, 0.4).rgb;
           vec3 streak = (textureLod(uMirror, muv + vec2(0.0, -0.07), 4.0).rgb + textureLod(uMirror, muv + vec2(0.0, -0.03), 3.5).rgb + textureLod(uMirror, muv, 3.0).rgb + textureLod(uMirror, muv + vec2(0.0, 0.03), 3.5).rgb + textureLod(uMirror, muv + vec2(0.0, 0.07), 4.0).rgb) / 5.0;
-          outgoingLight += (sharp * 2.6 + vec3(0.085, 0.115, 0.17)) * fres * puddle + streak * fres * (0.7 + 1.5 * fine.g * mid.g) * damp * (1.0 - puddle);
+          outgoingLight += (sharp * 2.6 + vec3(0.085, 0.115, 0.17)) * fres * puddle + streak * fres * (TEX == 1 ? 1.9 * (1.15 - texSurf.z) + 0.25 : 0.7 + 1.5 * fine.g * mid.g) * damp * (1.0 - puddle) * (1.0 - 0.7 * leaf.a);
         }
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => `ground-${kind}-${shape}-${material.vertexColors}`;
+  material.customProgramCacheKey = () => `ground-${kind}-${name}-${shape}-${material.vertexColors}`;
   return material;
 }

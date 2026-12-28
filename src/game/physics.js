@@ -42,6 +42,12 @@ export async function initPhysics(colliders) {
   world.step();
 }
 
+/** Adds a wall while the game runs and returns the function that takes it away. */
+export function addWall({ x, y, z, hx, hy, hz }) {
+  const wall = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setCollisionGroups(groups(WORLD_GROUP, 0xffff)));
+  return () => world.removeCollider(wall, false);
+}
+
 const centerHeight = PLAYER.halfHeight + PLAYER.radius;
 
 function tryMove(vx, vz) {

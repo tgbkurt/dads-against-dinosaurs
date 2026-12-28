@@ -10,6 +10,8 @@ import { stats } from '../game/progress.js';
 import { readMoveDirection } from '../game/input.js';
 import { gfx } from '../gfx/look.js';
 import { readFeet, STEP, stepPlayer } from '../game/physics.js';
+import { footing } from '../game/world.js';
+import { DASH, skills, updateDash } from '../game/skills.js';
 
 const direction = new THREE.Vector3();
 const previous = new THREE.Vector3();
@@ -78,12 +80,20 @@ export function Player() {
     game.time += dt;
     readMoveDirection(direction);
     if (combat.dead) direction.set(0, 0, 0);
+    updateDash(direction);
 
+    const pace = PLAYER.speed * stats.speed * footing(current.x, current.z);
     accumulator += dt;
     while (accumulator >= STEP) {
       const k = 1 - Math.exp(-STEP / PLAYER.accelTime);
-      player.velocity.x += (direction.x * PLAYER.speed * stats.speed - player.velocity.x) * k;
-      player.velocity.z += (direction.z * PLAYER.speed * stats.speed - player.velocity.z) * k;
+      if (skills.dashLeft > 0) {
+        skills.dashLeft -= STEP;
+        const v = skills.dashLeft > 0 ? DASH.speed : PLAYER.speed; // comes out of it at running speed
+        player.velocity.set(skills.dashX * v, 0, skills.dashZ * v);
+      } else {
+        player.velocity.x += (direction.x * pace - player.velocity.x) * k;
+        player.velocity.z += (direction.z * pace - player.velocity.z) * k;
+      }
       previous.copy(current);
       stepPlayer(player.velocity, current);
       accumulator -= STEP;

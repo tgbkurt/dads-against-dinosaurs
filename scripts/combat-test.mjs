@@ -89,7 +89,12 @@ async () => {
   check('boss warns before it hits', await until(boss, () => { const b = window.__dad.combat.boss; return b.state === 'attack' && !b.struck && b.t > 0.5; }));
   await boss.screenshot({ path: 'screenshots/combat/boss.png' });
   check('last flag stays down while the boss lives', (await state(boss)).flags === 2);
-  check('map is saved when the boss dies', await until(boss, () => window.__dad.combat.won), JSON.stringify(await state(boss)));
+  check('escape starts after the last flag', await until(boss, () => window.__dad.combat.escape && !window.__dad.combat.won), JSON.stringify(await state(boss)));
+  await boss.waitForTimeout(3000);
+  await boss.screenshot({ path: 'screenshots/combat/escape.png' });
+  check('the pack comes after him', await until(boss, () => window.__dad.enemies.filter((e) => e.active && e.state !== 'die').length >= 5));
+  await boss.evaluate(() => { const { combat, game } = window.__dad; combat.escape.x = game.player.position.x; combat.escape.z = game.player.position.z; }); // the minivan comes to him
+  check('map is saved once he is in the minivan', await until(boss, () => window.__dad.combat.won), JSON.stringify(await state(boss)));
   await boss.screenshot({ path: 'screenshots/combat/won.png' });
   check('console clean (boss)', !boss.errors.length, boss.errors.join(' | '));
   await boss.close();
@@ -148,7 +153,7 @@ async () => {
   // collecting caps opens the cards, the game pauses, the choice changes the dad
   await page.evaluate(() => { window.__dad.progress.xp = 5 + window.__dad.progress.level * 5; });
   await page.waitForSelector('.levelup button');
-  const cards = await page.locator('.levelup button').count();
+  const cards = await page.locator('.levelup .poster').count();
   const t0 = (await state(page)).time;
   await page.waitForTimeout(400);
   check(`${dad}: game pauses while cards are open`, cards === 3 && (await state(page)).time === t0, `${cards} cards`);
@@ -186,7 +191,8 @@ async () => {
 // death
 async () => {
   const page = await open('map=trout-lake&at=-18,44');
-  await page.evaluate(() => { window.__dad.combat.hp = 1; });
+  await autoPick(page); // on a busy PC he can level up first, and open cards pause the game
+  await page.evaluate(() => { window.__dad.stats.damage = 0; window.__dad.combat.hp = 1; }); // no kills: he must not clear the gang
   check('losing when health runs out', await until(page, () => window.__dad.combat.dead), JSON.stringify(await state(page)));
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'screenshots/combat/died.png' });

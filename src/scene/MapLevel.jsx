@@ -1,11 +1,12 @@
 // Simple visuals of the rescue maps (flat colours, box buildings) and the flag mechanic.
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { game } from '../game/state.js';
 import { FLAG_SECONDS, updateFlags } from '../game/flags.js';
+import { addOccluder } from '../game/occluders.js';
 import { Batch } from '../level/geometry.js';
 import { withCutaway } from './materials.js';
 import { Tag } from './Tag.jsx';
@@ -68,6 +69,12 @@ function Static({ map }) {
     }
     return parts.length ? mergeGeometries(parts) : null; // a map made only of models has nothing to merge
   }, [map]);
+  useEffect(() => {
+    const remove = map.boxes.map((b) => addOccluder({ x: b.x, z: b.z, w: b.w, d: b.d, y0: b.y, y1: b.y + b.h }));
+    // tree crowns, also those drawn by one model for the whole map
+    for (const t of map.trees) remove.push(addOccluder({ x: t.x, z: t.z, w: 2.8 * t.size, d: 2.8 * t.size, y0: 1.5 * t.size, y1: 4.6 * t.size }));
+    return () => remove.forEach((f) => f());
+  }, [map]);
   return geometry && (
     <mesh geometry={geometry} material={solid} castShadow receiveShadow />
   );
@@ -111,7 +118,7 @@ function Routes({ map }) {
 // Ready-made models: geometry is shared, every placement gets its own copy.
 const prepared = new WeakSet();
 
-function Prop({ name, x, y = 0, z, rot = 0, scale = 1 }) {
+export function Prop({ name, x, y = 0, z, rot = 0, scale = 1, cx, cz, w, d }) {
   const { scene } = useGLTF(propUrl(PROPS[name].file));
   const copy = useMemo(() => {
     if (!prepared.has(scene)) {
@@ -134,6 +141,8 @@ function Prop({ name, x, y = 0, z, rot = 0, scale = 1 }) {
     }
     return scene.clone(true);
   }, [scene]);
+  // what stands on the map can hide the dad (flags have no footprint and are skipped)
+  useEffect(() => (w ? addOccluder({ x: cx, z: cz, w, d, y0: y, y1: y + new THREE.Box3().setFromObject(scene).max.y * scale }) : undefined), [scene, cx, cz, w, d, y, scale]);
   return <primitive object={copy} position={[x, y, z]} rotation-y={rot} scale={scale} />;
 }
 

@@ -1,0 +1,312 @@
+// Draws the ground warnings, paint balls, blasts, the dash and the two abilities.
+// The logic lives in game/combat.js and game/skills.js.
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { game } from '../game/state.js';
+import { combat, wayToVan } from '../game/combat.js';
+import { ability, skills } from '../game/skills.js';
+import { settings } from '../game/settings.js';
+import { hazard, vents, world } from '../game/world.js';
+
+const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+
+// One material per mark, since each has its own fill. p runs from -1 to 1 across the square; m is p in metres.
+const ground = (fragment, uniforms = {}) => new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { size: { value: new THREE.Vector2(1, 1) }, k: { value: 0 }, fade: { value: 1 }, color: { value: new THREE.Color() }, ...uniforms },
+  vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec2 size; uniform float k, fade; uniform vec3 color; varying vec2 p; void main() { vec2 m = p * size; float a; ${fragment} gl_FragColor = vec4(color, a * fade); }`,
+});
+
+// A red outline that fills up; it hits when full.
+const circle = `
+  float r = length(p); if (r > 1.0) discard;
+  a = 0.16 + 0.34 * step(r, k) + 0.6 * smoothstep(0.14, 0.07, (1.0 - r) * size.x);`;
+const lane = `
+  float edge = min((1.0 - abs(p.x)) * size.x, (1.0 - abs(p.y)) * size.y);
+  float arrows = step(0.62, fract((m.y - abs(m.x) * 0.9) * 0.55));
+  a = 0.14 + 0.3 * step(p.y * 0.5 + 0.5, k) + 0.16 * arrows + 0.6 * smoothstep(0.14, 0.07, edge);`;
+// Expanding rings and the wind of the leaf blower.
+const ring = `
+  float r = length(p); if (r > 1.0) discard;
+  a = (smoothstep(k - 0.35, k, r) * step(r, k) + 0.25 * step(r, k)) * (1.0 - k * k);`;
+const wind = `
+  float r = length(p); float t = abs(atan(p.x, p.y)); if (r > 1.0 || t > 0.85) discard;
+  float w = atan(p.x, p.y);
+  float puff = 0.5 + 0.5 * sin(w * 21.0 + sin(r * 11.0 - k * 9.0) * 1.7);
+  float gust = 0.5 + 0.5 * sin(r * 26.0 - k * 30.0 + sin(w * 7.0) * 2.0);
+  a = 0.5 * (0.35 + 0.65 * puff * gust) * smoothstep(k * 1.5 - 0.75, k * 1.5 - 0.15, r) * smoothstep(k * 1.5, k * 1.5 - 0.12, r) * (1.0 - k) * smoothstep(0.85, 0.5, t);`;
+
+/** `count` flat marks; `list` gives what to show this frame, `place` sets one of them up. */
+function Marks({ count, shader, list, place, order = 2 }) {
+  const refs = useRef([]);
+  const materials = useMemo(() => Array.from({ length: count }, () => ground(shader)), [count, shader]);
+  useFrame(() => {
+    const items = list();
+    refs.current.forEach((mesh, i) => {
+      if (!mesh) return;
+      mesh.visible = i < items.length;
+      if (mesh.visible) place(mesh, mesh.material.uniforms, items[i]);
+    });
+  }, -8.2);
+  return materials.map((m, i) => <mesh key={i} ref={(r) => { refs.current[i] = r; }} geometry={square} material={m} frustumCulled={false} renderOrder={order} visible={false} />);
+}
+
+const share = (w) => Math.min(1, (game.time - w.from) / (w.full ?? w.until - w.from));
+const circles = () => combat.warnings.filter((w) => w.r);
+const lanes = () => combat.warnings.filter((w) => w.len);
+function placeCircle(mesh, u, w) {
+  mesh.position.set(w.x, 0.34, w.z);
+  mesh.scale.setScalar(w.r);
+  u.size.value.set(w.r, w.r);
+  u.k.value = share(w);
+  u.color.value.setRGB(1.6, 0.16, 0.06);
+}
+function placeLane(mesh, u, w) {
+  mesh.position.set(w.x + Math.sin(w.angle) * w.len * 0.5, 0.34, w.z + Math.cos(w.angle) * w.len * 0.5);
+  mesh.rotation.y = w.angle;
+  mesh.scale.set(w.width, 1, w.len / 2);
+  u.size.value.set(w.width, w.len / 2);
+  u.k.value = share(w);
+  u.color.value.setRGB(1.6, 0.16, 0.06);
+}
+
+const BLAST = { fire: [2.6, 0.8, 0.12, 0.45], ice: [0.12, 0.62, 1.25, 0.6], paint: [1.9, 0.25, 1.3, 0.45], call: [1.8, 1.3, 0.3, 0.9], steam: [0.9, 0.9, 0.95, 0.5], water: [0.25, 0.75, 1.15, 0.6] };
+const blasts = () => combat.blasts.filter((b) => game.time - b.at < BLAST[b.kind][3]);
+function placeBlast(mesh, u, b) {
+  const [red, green, blue, seconds] = BLAST[b.kind];
+  mesh.position.set(b.x, 0.42, b.z);
+  mesh.scale.setScalar(b.r);
+  u.fade.value = settings.effects;
+  u.k.value = 1 - (1 - (game.time - b.at) / seconds) ** 2;
+  u.color.value.setRGB(red, green, blue);
+}
+
+// The minivan: a green circle that fills while he gets in, and arrows on the ground that show the way.
+const chevron = `
+  float d = abs(p.y + abs(p.x) * 0.8 - 0.25);
+  a = 0.85 * smoothstep(0.24, 0.14, d) * step(abs(p.x), 0.85) * k;`;
+const van = () => (combat.escape && !combat.won ? [combat.escape] : []);
+function placeVan(mesh, u, v) {
+  mesh.position.set(v.x, 0.33, v.z);
+  mesh.scale.setScalar(v.r);
+  u.size.value.set(v.r, v.r);
+  u.k.value = v.progress;
+  const beat = 0.75 + 0.25 * Math.sin(game.time * 5);
+  u.color.value.setRGB(0.25 * beat, 1.5 * beat, 0.5 * beat);
+}
+let way = [], wayAt = -1;
+function arrows() {
+  if (!combat.escape || combat.won || combat.dead) return [];
+  if (game.time - wayAt > 0.12 || game.time < wayAt) {
+    wayAt = game.time;
+    const { x, z } = game.player.position, all = wayToVan(x, z, 17);
+    way = [];
+    for (let i = 3; i + 2 < all.length; i += 2) way.push({ x: all[i][0], z: all[i][1], angle: Math.atan2(all[i + 2][0] - all[i - 2][0], all[i + 2][1] - all[i - 2][1]), n: way.length });
+  }
+  return way;
+}
+function placeArrow(mesh, u, c) {
+  mesh.position.set(c.x, 0.35, c.z);
+  mesh.rotation.y = c.angle;
+  mesh.scale.setScalar(0.62);
+  u.k.value = 0.35 + 0.65 * Math.max(0, Math.sin(game.time * 7 - c.n * 0.9)); // a wave running towards the van
+  u.color.value.setRGB(0.3, 1.5, 0.55);
+}
+
+// Hazards while they are quiet: an iron cover with a coloured rim, or a dark patch of mud.
+const cover = `
+  float r = length(p); if (r > 1.0) discard;
+  float bars = step(0.5, fract(p.x * 4.0)) * step(r, 0.66);
+  a = mix(0.75, 0.95, bars) * smoothstep(1.0, 0.94, r);
+  if (r > 0.78) { gl_FragColor = vec4(color * (0.55 + 0.45 * sin(k)), a * fade); return; }
+  if (bars < 0.5) { gl_FragColor = vec4(0.05, 0.055, 0.06, a * fade); return; }
+  gl_FragColor = vec4(0.012, 0.012, 0.015, a * fade); return;`;
+const mud = `
+  float w = atan(p.x, p.y), r = length(p) * (1.0 + 0.1 * sin(w * 3.0 + k) + 0.06 * sin(w * 7.0 + k * 2.0));
+  if (r > 1.0) discard;
+  float ripple = 0.5 + 0.5 * sin(r * 17.0 + sin(w * 2.0 + k) * 0.8);
+  a = 0.86 * smoothstep(1.0, 0.8, r);
+  gl_FragColor = vec4(color * (0.88 + 0.24 * ripple), a * fade); return;`;
+const RIM = { water: [0.1, 0.45, 0.8], steam: [0.5, 0.5, 0.45], fire: [0.8, 0.12, 0.05] };
+const hazards = () => vents;
+function placeHazard(mesh, u, v) {
+  const muddy = hazard.kind === 'mud', size = muddy ? hazard.r : 0.75;
+  mesh.position.set(v.x, 0.31, v.z);
+  mesh.scale.setScalar(size);
+  u.k.value = muddy ? v.x : game.time * 3 + v.x;
+  u.color.value.setRGB(...(muddy ? [0.1, 0.055, 0.024] : RIM[hazard.kind]));
+}
+
+// A side job: a golden circle that fills while he works on it. The elite carries his around with him.
+const jobs = () => (world.job && !combat.dead ? [world.job] : []);
+function placeJob(mesh, u, job) {
+  const r = job.r || 1.5, beat = 0.8 + 0.2 * Math.sin(game.time * 5);
+  mesh.position.set(job.x, 0.33, job.z);
+  mesh.scale.setScalar(r);
+  u.size.value.set(r, r);
+  u.k.value = job.progress;
+  u.color.value.setRGB(1.5 * beat, 0.95 * beat, 0.15);
+}
+
+const alarmOn = new THREE.Color(2.4, 0.5, 0.05), alarmOff = new THREE.Color(0.25, 0.05, 0.01);
+function JobThing() {
+  const box = useRef(), alarm = useRef(), beam = useRef();
+  useFrame(() => {
+    const { job } = world;
+    box.current.visible = job?.kind === 'cooler';
+    alarm.current.visible = job?.kind === 'alarm';
+    beam.current.visible = !!job && !combat.dead;
+    if (!job) return;
+    for (const ref of [box, alarm]) ref.current.position.set(job.x, 0.3, job.z);
+    box.current.rotation.y = 0.5;
+    alarm.current.children[1].material.color.copy(Math.sin(game.time * 12) > 0 ? alarmOn : alarmOff);
+    beam.current.position.set(job.x, 5, job.z);
+    beam.current.material.opacity = 0.13 + 0.05 * Math.sin(game.time * 5);
+  }, -8.2);
+  return (
+    <>
+      <group ref={box} visible={false}>
+        <mesh castShadow position-y={0.3}><boxGeometry args={[1.1, 0.6, 0.65]} /><meshStandardMaterial color="#d8402c" emissive="#5a0e06" roughness={0.5} /></mesh>
+        <mesh position-y={0.68}><boxGeometry args={[1.18, 0.18, 0.72]} /><meshStandardMaterial color="#f4f1e6" emissive="#4a4a46" roughness={0.5} /></mesh>
+      </group>
+      <group ref={alarm} visible={false}>
+        <mesh castShadow position-y={0.6}><cylinderGeometry args={[0.12, 0.3, 1.2, 10]} /><meshStandardMaterial color="#2b2f38" roughness={0.6} /></mesh>
+        <mesh position-y={1.35}><sphereGeometry args={[0.24, 14, 10]} /><meshBasicMaterial /></mesh>
+      </group>
+      <mesh ref={beam} visible={false} renderOrder={4}>
+        <cylinderGeometry args={[0.35, 0.6, 10, 16, 1, true]} />
+        <meshBasicMaterial color={[1.4, 0.9, 0.2]} transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+      </mesh>
+    </>
+  );
+}
+
+const WIND = 0.55;
+const winds = () => (ability.id === 'blower' && game.time - skills.abilityAt < WIND ? [skills] : []);
+function placeWind(mesh, u) {
+  const { position } = game.player;
+  mesh.position.set(position.x, 0.8, position.z);
+  mesh.rotation.y = skills.abilityAngle;
+  mesh.scale.setScalar(ability.range);
+  u.fade.value = settings.effects;
+  u.k.value = (game.time - skills.abilityAt) / WIND;
+  u.color.value.setRGB(0.95, 1.05, 0.9);
+}
+
+// Things in the air: paint balls and the cooler, on an arc.
+const dummy = new THREE.Object3D();
+function arc(o, height, y0) {
+  const k = Math.min(1, (game.time - o.at) / (o.land - o.at));
+  dummy.position.set(o.x0 + (o.x - o.x0) * k, y0 * (1 - k) + 4 * height * k * (1 - k) + 0.2, o.z0 + (o.z - o.z0) * k);
+}
+
+// Sparks jumping from one dinosaur to the next.
+function Arcs() {
+  const ref = useRef();
+  useFrame(() => {
+    const list = combat.arcs.slice(-24);
+    list.forEach((a, i) => {
+      const dx = a.x - a.x0, dz = a.z - a.z0, thick = 0.09 * (1 - (game.time - a.at) / 0.18);
+      dummy.position.set((a.x + a.x0) / 2, 0.9, (a.z + a.z0) / 2);
+      dummy.rotation.set(0, Math.atan2(dx, dz), 0);
+      dummy.scale.set(Math.max(0.001, thick), Math.max(0.001, thick), Math.hypot(dx, dz));
+      dummy.updateMatrix();
+      ref.current.setMatrixAt(i, dummy.matrix);
+    });
+    ref.current.count = list.length;
+    ref.current.instanceMatrix.needsUpdate = true;
+  }, -8.2);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, 24]} frustumCulled={false}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial color={[0.5, 1.7, 2.6]} />
+    </instancedMesh>
+  );
+}
+
+function Thrown() {
+  const globs = useRef(), cooler = useRef();
+  useFrame(() => {
+    combat.globs.slice(0, 12).forEach((g, i) => {
+      arc(g, 2.4, 1.1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(0.26 + Math.sin(game.time * 30 + i) * 0.03);
+      dummy.updateMatrix();
+      globs.current.setMatrixAt(i, dummy.matrix);
+    });
+    globs.current.count = Math.min(12, combat.globs.length);
+    globs.current.instanceMatrix.needsUpdate = true;
+    cooler.current.visible = !!skills.cooler;
+    if (skills.cooler) {
+      arc(skills.cooler, 2.2, 1.2);
+      cooler.current.position.copy(dummy.position);
+      cooler.current.rotation.set(game.time * 9, game.time * 5, 0);
+    }
+  }, -8.2);
+  return (
+    <>
+      <instancedMesh ref={globs} args={[undefined, undefined, 12]} frustumCulled={false}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshBasicMaterial color={[1.7, 0.22, 1.15]} />
+      </instancedMesh>
+      <group ref={cooler} visible={false}>
+        <mesh castShadow><boxGeometry args={[0.75, 0.42, 0.45]} /><meshStandardMaterial color="#d8402c" emissive="#7a1208" roughness={0.5} /></mesh>
+        <mesh position-y={0.27}><boxGeometry args={[0.8, 0.14, 0.5]} /><meshStandardMaterial color="#f4f1e6" emissive="#6a6a66" roughness={0.5} /></mesh>
+      </group>
+    </>
+  );
+}
+
+// The dash leaves a short row of fading streaks behind.
+const GHOSTS = 6;
+function DashTrail() {
+  const ref = useRef();
+  const from = useRef({ at: -10, x: 0, z: 0 });
+  useFrame(() => {
+    const { position } = game.player, f = from.current;
+    if (f.at !== skills.dashAt) Object.assign(f, { at: skills.dashAt, x: position.x, z: position.z });
+    const k = (game.time - skills.dashAt) / 0.38;
+    ref.current.visible = k >= 0 && k < 1;
+    if (!ref.current.visible) return;
+    if (skills.dashLeft > 0) { f.toX = position.x; f.toZ = position.z; }
+    for (let i = 0; i < GHOSTS; i++) {
+      const s = (i + 0.5) / GHOSTS;
+      dummy.position.set(f.x + ((f.toX ?? f.x) - f.x) * s, 0.95, f.z + ((f.toZ ?? f.z) - f.z) * s);
+      dummy.rotation.set(0, Math.atan2(skills.dashX, skills.dashZ), 0);
+      const w = Math.max(0.001, (1 - k) * (0.4 + s * 0.6));
+      dummy.scale.set(w * 0.8, w, w * 1.6);
+      dummy.updateMatrix();
+      ref.current.setMatrixAt(i, dummy.matrix);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+    ref.current.material.opacity = 0.4 * (1 - k);
+  }, -8.2);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, GHOSTS]} frustumCulled={false} visible={false} renderOrder={4}>
+      <capsuleGeometry args={[0.3, 0.9, 3, 8]} />
+      <meshBasicMaterial color="#ffd9a0" transparent depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
+export function SkillEffects() {
+  return (
+    <>
+      <Marks count={14} shader={circle} list={circles} place={placeCircle} />
+      <Marks count={6} shader={lane} list={lanes} place={placeLane} />
+      <Marks count={14} shader={ring} list={blasts} place={placeBlast} order={3} />
+      <Marks count={1} shader={wind} list={winds} place={placeWind} order={4} />
+      <Marks count={1} shader={circle} list={van} place={placeVan} />
+      <Marks count={8} shader={chevron} list={arrows} place={placeArrow} order={3} />
+      <Marks count={16} shader={hazard?.kind === 'mud' ? mud : cover} list={hazards} place={placeHazard} order={1} />
+      <Marks count={1} shader={circle} list={jobs} place={placeJob} />
+      <JobThing />
+      <Arcs />
+      <Thrown />
+      <DashTrail />
+    </>
+  );
+}

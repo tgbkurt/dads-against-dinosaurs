@@ -11,7 +11,7 @@ body { font-family: Impact, 'Arial Narrow Bold', 'Haettenschweiler', sans-serif;
 .tag.tight { background: #ff8a70; }
 .tag.place { background: rgba(6, 10, 16, .62); color: #fff; font-weight: 600; }
 .plan { position: fixed; inset: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px; padding: 16px; box-sizing: border-box; overflow: auto; background: rgba(5, 9, 15, .94); font: 14px/1.45 system-ui, sans-serif; color: #eef1f6; }
-.plan svg { width: min(66vw, 92vh); height: auto; }
+.plan > svg { width: min(66vw, 92vh); height: auto; }
 .plan aside { max-width: 330px; }
 .plan h2 { margin: 0 0 8px; font-size: 24px; }
 .plan li { margin-bottom: 8px; }
@@ -20,9 +20,11 @@ body { font-family: Impact, 'Arial Narrow Bold', 'Haettenschweiler', sans-serif;
 .plan .key { display: inline-block; width: 12px; height: 12px; margin: 0 4px 0 8px; border-radius: 50%; vertical-align: -1px; }
 .plan .key.plaza { background: #ffd04a; }
 .plan .key.tight { background: #ff6a4d; }
+.plan .key.gate { border-radius: 0; background: #ff4a26; outline: 1px solid #fff3df; }
+.plan svg.key { width: 20px; height: 20px; border-radius: 0; vertical-align: -5px; }
 .plan .key.hatch { border-radius: 0; background: repeating-linear-gradient(45deg, #ff4d35 0 3px, transparent 3px 6px); }
 .plan-place, .plan-zone, .plan-num { text-anchor: middle; paint-order: stroke; stroke: #0b0f16; stroke-width: 1px; stroke-linejoin: round; }
 .plan-place { font: 600 4px system-ui, sans-serif; fill: #fff; }
 .plan-zone { font: 700 4.4px system-ui, sans-serif; fill: #ffe9ac; }
 .plan-num { font: 800 5px system-ui, sans-serif; fill: #fff; }
-@media (max-width: 700px) { .plan svg { width: 96vw; } }
+@media (max-width: 700px) { .plan > svg { width: 96vw; } }

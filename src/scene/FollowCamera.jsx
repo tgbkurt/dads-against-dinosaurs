@@ -3,7 +3,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA } from '../config.js';
 import { game } from '../game/state.js';
+import { mouse } from '../game/input.js';
+import { settings } from '../game/settings.js';
 import { isBlocked } from '../game/physics.js';
+import { isHidden } from '../game/occluders.js';
 import { NO_MIRROR_LAYER, shared } from './uniforms.js';
 
 const pitch = THREE.MathUtils.degToRad(CAMERA.pitchDeg);
@@ -13,7 +16,7 @@ const OFFSET = new THREE.Vector3(
 ).multiplyScalar(CAMERA.distance);
 
 const velocity = new THREE.Vector2();
-const chest = new THREE.Vector3();
+const chest = new THREE.Vector3(), shoulder = new THREE.Vector3();
 const projected = new THREE.Vector3();
 
 // Critically damped spring: smooth follow without overshoot.
@@ -50,9 +53,23 @@ export function FollowCamera() {
     camera.position.z = focus.z + OFFSET.z;
     camera.updateMatrixWorld();
 
+    // Aiming by hand: where the mouse meets the height of the gun, seen from the dad.
+    if (settings.manualAim && mouse.seen) {
+      projected.set(mouse.x, mouse.y, 0.5).unproject(camera).sub(camera.position);
+      const k = (1.1 - camera.position.y) / projected.y;
+      game.mouseAngle = Math.atan2(camera.position.x + projected.x * k - position.x, camera.position.z + projected.z * k - position.z);
+    } else game.mouseAngle = null;
+
     // If the character is behind a building, open the cutaway smoothly.
+    // Both sides of his body are checked too: at a corner the line from his chest can just miss the building.
+    // A side that lies inside a wall next to him does not count.
     chest.copy(position).setY(position.y + 1.1);
-    const want = isBlocked(chest, camera.position) ? 1 : 0;
+    let want = isBlocked(chest, camera.position) || isHidden(chest, camera.position) ? 1 : 0;
+    for (const side of [-0.6, 0.6]) {
+      if (want) break;
+      shoulder.set(chest.x + side * Math.cos(yaw), chest.y, chest.z - side * Math.sin(yaw));
+      if (!isBlocked(chest, shoulder) && isHidden(shoulder, camera.position)) want = 1;
+    }
     shared.uCut.value += (want - shared.uCut.value) * (1 - Math.exp(-dt * 9));
     projected.copy(chest).project(camera);
     shared.uCutCenter.value.set(projected.x * 0.5 + 0.5, projected.y * 0.5 + 0.5);

@@ -81,6 +81,17 @@ export function createMap({ id, name, spawn, ground, seed }) {
   map.gang = (x, z) => map.gangs.push({ x, z });
   map.raid = (x, z, dx, dz) => map.raids.push({ x, z, dx, dz });
 
+  // A barricade across a street that can open. The footprint is what blocks while it is closed.
+  // `opens`: the flag that opens it (it stays open). `group`: of the gates in one group only one is closed in a
+  // run, the others start open. `slide`: how the models move when it opens, in metres [x, z].
+  // The models are not in map.props: whoever opens the gate draws them.
+  map.gates = [];
+  map.gate = (gateId, x0, z0, x1, z1, { opens = null, group = null, slide = [0, 0], models = [] } = {}) =>
+    map.gates.push({ id: gateId, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, opens, group, slide, models });
+  // Something worth a detour, at the end of a dead end. `gang` is the index of the gang that guards it.
+  map.rewards = [];
+  map.reward = (rewardId, x, z, gang = null) => map.rewards.push({ id: rewardId, x, z, gang });
+
   // one model laid over the whole map (kerbs, road marks, trees)
   map.layer = (name) => map.prop(name, 0, 0, { solid: false });
 

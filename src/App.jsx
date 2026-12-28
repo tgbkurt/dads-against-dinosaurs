@@ -15,6 +15,7 @@ import { MapLevel } from './scene/MapLevel.jsx';
 import { MapLights } from './scene/MapLights.jsx';
 import { MapHud } from './ui/MapHud.jsx';
 import { Dinos } from './scene/Dinos.jsx';
+import { Gates } from './scene/Gates.jsx';
 import { CombatHud } from './ui/CombatHud.jsx';
 import { LevelUp } from './ui/LevelUp.jsx';
 import { Gear } from './scene/Gear.jsx';
@@ -37,6 +38,7 @@ export function App() {
           <Suspense fallback={null}>
             {MAP ? <MapLevel map={MAP} /> : <Level />}
             <Player />
+            {MAP && <Gates />}
             {COMBAT && <Dinos />}
             {COMBAT && <Gear />}
             <FollowCamera />

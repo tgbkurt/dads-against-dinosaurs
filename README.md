@@ -2,7 +2,7 @@
 
 A 3D auto-shooter that runs in the browser. Two dads take Vancouver back from the dinosaurs, one neighbourhood at a time.
 
-You only move. Your dad aims and shoots by himself, so where you go and when you back off is the whole game.
+Your dad aims and shoots by himself. You decide where he goes, when he dashes out of trouble and when he uses his special move.
 
 **Status:** early development. The game is playable, but the balance, models and maps are still changing.
 
@@ -11,7 +11,9 @@ You only move. Your dad aims and shoots by himself, so where you go and when you
 - **Pick a dad.** Alex fires wide, short blasts that suit a crowd. Murat fires narrow, long shots that go through a whole line of dinosaurs.
 - **Raise the flags.** Stand in a flag's ring until it goes up. A raised flag is a safe zone. The last flag unlocks after the others.
 - **Survive the way there.** Gangs wait on the road, waves come at the flags, and a boss guards the end.
+- **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
 - **Level up.** Collect bottle caps and choose one of three cards, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze.
+- **Get out alive.** After the last flag, run back to the minivan to win the map.
 
 Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
 
@@ -20,10 +22,13 @@ Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
 | Move | WASD or the arrow keys | Drag anywhere |
-| Aim and shoot | Automatic | Automatic |
+| Dash | Space or Shift | On-screen button |
+| Special move | E or Q | On-screen button |
+| Aim and shoot | Automatic; T switches to aiming with the mouse | Automatic |
 | Choose a dad | Click, or press 1 or 2 | Tap |
 | Choose a card | Click, or press 1, 2 or 3 | Tap |
 | Open the map | M, or click the minimap | Tap the minimap |
+| Settings | Esc | On-screen button |
 
 ## Run it
 
@@ -64,7 +69,7 @@ npm run publish-game
 - [Playwright](https://playwright.dev) for tests in a real browser
 - [Blender](https://www.blender.org) for the models
 
-The code and some of the models were made with the help of AI tools.
+The code, some of the models, the portraits and minimaps, the music and some of the sounds were made with the help of AI tools.
 
 ## Where things are
 
@@ -73,10 +78,11 @@ The code and some of the models were made with the help of AI tools.
 | `src/game/` | Rules: movement, physics, combat, upgrades |
 | `src/level/` | Maps; each file is the source for both the visuals and the collisions |
 | `src/scene/`, `src/gfx/` | 3D scene, lighting and effects |
-| `src/ui/` | Dad select screen, health, cards, map screen |
+| `src/audio/` | Sound and music |
+| `src/ui/` | Dad select screen, health, cards, map screen, settings |
 | `src/vancouver/` | A separate Vancouver diorama page (`/vancouver.html`), built from open map data |
 | `scripts/` | Tests, balance bot and build tools |
-| `public/assets/` | Models, fonts and portraits |
+| `public/assets/` | Models, ground textures, sounds, fonts, portraits and minimaps |
 
 ## Tests
 
@@ -87,11 +93,17 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:mvp` | Camera, movement, collisions, touch |
 | `npm run test:maps` | Every flag can be reached and raised |
 | `npm run test:combat` | Dinosaurs, waves, bosses, upgrades |
+| `npm run test:skills` | Dash, special moves, enemy types |
+| `npm run test:cards` | Level-up cards and evolutions (no browser) |
+| `npm run test:gates` | Barricades and stashes (no browser) |
+| `npm run test:world` | Hazards, side jobs, settings |
+| `npm run test:audio` | Sound and music on every map |
 | `npm run test:select` | Dad select screen |
+| `npm run test:play` | A bot plays every map to the end in the browser |
 | `npm run balance -- 10` | A bot plays every map with both dads (no browser) |
 
 ## Credits and licence
 
-Third-party models, fonts, icons, map data and libraries are listed with their licences in [CREDITS.md](CREDITS.md).
+Third-party models, textures, sounds, fonts, icons, map data and libraries are listed with their licences in [CREDITS.md](CREDITS.md).
 
 No licence has been chosen for the game itself yet, so all rights are reserved for now.

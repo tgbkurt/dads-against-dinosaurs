@@ -15,6 +15,7 @@ const LINES = {
   gang: [['Murat', 'Office workers. Twelve o’clock.'], ['Alex', 'They look like they need a break.']],
   wave: [['Pops', 'It’s squealing. They heard it.'], ['Alex', 'Loud thing’s on. Here they come.']],
   flag: [['Pops', 'That street’s asleep. Next one.'], ['Murat', 'Quiet. Actual quiet.']],
+  escape: [['Pops', 'Everybody’s up! Back to the minivan, boys. Now.'], ['Alex', 'Engine’s running! Get in!'], ['Murat', 'The door is open. Technically, so is the milk.']],
   low: [['Pops', 'You’re limping, son. Find a flag and rest.'], ['Alex', 'Get to a flag. Rest your back.'], ['Murat', 'Technically, that is a lot of bites.']],
   weapon: [['Alex', 'That’s from my garage!'], ['Murat', 'Is that legal? Asking for me.']],
 };
@@ -59,7 +60,8 @@ export function createRadio() {
     if (!seen.has('start') && game.time > 1) { seen.add('start'); used.start = Math.floor(Math.random() * 2); pick('start', LINES.start, true); }
 
     const up = MAP.zones.filter((z) => game.flags[z.id].raised).length;
-    if (up > raised) { raised = up; pick('flag', LINES.flag, true); }
+    if (up > raised) { raised = up; if (up < MAP.zones.length) pick('flag', LINES.flag, true); }
+    if (combat.escape && !seen.has('escape')) { seen.add('escape'); used.escape = Math.floor(Math.random() * 2); pick('escape', LINES.escape, true); }
     if (combat.started.size > started) { started = combat.started.size; pick('wave', LINES.wave, true); }
     if (combat.message !== message) { message = combat.message; if (/gang/i.test(message)) pick('gang', LINES.gang); }
 

@@ -3,10 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
 import { combat, contested, DINOS } from '../game/combat.js';
+import { rewards } from '../game/gates.js';
 import { FLAG_SECONDS } from '../game/flags.js';
 import { MAP } from '../level/maps/index.js';
 import { changeDadLink } from './DadSelect.jsx';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
+import { press } from '../game/input.js';
+import { ability, DASH, skills } from '../game/skills.js';
+import { settings } from '../game/settings.js';
+import { world } from '../game/world.js';
 import { EdgeArrows } from './hud/EdgeArrows.jsx';
 import { Icon } from './hud/Icon.jsx';
 import { MiniMap } from './hud/MiniMap.jsx';
@@ -23,18 +28,20 @@ function currentZone() {
   return open.find((q) => Math.hypot(x - q.x, z - q.z) < q.r) ?? open[0] ?? null;
 }
 
-function Goal({ zone, inside, stuck, boss }) {
+function Goal({ zone, van, job, inside, stuck, boss }) {
   const next = MAP.zones.indexOf(zone);
   let task = 'Get to the flag';
   if (boss) task = `Beat ${DINOS[boss.type].boss} to raise the last flag`;
+  else if (van) task = inside ? 'Stay by the door' : 'Run for it! Everyone is awake';
   else if (inside) task = stuck ? 'Clear the circle, the flag has stopped' : 'Stay in the circle';
   return (
     <div className="hud goal">
       <div className="flags" role="img" aria-label={`${MAP.zones.filter((z) => game.flags[z.id].raised).length} of ${MAP.zones.length} flags`}>
         {MAP.zones.map((z, i) => <svg key={z.id} viewBox="0 0 28 30" className={game.flags[z.id].raised ? 'up' : i === next ? 'now' : ''}><path d={FLAG} /></svg>)}
       </div>
-      <b>{zone?.name ?? MAP.name}</b>
-      {zone && task}
+      <b>{(zone ?? van)?.name ?? MAP.name}</b>
+      {(zone || van) && task}
+      {job && <div className="job"><small>Side job{job.elite ? '' : ` · ${Math.max(0, Math.ceil(job.until - game.time))} s`}</small>{job.task}</div>}
     </div>
   );
 }
@@ -61,11 +68,42 @@ function Weapons() {
   );
 }
 
+const touch = window.matchMedia('(pointer: coarse)').matches;
+
+// Dash and the dad's ability: shows the key and the reload; a tap or click works too.
+function Skill({ action, icon, name, tag, next, wait }) {
+  const left = next - game.time;
+  return (
+    <button type="button" tabIndex={-1} className={left <= 0 ? 'ready' : ''} aria-label={name} title={name} style={{ '--ready': `${Math.max(0, Math.min(1, 1 - left / wait)) * 100}%` }}
+      onPointerDown={(e) => { e.stopPropagation(); press(action); }} onMouseDown={(e) => e.preventDefault() /* keeps the focus, and so the keys, in the game */}>
+      <span><Icon name={icon} /></span>
+      <kbd>{tag}</kbd>
+    </button>
+  );
+}
+
+function Skills() {
+  return (
+    <div className={`hud skills${touch ? ' touch' : ''}`}>
+      <Skill action="dash" icon="dash" name="Dash" tag={touch ? 'Dash' : 'Space'} next={skills.nextDash} wait={DASH.cooldown * stats.dash} />
+      <Skill action="ability" icon={ability.id} name={`${ability.name}: ${ability.text}`} tag={touch ? ability.name.split(' ').pop() : 'E'} next={skills.nextAbility} wait={ability.cooldown * stats.haste} />
+    </div>
+  );
+}
+
 function Banner() {
   if (game.time >= combat.messageUntil || !combat.message) return null;
   const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
-  const good = /safe/i.test(main);
-  return <div key={combat.message} className={`banner${good ? ' good' : ''}`}>{good ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
+  const safe = /safe/i.test(main), good = safe || /done|found/i.test(main);
+  return <div key={combat.message} className={`banner${good ? ' good' : ''}`}>{safe ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
+}
+
+// Says it when the aim changes, because T is easily pressed by accident.
+function AimNote() {
+  const last = useRef({ manual: settings.manualAim, until: 0 });
+  if (last.current.manual !== settings.manualAim) last.current = { manual: settings.manualAim, until: game.time + 2.5 };
+  if (game.time >= last.current.until) return null;
+  return <div className="hud aim">{settings.manualAim ? 'You aim with the mouse' : 'Your dad aims by himself'}<kbd>T</kbd></div>;
 }
 
 const clock = () => `${Math.floor(game.time / 60)}:${String(Math.floor(game.time % 60)).padStart(2, '0')}`;
@@ -77,7 +115,7 @@ function End() {
     <div className="end">
       <img src={face(DAD_NAME)} alt="" />
       <h2 className="gold-text">{won ? 'Milk acquired' : 'Five more minutes'}</h2>
-      <p>{won ? `${MAP.name} is asleep. Nobody will ever know.` : '“Dad. Get up.”'}</p>
+      <p>{won ? 'In the minivan, milk and all. Nobody will ever know.' : '“Dad. Get up.”'}</p>
       <div className="score">
         <span><b>{combat.kills}</b>dinos</span>
         <span><b>{progress.level}</b>level</span>
@@ -105,16 +143,24 @@ export function CombatHud() {
   const boss = combat.boss?.active && combat.boss.state !== 'die' ? combat.boss : null;
   const zone = currentZone();
   const flag = zone && game.flags[zone.id];
-  const inside = zone && Math.hypot(game.player.position.x - zone.x, game.player.position.z - zone.z) < zone.r;
-  const stuck = inside && contested(zone);
+  const { job } = world; // optional, away from the route
+  const van = zone ? null : combat.escape; // all flags are up: back to the minivan
+  const target = zone ?? van;
+  const inside = target && Math.hypot(game.player.position.x - target.x, game.player.position.z - target.z) < target.r;
+  const stuck = zone && inside && contested(zone);
+  const stash = rewards.find((r) => !r.taken && Math.hypot(game.player.position.x - r.x, game.player.position.z - r.z) < 3);
+  const filled = van ? van.progress : (flag?.progress ?? 0) / FLAG_SECONDS;
   const hp = percent(combat.hp, stats.maxHp), xp = percent(progress.xp, xpNeed(progress.level));
   const talk = line.current;
   return (
     <>
       {game.time - combat.hurtAt < 0.25 && <div className="hurt" />}
-      <EdgeArrows target={zone} />
-      <Goal zone={zone} inside={inside} stuck={stuck} boss={boss} />
-      <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} onOpen={() => window.dispatchEvent(new Event('dad:map'))} />
+      <EdgeArrows target={target} job={job} />
+      <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} boss={boss} />
+      <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} onOpen={() => window.dispatchEvent(new Event('dad:map'))} />
+
+      <button type="button" className="hud cog" aria-label="Settings" title="Settings (Esc)" onClick={(e) => { e.currentTarget.blur(); window.dispatchEvent(new Event('dad:settings')); }}><Icon name="cog" /></button>
+      <AimNote />
 
       <div className="hud top">
         {boss ? (
@@ -126,9 +172,17 @@ export function CombatHud() {
         ) : (
           <>
             <Banner />
-            {flag?.progress > 0 && (
+            {job?.progress > 0 && (
+              <div className="raise job"><div className="bar" role="img" aria-label="Side job progress"><i style={{ width: percent(job.progress, 1) }} /></div>{job.name}</div>
+            )}
+            {stash?.guarded && <div className="raise">Beat the guards to open the stash</div>}
+            {stash?.progress > 0 && (
+              <div className="raise"><div className="bar" role="img" aria-label="Opening the stash"><i style={{ width: percent(stash.progress, 1) }} /></div>Opening the stash</div>
+            )}
+            {filled > 0 && (
               <div className={`raise${stuck ? ' stuck' : ''}`}>
-                <div className="bar" role="img" aria-label="Flag progress"><i style={{ width: percent(flag.progress, FLAG_SECONDS) }} /></div>
+                <div className="bar" role="img" aria-label={van ? 'Getting in' : 'Flag progress'}><i style={{ width: percent(filled, 1) }} /></div>
+                {van && 'Getting in'}
               </div>
             )}
           </>
@@ -147,6 +201,7 @@ export function CombatHud() {
         </div>
       </div>
       <Weapons />
+      <Skills />
 
       {combat.joke && game.time - combat.jokeAt < 2.8 && <div className="hud joke"><span>“{combat.joke}”</span></div>}
       {talk && (

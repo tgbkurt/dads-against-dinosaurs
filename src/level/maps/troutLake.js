@@ -1,6 +1,7 @@
 // Trout Lake: the lake in the middle of a wide park. Running and circling in the open,
 // tight spots among market stalls and on the forest path.
 import { createMap } from './builder.js';
+import { borders } from './borders.js';
 
 const m = createMap({ id: 'trout-lake', name: 'Trout Lake', spawn: [-44, 0, 54], ground: '#5f8552', seed: 11 });
 
@@ -128,5 +129,28 @@ m.layer('dtlRoadMarksTroutLake');
 // work lights on the sports fields and more park lamps
 for (const [x, z, rot] of [[39, -28, 0], [61, -12, 270], [39, 10, 0], [61, 26, 270]]) m.prop('floodlight', x, z, { rot, scale: 1.3, solid: false });
 for (const [x, z] of [[-42, 12], [-12, -38], [2, 42], [-34, 40]]) m.lamp(x, z);
+
+// the edges of the map (see borders.js)
+const rim = borders(m);
+// north: the forest behind the last houses; west: woods above Commercial Drive
+rim.woods('north', -70, 70);
+rim.woods('west', -70, -28);
+rim.town('west', -28, 56, ['house1', 'house2'], 12, 4);
+rim.woods('west', 56, 70);
+// south: the drive is barricaded, the station has a yard wall, then garden fences
+rim.blockade('south', -68, -59, '#4a4d55');
+rim.wall('south', -59, -24);
+rim.hedge('south', -24, 30);
+rim.clutter('south', -20, 30);
+rim.fence('south', 30, 70);
+// east: back fences of the houses
+rim.fence('east', -70, -5);
+rim.blockade('east', -5, 3, '#4a4d55');
+rim.fence('east', 3, 70);
+
+rim.lamps('south', -22, 28);
+rim.lamps('south', 36, 68);
+rim.lamps('east', -66, -8);
+rim.lamps('east', 8, 68);
 
 export default m.finish();

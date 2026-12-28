@@ -1,12 +1,14 @@
 // Raising flags: it fills while you stand in the zone and slowly drains when you leave.
 import { game } from './state.js';
 import { COMBAT, contested } from './combat.js';
+import { resetGates, updateGates } from './gates.js';
 
 // With dinosaurs around, the zone has to be held for longer.
 export const FLAG_SECONDS = COMBAT ? 10 : 4;
 
 export function resetFlags(map) {
   game.flags = Object.fromEntries(map.zones.map((z) => [z.id, { progress: 0, raised: false, locked: z.final }]));
+  resetGates();
 }
 
 export function updateFlags(map, dt) {
@@ -23,4 +25,5 @@ export function updateFlags(map, dt) {
     state.progress = Math.min(FLAG_SECONDS, Math.max(0, state.progress + rate));
     state.raised = state.progress >= FLAG_SECONDS;
   }
+  updateGates();
 }

@@ -1,0 +1,41 @@
+// Checks the card rules (reroll, banish, lock) without a browser.  Usage: npm run test:cards
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+globalThis.window = { location: { search: '?map=kitsilano&dad=alex' } };
+const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
+const p = await server.ssrLoadModule('/src/game/progress.js');
+const { progress, UPGRADES } = p;
+const { game } = await server.ssrLoadModule('/src/game/state.js');
+let failed = 0;
+const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS ' : 'FAIL '} ${name} ${detail}`); };
+const level = () => { progress.xp = p.xpNeed(progress.level); p.checkLevel(); };
+const bad = { repeat: 0, same: 0, lost: 0, back: 0, over: 0, stuck: 0 };
+for (let run = 0; run < 3000; run++) {
+  p.resetProgress();
+  for (let n = 0; n < 60; n++) {
+    level();
+    if (!progress.choices) break;
+    for (let i = 0; i < 3; i++) {
+      const before = [...progress.choices], what = Math.floor(Math.random() * 4), id = before[Math.floor(Math.random() * before.length)];
+      if (what === 0) p.lock(id);
+      if (what === 1) { const kept = progress.locked; if (p.reroll()) { if (kept && !progress.choices.includes(kept)) bad.lost++; if (before.length === 3 && Object.keys(progress.owned).length < 4 && !kept && progress.choices.some((q) => before.includes(q))) bad.same++; } }
+      if (what === 2) p.banish(id);
+      if (new Set(progress.choices).size !== progress.choices.length || progress.choices.some((q) => !UPGRADES[q])) bad.repeat++;
+      if (progress.choices.some((q) => progress.banished.includes(q))) bad.back++;
+      if (progress.choices.some((q) => (progress.owned[q] ?? 0) >= UPGRADES[q].max)) bad.over++;
+      if (!progress.choices.length) bad.stuck++;
+    }
+    const kept = progress.locked, id = progress.choices[Math.floor(Math.random() * progress.choices.length)];
+    if (!p.choose(id) || game.choosing) bad.stuck++;
+    if (kept && kept !== id) { level(); if (!progress.choices?.includes(kept)) bad.lost++; p.choose(progress.choices[0]); }
+  }
+}
+check('no card twice or unknown', !bad.repeat, bad.repeat);
+check('a reroll brings other cards', !bad.same, bad.same);
+check('a locked card stays', !bad.lost, bad.lost);
+check('a banished card never returns', !bad.back, bad.back);
+check('no card above its limit', !bad.over, bad.over);
+check('the game never gets stuck on the cards', !bad.stuck, bad.stuck);
+await server.close();
+process.exit(failed ? 1 : 0);

@@ -30,9 +30,12 @@ async function play() {
   const { game } = await load('game/state');
   const { MAP } = await load('level/maps/index');
   const { combat, DINOS, enemies, resetCombat, updateCombat } = await load('game/combat');
-  const { stats, progress, pickups, takeUpgrade } = await load('game/progress');
+  const { stats, progress, pickups, takeUpgrade, UPGRADES } = await load('game/progress');
+  const { world, footing } = await load('game/world');
+  const { gates, rewards } = await load('game/gates');
   const { resetFlags, updateFlags } = await load('game/flags');
   const { aimPlayer } = await load('game/aim');
+  const { press } = await load('game/input');
   const { PLAYER } = await load('config');
   if (!MAP.zones.some((z) => z.final)) MAP.zones.at(-1).final = true; // unfinished map: treat its last flag as the boss flag
   resetFlags(MAP);
@@ -46,6 +49,13 @@ async function play() {
     const x = i * S - 70, z = j * S - 70;
     free[i * N + j] = !walls.some((c) => c.y - c.hy < 1.6 && (c.r !== undefined ? Math.hypot(x - c.x, z - c.z) < c.r + 0.4 : Math.abs(x - c.x) < c.hx + 0.4 && Math.abs(z - c.z) < c.hz + 0.4));
   }
+  const open = free.slice();
+  const block = () => {
+    free.set(open);
+    for (const g of gates) if (!g.open) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.abs(i * S - 70 - g.x) < g.w / 2 + 0.4 && Math.abs(j * S - 70 - g.z) < g.d / 2 + 0.4) free[i * N + j] = 0;
+    return gates.filter((g) => g.open).length;
+  };
+  let opened = block();
   const cell = (x, z) => Math.round((x + 70) / S) * N + Math.round((z + 70) / S);
   const path = (tx, tz) => { // distance field to the target
     const f = new Int32Array(N * N).fill(-1), q = [cell(tx, tz)];
@@ -53,7 +63,10 @@ async function play() {
     for (let h = 0; h < q.length; h++) for (const d of [N, -N, 1, -1]) { const n = q[h] + d; if (free[n] && f[n] < 0) { f[n] = f[q[h]] + 1; q.push(n); } }
     return f;
   };
-  const fields = Object.fromEntries(MAP.zones.map((z) => [z.id, path(z.x, z.z)]));
+  const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.spawn)[2] };
+  const paths = () => Object.fromEntries([...MAP.zones, van].map((z) => [z.id, path(z.x, z.z)]));
+  let fields = paths(), toStash = {};
+  const stashPath = (r) => (toStash[r.id] ??= path(r.x, r.z));
   const dir = { x: 0, z: 0, lengthSq() { return this.x ** 2 + this.z ** 2; } };
   const flagTimes = [];
   let fleeUntil = 0, low = 100, stuck = 0; // stuck: frames spent against a wall while fleeing
@@ -64,9 +77,11 @@ async function play() {
       game.choosing = false;
     }
     game.time += dt;
+    if (gates.filter((g) => g.open).length !== opened) { opened = block(); fields = paths(); toStash = {}; }
     const near = enemies.filter((e) => e.active && e.state !== 'die' && e.state !== 'wait').map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) })).sort((a, b) => a.d - b.d);
     const safe = combat.hp < stats.maxHp * 0.5 && !near.length && MAP.zones.find((z) => game.flags[z.id].raised); // rests in a safe zone when low on health
-    const zone = safe || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised) ?? MAP.zones.find((z) => z.final));
+    const stash = rewards.find((r) => !r.taken && !near.length && stashPath(r)[cell(p.x, p.z)] >= 0 && Math.hypot(r.x - p.x, r.z - p.z) < 26);
+    const zone = safe || stash || (combat.escape && van) || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && fields[z.id][cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => z.final));
     dir.x = 0; dir.z = 0;
     const close = near.filter((q) => q.d < 2.6);
     const boss = near.find((q) => q.e === combat.boss);
@@ -78,7 +93,7 @@ async function play() {
       dir.x += (zone.x - p.x) * 0.02; dir.z += (zone.z - p.z) * 0.02;
     } else {
       const cap = pickups.find((q) => game.time - q.born < 12 && Math.hypot(q.x - p.x, q.z - p.z) < 9 && free[cell(q.x, q.z)]);
-      const f = fields[zone.id], here = cell(p.x, p.z);
+      const f = zone === stash ? stashPath(stash) : fields[zone.id], here = cell(p.x, p.z);
       if (cap && !near.length) { dir.x = cap.x - p.x; dir.z = cap.z - p.z; }
       else if (Math.hypot(zone.x - p.x, zone.z - p.z) > 1) {
         let best = Infinity;
@@ -91,10 +106,11 @@ async function play() {
     }
     const len = Math.hypot(dir.x, dir.z) || 1;
     dir.x /= len; dir.z /= len;
-    const v = PLAYER.speed * stats.speed * dt;
+    const v = PLAYER.speed * stats.speed * footing(p.x, p.z) * dt;
     if (free[cell(p.x + dir.x * v, p.z)]) p.x += dir.x * v;
     if (free[cell(p.x, p.z + dir.z * v)]) p.z += dir.z * v;
     if (game.time < fleeUntil && near.length && !free[cell(p.x + dir.x * 0.4, p.z + dir.z * 0.4)]) stuck++;
+    if (near.filter((q) => q.d < 7).length >= 4) press('ability');
     aimPlayer(dir, dt);
     updateCombat(dt);
     updateFlags(MAP, dt);
@@ -102,7 +118,7 @@ async function play() {
     if (combat.raised > flagTimes.length) flagTimes.push(Math.round(game.time));
   }
   await server.close();
-  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
+  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), escape: combat.escape ? Math.round(game.time - combat.escape.since) : '-', jobs: world.done, stashes: rewards.filter((r) => r.taken).length, evolved: Object.keys(progress.owned).filter((q) => UPGRADES[q].evolution).join(' '), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
 }
 
 const list = [];

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, freeLine } from '../game/combat.js';
 import { stats } from '../game/progress.js';
+import { settings } from '../game/settings.js';
 
 const MAX = 64;
 const LOOK = {
@@ -22,11 +23,12 @@ export function Shots() {
   const [streak, spark, material] = useMemo(() => [
     new THREE.OctahedronGeometry(1, 0).scale(1, 1, 0.5).translate(0, 0, -0.5), // tip in front, tail behind
     star(),
-    new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true }),
   ], []);
   const state = useRef({ last: -1, flying: [], pops: [] });
 
   useFrame(() => {
+    material.opacity = settings.effects;
     const s = state.current, now = game.time, { volley, muzzle } = combat;
     if (volley.at > s.last) {
       s.last = volley.at;

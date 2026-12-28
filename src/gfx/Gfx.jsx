@@ -8,6 +8,8 @@ import { MAP } from '../level/maps/index.js';
 import { gfx, USE } from './look.js';
 import { groundNoise } from './noise.js';
 import { shoreTexture } from './shore.js';
+import { loadGroundMaps } from './groundMaps.js';
+import { Grass } from './Grass.jsx';
 import { installSoftShadows } from './softShadows.js';
 import { installSafeLight } from './safeLight.js';
 import { Mirror } from './Mirror.jsx';
@@ -19,6 +21,7 @@ import { Silhouettes } from './silhouette.js';
 if (MAP) { // the Gastown test area keeps its own look
   gfx.uNoise.value = groundNoise();
   gfx.uShore.value = shoreTexture(MAP);
+  if (USE.tex) loadGroundMaps();
   if (USE.shadow) installSoftShadows();
   if (USE.safe) installSafeLight();
 }
@@ -70,6 +73,7 @@ export function Gfx() {
       {USE.sparks && <Sparks />}
       {USE.rain && <MapRain />}
       {USE.rim && <Silhouettes />}
+      {USE.tufts && !QUALITY.low && <Grass />}
     </>
   );
 }

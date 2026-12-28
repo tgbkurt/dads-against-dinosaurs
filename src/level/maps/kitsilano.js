@@ -1,6 +1,7 @@
 // Kitsilano: all beach. The route follows the seawall from the pool in the south-west
 // to the museum pier in the north-east. The shoreline looks horizontal on screen.
 import { createMap } from './builder.js';
+import { borders } from './borders.js';
 
 const m = createMap({ id: 'kitsilano', name: 'Kitsilano', spawn: [-20, 0, 56], ground: '#6a8b56', seed: 23 });
 
@@ -94,5 +95,23 @@ m.zones.find((z) => z.id === 'pier').light = [43.2, -58]; // on the pier, not in
 // work lights on the beach and lamps along the seawall
 for (const [x, z, rot] of [[-15, 11, 0], [10, -6, 270], [32, -20, 270]]) m.prop('floodlight', x, z, { rot, scale: 1.3, solid: false });
 for (const [x, z] of [[-34, 46], [-14, 30], [18, 6], [34, -2], [16, 24]]) m.lamp(x, z);
+
+// the edges of the map (see borders.js)
+const rim = borders(m);
+// north and most of the west are the sea; the park ends in hedges, and the street in a barricade
+rim.woods('west', 54, 70);
+rim.hedge('south', -70, -16);
+rim.blockade('south', -16, -6, '#4a4d55');
+rim.hedge('south', -6, 70);
+rim.clutter('south', 4, 70);
+rim.hedge('east', -60, 8);
+rim.blockade('east', 8, 18, '#4a4d55');
+rim.hedge('east', 18, 70);
+rim.clutter('east', -56, 4);
+
+rim.lamps('south', -68, -20);
+rim.lamps('south', 0, 68);
+rim.lamps('east', -56, 4);
+rim.lamps('east', 22, 68);
 
 export default m.finish();

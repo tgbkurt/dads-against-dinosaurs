@@ -5,14 +5,16 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { game } from '../game/state.js';
-import { BOSS_SLOW, combat, DINOS, enemies, updateCombat } from '../game/combat.js';
+import { BOSS_SLOW, CHARGE, combat, DINOS, enemies, updateCombat } from '../game/combat.js';
+import { ELITE } from '../game/world.js';
 import { MAP } from '../level/maps/index.js';
 import { Tag } from './Tag.jsx';
 import { Shots } from './Shots.jsx';
+import { SkillEffects } from './SkillEffects.jsx';
 
 const url = (type) => `/assets/dinos/${DINOS[type].file}.glb`;
 
-const WHITE = new THREE.Color(1.5, 1.35, 1.1);
+const WHITE = new THREE.Color(1.5, 1.35, 1.1), ICE = new THREE.Color(0.1, 0.42, 0.8), FUSE = new THREE.Color(1.6, 0.25, 0.05), EMBER = new THREE.Color(1.5, 0.5, 0.05), GOLD = new THREE.Color(0.75, 0.46, 0.06);
 
 function Dino({ enemy }) {
   const spec = DINOS[enemy.type];
@@ -35,7 +37,7 @@ function Dino({ enemy }) {
       actions[name].setLoop(THREE.LoopOnce, 1);
       actions[name].clampWhenFinished = true;
     }
-    return { model, mixer, actions, skins, playing: null, flash: 0 };
+    return { model, mixer, actions, skins, playing: null, look: 0 };
   }, [scene, animations]);
 
   useFrame((_, delta) => {
@@ -45,17 +47,22 @@ function Dino({ enemy }) {
     root.current.rotation.y = enemy.facing;
     // when hit: a white flash and a short flinch
     const flash = Math.max(0, 1 - (game.time - enemy.hitAt) / 0.13);
-    root.current.scale.setScalar(spec.scale * (1 + (spec.boss ? 0.05 : 0.18) * flash));
-    if (flash !== rig.flash) {
-      rig.flash = flash;
+    root.current.scale.setScalar(spec.scale * (enemy.elite ? ELITE.scale : 1) * (1 + (spec.boss ? 0.05 : 0.18) * flash));
+    const chill = game.time < enemy.chillUntil ? 0.6 : 0;
+    const fuse = spec.blast && enemy.state === 'attack' ? 0.5 + 0.5 * Math.sin(enemy.t * enemy.t * 60) : 0; // blinks faster and faster
+    const burn = game.time < enemy.burnUntil ? 0.35 + 0.2 * Math.sin(game.time * 23 + enemy.x) : 0;
+    const look = flash + chill * 10 + fuse * 100 + burn * 1000 + (enemy.elite ? 1e5 : 0);
+    if (look !== rig.look) {
+      rig.look = look;
       const k = flash * (spec.boss ? 0.45 : 1);
       for (const { material, emissive, intensity } of rig.skins) {
-        material.emissive.copy(emissive).multiplyScalar(intensity).lerp(WHITE, k);
-        material.emissiveIntensity = k > 0 ? 1 : intensity;
-        if (k === 0) material.emissive.copy(emissive);
+        material.emissive.copy(emissive).multiplyScalar(intensity).lerp(GOLD, enemy.elite ? 0.55 : 0).lerp(ICE, chill).lerp(EMBER, burn).lerp(FUSE, fuse).lerp(WHITE, k);
+        material.emissiveIntensity = look > 0 ? 1 : intensity;
+        if (look === 0) material.emissive.copy(emissive);
       }
     }
-    const want = { die: 'Die', attack: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
+    const charging = enemy.state === 'charge' && enemy.speed > 0;
+    const want = charging ? 'Charge' : { die: 'Die', attack: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
     const action = rig.actions[want];
     // new attack or respawn: the clip starts over
     if (rig.playing !== want || (enemy.t < rig.last && (want === 'Attack' || want === 'Die'))) {
@@ -66,7 +73,7 @@ function Dino({ enemy }) {
       rig.playing = want;
     }
     rig.last = enemy.t;
-    action.setEffectiveTimeScale(want === 'Run' ? enemy.speed / (spec.run * spec.scale) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : 1);
+    action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1)) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : 1);
     rig.mixer.update(Math.min(delta, 0.1));
   }, -8.4);
 
@@ -88,6 +95,7 @@ export function Dinos() {
       {enemies.map((e, i) => <Dino key={i} enemy={e} />)}
       {MAP.gangs.map((spot, i) => <GangTag key={i} gang={i} spot={spot} />)}
       <Shots />
+      <SkillEffects />
     </>
   );
 }

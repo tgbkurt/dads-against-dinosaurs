@@ -1,0 +1,50 @@
+// Settings screen: volumes, effect opacity, aim, the controls. The game waits while it is open (see MapHud.jsx).
+import { useState } from 'react';
+import { setSetting, settings } from '../game/settings.js';
+import { play } from '../audio/engine.js';
+import { changeDadLink } from './DadSelect.jsx';
+
+const mouse = window.matchMedia('(any-pointer: fine)').matches; // aiming by hand needs one
+const KEYS = [['WASD / arrows', 'Move'], ['Space / Shift', 'Dash'], ['E / Q', 'Special'], ['T', 'Switch aim'], ['M', 'Map'], ['Esc', 'Settings']];
+
+function Slider({ name, label, min = 0, onSet, onDone }) {
+  const percent = Math.round(settings[name] * 100);
+  return (
+    <>
+      <label htmlFor={`set-${name}`}>{label} <b>{percent ? `${percent}%` : 'Off'}</b></label>
+      <input id={`set-${name}`} type="range" min={min} max="100" step="10" value={percent} style={{ '--fill': `${((percent - min) / (100 - min)) * 100}%` }}
+        aria-valuetext={percent ? `${percent}%` : 'Off'} onChange={(e) => onSet(name, e.target.value / 100)} onPointerUp={onDone} onKeyUp={onDone}
+        onKeyDown={(e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); } /* the game would take the arrow keys */} />
+    </>
+  );
+}
+
+export function Settings({ onClose, onMap }) {
+  const [, redraw] = useState(0); // also redrawn ten times a second by MapHud, so the T key shows here at once
+  const set = (name, value) => { setSetting(name, value); redraw((n) => n + 1); };
+  return (
+    <div className="settings" role="dialog" aria-label="Settings">
+      <h2 className="gold-text">Settings</h2>
+      <div className="rows">
+        <Slider name="music" label="Music" onSet={set} />
+        <Slider name="sounds" label="Sounds" onSet={set} onDone={() => play('ui_select')} /* the game is silent here, so let them hear it */ />
+        <Slider name="effects" label="Effect opacity" min={20} onSet={set} />
+        <p>Fades your own shots, fire and blasts. Dinosaur warnings always stay fully visible.</p>
+        {mouse && (
+          <>
+            <span>Aim</span>
+            <div className="tools" role="group" aria-label="Aim">
+              {[[false, 'Automatic'], [true, 'Mouse']].map(([value, name]) => (
+                <button type="button" key={name} className={settings.manualAim === value ? 'on' : ''} aria-pressed={settings.manualAim === value} onClick={() => set('manualAim', value)}>{name}</button>
+              ))}
+            </div>
+            <p>{settings.manualAim ? 'Your dad shoots at what you point at.' : 'Your dad picks his own targets.'} He always pulls the trigger himself.</p>
+          </>
+        )}
+        {mouse && <dl>{KEYS.map(([key, name]) => <div key={key}><dt>{key}</dt><dd>{name}</dd></div>)}</dl>}
+      </div>
+      <button type="button" className="ribbon" onClick={onClose}>Back to the game</button>
+      <div className="links">{onMap && <button type="button" onClick={onMap}>Map</button>}<a href={changeDadLink()}>Change dad</a></div>
+    </div>
+  );
+}

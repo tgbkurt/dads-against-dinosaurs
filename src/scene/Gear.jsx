@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, DINOS, REACH } from '../game/combat.js';
+import { settings } from '../game/settings.js';
 import { MAX_PICKUPS, pickups, stats } from '../game/progress.js';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -115,7 +116,7 @@ function Burst({ since, radius, seconds, color, opacity }) {
     if (!ref.current.visible) return;
     ref.current.position.set(game.player.position.x, 0.4, game.player.position.z);
     ref.current.scale.setScalar(combat[radius] * (1 - (1 - k) ** 3));
-    ref.current.material.opacity = opacity * (1 - k);
+    ref.current.material.opacity = opacity * (1 - k) * settings.effects;
   }, -8.2);
   return (
     <mesh ref={ref} geometry={ring} visible={false} renderOrder={3}>

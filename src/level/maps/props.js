@@ -129,6 +129,11 @@ export const PROPS = {
   dtlTreeParkC: { file: 'DAD_ENV_DTL_Tree_Park_C', box: [-1.6, 1.6, -1.6, 1.6] },
   // bare 6 m pole before the capture (only a weathered version exists)
   flagPole: { file: 'DAD_ENV_GRM_FlagPole_Bare', box: [-0.3, 0.3, -0.3, 0.3] },
+  // pieces for the edges of the maps (only weathered versions exist)
+  dtlBorderBarricade: { file: 'DAD_ENV_GRM_DTL_Border_Barricade', box: [-1.53, 1.53, -0.36, 0.36] },
+  dtlBorderHedge: { file: 'DAD_ENV_GRM_DTL_Border_Hedge', box: [-1.56, 1.57, -0.47, 0.47] },
+  dtlBorderSandbags: { file: 'DAD_ENV_GRM_DTL_Border_Sandbags', box: [-1.51, 1.51, -0.42, 0.41] },
+  dtlBorderBus: { file: 'DAD_ENV_GRM_DTL_Border_CrashedBus', box: [-4.13, 4.57, -1.69, 1.62] },
   flag: { file: 'DAD_PRP_TerritoryFlag_Planted', box: [-0.28, 1.16, -0.28, 0.28] },
 };
 
@@ -146,6 +151,10 @@ if (GRIME) {
 
 // redone versions of the pieces that looked crude from the game camera
 const REDONE = {
+  dtlBorderBarricade: 'DAD_ENV_GRM_DTL_Border_Barricade',
+  dtlBorderHedge: 'DAD_ENV_GRM_DTL_Border_Hedge',
+  dtlBorderSandbags: 'DAD_ENV_GRM_DTL_Border_Sandbags',
+  dtlBorderBus: 'DAD_ENV_GRM_DTL_Border_CrashedBus',
   flagPole: 'DAD_ENV_GRM_FlagPole_Bare', streetTree: 'DAD_ENV_GRM_StreetTree_Leafy_v2',
   bushSet: 'DAD_ENV_GRM_Foliage_BushShrubSet_v2',
   broadleaf: 'DAD_ENV_GRM_Foliage_BroadleafStreetTree_v2',

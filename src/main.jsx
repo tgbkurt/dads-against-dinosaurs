@@ -10,12 +10,15 @@ import { MAP } from './level/maps/index.js';
 import { resetFlags } from './game/flags.js';
 import { combat, enemies, resetCombat } from './game/combat.js';
 import { pickups, progress, stats, takeUpgrade } from './game/progress.js';
+import { startAudio } from './audio/index.js';
 
 const colliders = MAP?.colliders ?? gastown;
 if (MAP) resetFlags(MAP);
 resetCombat();
 await initPhysics(colliders);
 if (import.meta.env.DEV) window.__dad = { game, shared, colliders, combat, enemies, stats, progress, pickups, takeUpgrade }; // read by the automated tests
+
+startAudio({ select: NEEDS_DAD });
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
