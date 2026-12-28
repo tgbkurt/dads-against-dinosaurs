@@ -67,3 +67,6 @@ Installed by npm, not copied into this repository.
 | tone | MIT |
 | vite, @vitejs/plugin-react | MIT |
 | playwright | Apache-2.0 |
+| @gltf-transform/core, extensions, functions | MIT |
+| meshoptimizer | MIT |
+| sharp | Apache-2.0 |
