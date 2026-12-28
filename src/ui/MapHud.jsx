@@ -1,0 +1,112 @@
+// Map picker, flag counter and the map screen opened with the M key.
+import { useEffect, useState } from 'react';
+import { game } from '../game/state.js';
+import { MAP, MAPS } from '../level/maps/index.js';
+import { HALF } from '../level/maps/builder.js';
+import { changeDadLink } from './DadSelect.jsx';
+
+const link = (id) => {
+  const p = new URLSearchParams(window.location.search);
+  if (id) p.set('map', id); else p.delete('map');
+  p.delete('at');
+  return `?${p}`;
+};
+
+// The map is rotated by 45 degrees to match the directions on screen.
+const turn = (x, z) => [(x - z) * Math.SQRT1_2, (x + z) * Math.SQRT1_2];
+
+export function Plan({ map, player }) {
+  const R = HALF * Math.SQRT2 + 4;
+  const rect = (r, fill, key, extra) => <rect key={key} x={r.x - r.w / 2} y={r.z - r.d / 2} width={r.w} height={r.d} fill={fill} {...extra} />;
+  const flat = (r, fill, key) => (r.rx ? <ellipse key={key} cx={r.x} cy={r.z} rx={r.rx} ry={r.rz} fill={fill} /> : rect(r, fill, key));
+  return (
+    <svg viewBox={`${-R} ${-R} ${2 * R} ${2 * R}`}>
+      <defs>
+        <pattern id="narrow" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="1.1" height="2.4" fill="#ff4d35" opacity="0.75" />
+        </pattern>
+        <clipPath id="board"><rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} /></clipPath>
+      </defs>
+      <g transform="rotate(45)" clipPath="url(#board)">
+        <rect x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} fill={map.ground} />
+        {map.flats.map((f, i) => flat(f, f.color, `f${i}`))}
+        {map.waters.map((w, i) => flat(w, '#4a92c0', `w${i}`))}
+        {map.trees.map((t, i) => <circle key={`t${i}`} cx={t.x} cy={t.z} r={1.4 * t.size} fill="#2f5c36" />)}
+        {map.passages.map((p, i) => rect(p, 'url(#narrow)', `n${i}`))}
+        {map.boxes.filter((b) => b.y === 0).map((b, i) => rect(b, '#2b2f38', `b${i}`))}
+        {map.shapes.filter((s) => s.args[0] > 5).map((s, i) => <circle key={`s${i}`} cx={s.x} cy={s.z} r={s.args[0]} fill="#e9ecf1" />)}
+        {map.props.filter((p) => p.blocks && Math.max(p.w, p.d) >= 3).map((p, i) => (p.r
+          ? <circle key={`p${i}`} cx={p.x} cy={p.z} r={p.r} fill="#e9ecf1" />
+          : rect({ x: p.cx, z: p.cz, w: p.w, d: p.d }, '#3d4450', `p${i}`)))}
+        {map.zones.map((z) => <circle key={z.id} cx={z.x} cy={z.z} r={z.r} fill={z.kind === 'tight' ? '#ff6a4d' : '#ffd04a'} opacity="0.85" stroke="#fff" strokeWidth="0.8" />)}
+      </g>
+      <g transform="rotate(45)">
+        {map.paths.map((p, i) => <polyline key={i} points={p.points.map((q) => q.join(',')).join(' ')} fill="none" stroke="#fff" strokeWidth="1.3" strokeDasharray="3 2" strokeLinejoin="round" />)}
+        {map.raids.map((r, i) => (
+          <g key={`r${i}`} transform={`translate(${r.x} ${r.z}) rotate(${(Math.atan2(r.dz, r.dx) * 180) / Math.PI})`}>
+            <path d="M-6 -1.4H0V-4L7 0L0 4V1.4H-6Z" fill="#ff3b2f" stroke="#fff" strokeWidth="0.5" />
+          </g>
+        ))}
+      </g>
+      {map.gangs.map((g) => { const [x, y] = turn(g.x, g.z); return <g key={`g${g.x},${g.z}`}><path d={`M${x} ${y - 3.6}l3.6 3.6l-3.6 3.6l-3.6 -3.6z`} fill="#8f1a12" stroke="#fff" strokeWidth="0.6" /><text x={x} y={y + 1.4} className="plan-num">G</text></g>; })}
+      {map.landmarks.filter((l) => !map.zones.some((z) => Math.hypot(z.x - l.x, z.z - l.z) < 18)).map((l) => { const [x, y] = turn(l.x, l.z); return <text key={l.name} x={x} y={y} className="plan-place">{l.name}</text>; })}
+      {map.zones.map((z, i) => {
+        const [x, y] = turn(z.x, z.z);
+        return (
+          <g key={z.id}>
+            <text x={x} y={y + 1.7} className="plan-num">{z.final ? '★' : i + 1}</text>
+            <text x={x} y={y + z.r + 4.5} className="plan-zone">{z.name}</text>
+          </g>
+        );
+      })}
+      {player && (() => { const [x, y] = turn(player.x, player.z); return <circle cx={x} cy={y} r="2.4" fill="#4fd6ff" stroke="#062030" strokeWidth="0.8" />; })()}
+    </svg>
+  );
+}
+
+export function MapHud() {
+  const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).has('plan'));
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    const key = (e) => { if (e.code === 'KeyM') setOpen((v) => !v); if (e.code === 'Escape') setOpen(false); };
+    const show = () => setOpen(true); // the minimap was clicked
+    window.addEventListener('keydown', key);
+    window.addEventListener('dad:map', show);
+    const timer = setInterval(() => tick((n) => n + 1), 100);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('dad:map', show); clearInterval(timer); };
+  }, []);
+
+  useEffect(() => { game.paused = open; }, [open]);
+
+  const places = (
+    <>
+      {MAPS.map((m) => <a key={m.id} className={MAP === m ? 'on' : ''} href={link(m.id)}>{m.name}</a>)}
+      <a className={MAP ? '' : 'on'} href={link(null)}>Gastown</a>
+    </>
+  );
+
+  return (
+    <>
+      {!MAP && <nav className="places">{places}</nav>}
+      {MAP && open && (
+        <div className="plan" onClick={() => setOpen(false)}>
+          <Plan map={MAP} player={game.player.position} />
+          <aside>
+            <h2 className="gold-text">{MAP.name}</h2>
+            <ol>
+              {MAP.zones.map((z) => (
+                <li key={z.id}><b className={z.kind}>{z.name}</b> {z.kind === 'tight' ? '(tight spot)' : '(open plaza)'}: {z.note}</li>
+              ))}
+            </ol>
+            <p><span className="key plaza" /> plaza flag <span className="key tight" /> tight-spot flag <span className="key hatch" /> narrow passage</p>
+            {MAP.paths.length > 0 && <p>Dashed white line: route · <b className="tight">G</b>: gang waiting on the road · <b className="tight">red arrow</b>: wave direction</p>}
+            <div className="places" onClick={(e) => e.stopPropagation()}>{places}</div>
+            <p><a className="change-dad" href={changeDadLink()}>Change dad</a> · M or Esc closes the map</p>
+            <p><small>Icons by Lorc and Delapouite, game-icons.net, CC BY 3.0</small></p>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

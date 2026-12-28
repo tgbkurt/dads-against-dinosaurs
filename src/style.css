@@ -1,0 +1,28 @@
+@import './ui/hud/hud.css';
+
+html, body, #root { margin: 0; height: 100%; background: #05080d; overflow: hidden; }
+body { font-family: Impact, 'Arial Narrow Bold', 'Haettenschweiler', sans-serif; color: #f3e3c0; user-select: none; -webkit-user-select: none; }
+.stage { position: fixed; inset: 0; touch-action: none; cursor: crosshair; }
+.stick { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .06); pointer-events: none; display: none; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 210, 140, .75); }
+
+.tag { white-space: nowrap; padding: 2px 8px; border-radius: 5px; font: 700 12px system-ui, sans-serif; color: #10141c; }
+.tag.plaza { background: #ffd04a; }
+.tag.tight { background: #ff8a70; }
+.tag.place { background: rgba(6, 10, 16, .62); color: #fff; font-weight: 600; }
+.plan { position: fixed; inset: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px; padding: 16px; box-sizing: border-box; overflow: auto; background: rgba(5, 9, 15, .94); font: 14px/1.45 system-ui, sans-serif; color: #eef1f6; }
+.plan svg { width: min(66vw, 92vh); height: auto; }
+.plan aside { max-width: 330px; }
+.plan h2 { margin: 0 0 8px; font-size: 24px; }
+.plan li { margin-bottom: 8px; }
+.plan b.plaza { color: #ffd04a; }
+.plan b.tight { color: #ff8a70; }
+.plan .key { display: inline-block; width: 12px; height: 12px; margin: 0 4px 0 8px; border-radius: 50%; vertical-align: -1px; }
+.plan .key.plaza { background: #ffd04a; }
+.plan .key.tight { background: #ff6a4d; }
+.plan .key.hatch { border-radius: 0; background: repeating-linear-gradient(45deg, #ff4d35 0 3px, transparent 3px 6px); }
+.plan-place, .plan-zone, .plan-num { text-anchor: middle; paint-order: stroke; stroke: #0b0f16; stroke-width: 1px; stroke-linejoin: round; }
+.plan-place { font: 600 4px system-ui, sans-serif; fill: #fff; }
+.plan-zone { font: 700 4.4px system-ui, sans-serif; fill: #ffe9ac; }
+.plan-num { font: 800 5px system-ui, sans-serif; fill: #fff; }
+@media (max-width: 700px) { .plan svg { width: 96vw; } }

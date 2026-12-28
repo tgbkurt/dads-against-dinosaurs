@@ -1,0 +1,37 @@
+{
+  "name": "dads-against-dinosaurs",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "smoke": "node scripts/smoke.mjs",
+    "test:mvp": "node scripts/mvp-test.mjs",
+    "test:combat": "node scripts/combat-test.mjs",
+    "publish-game": "node scripts/publish.mjs",
+    "test:select": "node scripts/select-test.mjs",
+    "balance": "node scripts/balance.mjs",
+    "test:maps": "node scripts/maps-test.mjs",
+    "data": "node scripts/vancouver/fetch.mjs && node scripts/vancouver/build.mjs",
+    "shots": "node scripts/vancouver/shots.mjs --gpu"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0",
+    "three.quarks": "^0.18.0",
+    "tone": "^15.1.22"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

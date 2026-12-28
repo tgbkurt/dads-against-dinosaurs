@@ -1,0 +1,112 @@
+// Difficulty check: a simple bot plays every map at high speed and prints the results.
+// Usage: npm run balance -- [runs=10]. The bot is not a person; use the numbers for comparison only.
+// Runs the game's logic files directly in Node, without a browser; each dad+map is its own process.
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const [, self, runs = '10', dad, id] = process.argv;
+
+if (!dad) {
+  const jobs = ['alex', 'murat'].flatMap((d) => ['trout-lake', 'kitsilano', 'chinatown', 'downtown'].map((m) => [d, m]));
+  await Promise.all(jobs.map(([d, m]) => new Promise((done) => {
+    let out = '';
+    const child = spawn(process.execPath, [self, runs, d, m], { stdio: ['ignore', 'pipe', 'inherit'] });
+    child.stdout.on('data', (b) => { out += b; });
+    child.on('close', () => { process.stdout.write(out); done(); });
+  })));
+  process.exit(0);
+}
+
+globalThis.window = { location: { search: `?map=${id}&dad=${dad}` } };
+const { createServer } = await import('vite');
+
+async function play() {
+  // modules are loaded afresh so that every run starts clean
+  const server = await createServer({
+    root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, appType: 'custom', logLevel: 'error',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  const load = (name) => server.ssrLoadModule(`/src/${name}.js`);
+  const { game } = await load('game/state');
+  const { MAP } = await load('level/maps/index');
+  const { combat, DINOS, enemies, resetCombat, updateCombat } = await load('game/combat');
+  const { stats, progress, pickups, takeUpgrade } = await load('game/progress');
+  const { resetFlags, updateFlags } = await load('game/flags');
+  const { aimPlayer } = await load('game/aim');
+  const { PLAYER } = await load('config');
+  if (!MAP.zones.some((z) => z.final)) MAP.zones.at(-1).final = true; // unfinished map: treat its last flag as the boss flag
+  resetFlags(MAP);
+  resetCombat();
+  const p = game.player.position.set(...MAP.spawn);
+
+  const dt = 1 / 30, N = 281, S = 0.5;
+  const walls = MAP.colliders.slice(1);
+  const free = new Uint8Array(N * N);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = i * S - 70, z = j * S - 70;
+    free[i * N + j] = !walls.some((c) => c.y - c.hy < 1.6 && (c.r !== undefined ? Math.hypot(x - c.x, z - c.z) < c.r + 0.4 : Math.abs(x - c.x) < c.hx + 0.4 && Math.abs(z - c.z) < c.hz + 0.4));
+  }
+  const cell = (x, z) => Math.round((x + 70) / S) * N + Math.round((z + 70) / S);
+  const path = (tx, tz) => { // distance field to the target
+    const f = new Int32Array(N * N).fill(-1), q = [cell(tx, tz)];
+    f[q[0]] = 0;
+    for (let h = 0; h < q.length; h++) for (const d of [N, -N, 1, -1]) { const n = q[h] + d; if (free[n] && f[n] < 0) { f[n] = f[q[h]] + 1; q.push(n); } }
+    return f;
+  };
+  const fields = Object.fromEntries(MAP.zones.map((z) => [z.id, path(z.x, z.z)]));
+  const dir = { x: 0, z: 0, lengthSq() { return this.x ** 2 + this.z ** 2; } };
+  const flagTimes = [];
+  let fleeUntil = 0, low = 100, stuck = 0; // stuck: frames spent against a wall while fleeing
+  while (!combat.dead && !combat.won && game.time < 900) {
+    if (progress.choices) {
+      takeUpgrade(progress.choices[Math.floor(Math.random() * progress.choices.length)]);
+      progress.choices = null;
+      game.choosing = false;
+    }
+    game.time += dt;
+    const near = enemies.filter((e) => e.active && e.state !== 'die' && e.state !== 'wait').map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) })).sort((a, b) => a.d - b.d);
+    const safe = combat.hp < stats.maxHp * 0.5 && !near.length && MAP.zones.find((z) => game.flags[z.id].raised); // rests in a safe zone when low on health
+    const zone = safe || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised) ?? MAP.zones.find((z) => z.final));
+    dir.x = 0; dir.z = 0;
+    const close = near.filter((q) => q.d < 2.6);
+    const boss = near.find((q) => q.e === combat.boss);
+    const dodge = boss && boss.e.state === 'attack' && !boss.e.struck && boss.e.t > 0.25 && boss.d < DINOS[boss.e.type].range + 0.8; // 0.25 s human reaction
+    if (close.length >= 3 && game.time > fleeUntil + 0.5) fleeUntil = game.time + 0.9;
+    if (dodge) { dir.x = p.x - boss.e.x; dir.z = p.z - boss.e.z; }
+    else if (game.time < fleeUntil && near.length) {
+      for (const q of near.slice(0, 8)) { dir.x += (p.x - q.e.x) / q.d ** 2; dir.z += (p.z - q.e.z) / q.d ** 2; }
+      dir.x += (zone.x - p.x) * 0.02; dir.z += (zone.z - p.z) * 0.02;
+    } else {
+      const cap = pickups.find((q) => game.time - q.born < 12 && Math.hypot(q.x - p.x, q.z - p.z) < 9 && free[cell(q.x, q.z)]);
+      const f = fields[zone.id], here = cell(p.x, p.z);
+      if (cap && !near.length) { dir.x = cap.x - p.x; dir.z = cap.z - p.z; }
+      else if (Math.hypot(zone.x - p.x, zone.z - p.z) > 1) {
+        let best = Infinity;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { // to the centre of the next cell, never across a corner
+          const n = here + i * N + j, v = f[n];
+          if (v < 0 || v >= best || !free[here + i * N] || !free[here + j]) continue;
+          best = v; dir.x = Math.floor(n / N) * S - 70 - p.x; dir.z = (n % N) * S - 70 - p.z;
+        }
+      }
+    }
+    const len = Math.hypot(dir.x, dir.z) || 1;
+    dir.x /= len; dir.z /= len;
+    const v = PLAYER.speed * stats.speed * dt;
+    if (free[cell(p.x + dir.x * v, p.z)]) p.x += dir.x * v;
+    if (free[cell(p.x, p.z + dir.z * v)]) p.z += dir.z * v;
+    if (game.time < fleeUntil && near.length && !free[cell(p.x + dir.x * 0.4, p.z + dir.z * 0.4)]) stuck++;
+    aimPlayer(dir, dt);
+    updateCombat(dt);
+    updateFlags(MAP, dt);
+    low = Math.min(low, (combat.hp / stats.maxHp) * 100);
+    if (combat.raised > flagTimes.length) flagTimes.push(Math.round(game.time));
+  }
+  await server.close();
+  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
+}
+
+const list = [];
+for (let i = 0; i < Number(runs); i++) list.push(await play());
+console.log(`${dad} ${id}: ${list.filter((r) => r.result === 'WON').length}/${list.length} won`);
+for (const r of list) console.log(`   ${JSON.stringify(r)}`);
+process.exit(0);

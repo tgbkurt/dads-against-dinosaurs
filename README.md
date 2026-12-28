@@ -1,0 +1,97 @@
+# D.A.D – Dads Against Dinosaurs
+
+A 3D auto-shooter that runs in the browser. Two dads take Vancouver back from the dinosaurs, one neighbourhood at a time.
+
+You only move. Your dad aims and shoots by himself, so where you go and when you back off is the whole game.
+
+**Status:** early development. The game is playable, but the balance, models and maps are still changing.
+
+## How it plays
+
+- **Pick a dad.** Alex fires wide, short blasts that suit a crowd. Murat fires narrow, long shots that go through a whole line of dinosaurs.
+- **Raise the flags.** Stand in a flag's ring until it goes up. A raised flag is a safe zone. The last flag unlocks after the others.
+- **Survive the way there.** Gangs wait on the road, waves come at the flags, and a boss guards the end.
+- **Level up.** Collect bottle caps and choose one of three cards, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze.
+
+Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
+
+### Controls
+
+| Action | Keyboard and mouse | Touch |
+|---|---|---|
+| Move | WASD or the arrow keys | Drag anywhere |
+| Aim and shoot | Automatic | Automatic |
+| Choose a dad | Click, or press 1 or 2 | Tap |
+| Choose a card | Click, or press 1, 2 or 3 | Tap |
+| Open the map | M, or click the minimap | Tap the minimap |
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Then open the address it prints, usually http://localhost:5173. On a slow computer, add `?fx=low` to the address for lighter graphics.
+
+To make a finished build and look at it:
+
+```
+npm run build
+npm run preview
+```
+
+### Start it with a double-click (Windows)
+
+`PLAY.bat` opens the last finished version of the game, without the dev server. The finished versions are not in this repository, so make one first:
+
+```
+npm install
+npx playwright install chromium
+npm run publish-game
+```
+
+`publish-game` builds the game, opens every map in a test browser and puts the result in the `play` folder. After that, double-click `PLAY.bat` and keep its window open while you play. Run `npm run publish-game` again whenever you change the code. `VANCOUVER.bat` opens the Vancouver diorama from the same version.
+
+## Built with
+
+- [three.js](https://threejs.org) and [React Three Fiber](https://github.com/pmndrs/react-three-fiber) for 3D, with [Drei](https://github.com/pmndrs/drei) and [postprocessing](https://github.com/pmndrs/postprocessing)
+- [React](https://react.dev) for the menus and on-screen display
+- [Rapier](https://rapier.rs) for physics
+- [Vite](https://vite.dev) for the dev server and builds
+- [Playwright](https://playwright.dev) for tests in a real browser
+- [Blender](https://www.blender.org) for the models
+
+The code and some of the models were made with the help of AI tools.
+
+## Where things are
+
+| Folder | What is in it |
+|---|---|
+| `src/game/` | Rules: movement, physics, combat, upgrades |
+| `src/level/` | Maps; each file is the source for both the visuals and the collisions |
+| `src/scene/`, `src/gfx/` | 3D scene, lighting and effects |
+| `src/ui/` | Dad select screen, health, cards, map screen |
+| `src/vancouver/` | A separate Vancouver diorama page (`/vancouver.html`), built from open map data |
+| `scripts/` | Tests, balance bot and build tools |
+| `public/assets/` | Models, fonts and portraits |
+
+## Tests
+
+The browser tests need Chromium once: `npx playwright install chromium`.
+
+| Command | What it checks |
+|---|---|
+| `npm run test:mvp` | Camera, movement, collisions, touch |
+| `npm run test:maps` | Every flag can be reached and raised |
+| `npm run test:combat` | Dinosaurs, waves, bosses, upgrades |
+| `npm run test:select` | Dad select screen |
+| `npm run balance -- 10` | A bot plays every map with both dads (no browser) |
+
+## Credits and licence
+
+Third-party models, fonts, icons, map data and libraries are listed with their licences in [CREDITS.md](CREDITS.md).
+
+No licence has been chosen for the game itself yet, so all rights are reserved for now.

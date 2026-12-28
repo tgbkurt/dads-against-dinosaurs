@@ -1,0 +1,162 @@
+// Draws the target and range marks, pickups and extra weapons. The logic lives in game/combat.js and game/progress.js.
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { game } from '../game/state.js';
+import { combat, DINOS, REACH } from '../game/combat.js';
+import { MAX_PICKUPS, pickups, stats } from '../game/progress.js';
+
+const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+
+// Two marks on the ground: brackets around the dinosaur being shot at, and a faint circle for the gun's range.
+const mark = (fragment) => new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { size: { value: 1 }, on: { value: 0 } },
+  vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform float size, on; varying vec2 p; void main() { float r = length(p); ${fragment} }`,
+});
+const targetMaterial = mark(`
+  float band = smoothstep(0.16, 0.08, abs(1.0 - r - 0.16 / size) * size);
+  float gap = smoothstep(0.25, 0.4, abs(sin(atan(p.x, p.y) * 2.0)));
+  gl_FragColor = vec4(vec3(2.6, 0.75, 0.18), band * gap * on);`);
+const reachMaterial = mark(`
+  if (r > 1.0) discard;
+  gl_FragColor = vec4(1.0, 0.86, 0.6, on * 0.2 * smoothstep(0.14, 0.0, (1.0 - r) * size));`);
+
+function Aim() {
+  const target = useRef(), reach = useRef();
+  useFrame((_, dt) => {
+    const e = combat.target, over = combat.dead || combat.won;
+    target.current.visible = !!e && !over;
+    if (target.current.visible) {
+      const snap = Math.max(0, 1 - (game.time - combat.targetAt) / 0.16); // closes in on a new target
+      const size = DINOS[e.type].radius * 1.35 + 0.4 + snap * 0.9;
+      target.current.position.set(e.x, 0.33, e.z);
+      target.current.rotation.y = game.time * 1.6;
+      target.current.scale.setScalar(size);
+      targetMaterial.uniforms.size.value = size;
+      targetMaterial.uniforms.on.value = 1 - snap * 0.5;
+    }
+    const { position } = game.player;
+    reach.current.visible = !over;
+    reach.current.position.set(position.x, 0.3, position.z);
+    reach.current.scale.set(stats.range, 1, stats.range);
+    reachMaterial.uniforms.size.value = stats.range;
+    reachMaterial.uniforms.on.value += ((e ? 1 : 0.45) - reachMaterial.uniforms.on.value) * Math.min(1, dt * 6);
+  }, -8.2);
+  return (
+    <>
+      <mesh ref={target} geometry={square} material={targetMaterial} frustumCulled={false} renderOrder={3} visible={false} />
+      <mesh ref={reach} geometry={square} material={reachMaterial} frustumCulled={false} renderOrder={2} />
+    </>
+  );
+}
+
+const dummy = new THREE.Object3D();
+function fill(mesh, list, place) {
+  list.forEach((p, i) => { place(p, i); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
+  mesh.count = list.length;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+function placePickup(p) {
+  dummy.position.set(p.x, 0.5 + Math.sin(game.time * 4 + p.x * 3) * 0.08, p.z);
+  dummy.rotation.set(0, game.time * 2.5 + p.z, 0);
+  const size = p.kind !== 'cap' ? 1 : p.value >= 8 ? 1.7 : p.value >= 3 ? 1.3 : 1;
+  dummy.scale.setScalar(size * Math.min(1, (game.time - p.born) * 5));
+}
+
+function Pickups() {
+  const caps = useRef();
+  const food = useRef();
+  const [cap, sandwich] = useMemo(() => [
+    new THREE.CylinderGeometry(0.2, 0.25, 0.09, 12).rotateX(Math.PI / 2),
+    new THREE.CylinderGeometry(0.4, 0.4, 0.3, 3),
+  ], []);
+  useFrame(() => {
+    fill(caps.current, pickups.filter((p) => p.kind === 'cap'), placePickup);
+    fill(food.current, pickups.filter((p) => p.kind === 'sandwich'), placePickup);
+  }, -8.2);
+  return (
+    <>
+      <instancedMesh ref={caps} args={[cap, undefined, MAX_PICKUPS]} frustumCulled={false}>
+        <meshStandardMaterial color="#ffb81f" emissive="#ff9500" emissiveIntensity={0.9} metalness={0.3} roughness={0.35} />
+      </instancedMesh>
+      <instancedMesh ref={food} args={[sandwich, undefined, MAX_PICKUPS]} frustumCulled={false}>
+        <meshStandardMaterial color="#7be08a" emissive="#2fae4a" emissiveIntensity={0.8} />
+      </instancedMesh>
+    </>
+  );
+}
+
+function Sandals() {
+  const ref = useRef();
+  const geometry = useMemo(() => new THREE.CapsuleGeometry(0.2, 0.42, 4, 10).rotateX(Math.PI / 2).scale(1, 0.35, 1), []);
+  useFrame(() => fill(ref.current, combat.sandals, (s, i) => {
+    dummy.position.set(s.x, 0.9, s.z);
+    dummy.rotation.set(0, game.time * 14 + i, 0.3);
+    dummy.scale.setScalar(1.25);
+  }), -8.2);
+  return (
+    <instancedMesh ref={ref} args={[geometry, undefined, 8]} frustumCulled={false} castShadow>
+      <meshStandardMaterial color="#38b6d8" roughness={0.6} />
+    </instancedMesh>
+  );
+}
+
+// Barbecue blast (orange) and joke wave (white): an expanding, fading ring.
+function Burst({ since, radius, seconds, color, opacity }) {
+  const ref = useRef();
+  const ring = useMemo(() => new THREE.RingGeometry(0.55, 1, 48).rotateX(-Math.PI / 2), []);
+  useFrame(() => {
+    const k = (game.time - combat[since]) / seconds;
+    ref.current.visible = combat[since] > 0 && k < 1;
+    if (!ref.current.visible) return;
+    ref.current.position.set(game.player.position.x, 0.4, game.player.position.z);
+    ref.current.scale.setScalar(combat[radius] * (1 - (1 - k) ** 3));
+    ref.current.material.opacity = opacity * (1 - k);
+  }, -8.2);
+  return (
+    <mesh ref={ref} geometry={ring} visible={false} renderOrder={3}>
+      <meshBasicMaterial color={color} transparent depthWrite={false} />
+    </mesh>
+  );
+}
+
+// Red circle that fills before a boss hit: it strikes when full, stepping out saves you.
+function BossWarning() {
+  const ref = useRef();
+  const [disc, edge] = useMemo(() => [
+    new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+    new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2),
+  ], []);
+  useFrame(() => {
+    const { boss } = combat;
+    ref.current.visible = !!boss?.active && boss.state === 'attack' && !boss.struck;
+    if (!ref.current.visible) return;
+    const spec = DINOS[boss.type];
+    ref.current.position.set(boss.x, 0.32, boss.z);
+    ref.current.scale.setScalar(spec.range + REACH);
+    ref.current.children[0].scale.setScalar(Math.max(0.01, Math.min(1, boss.t / spec.hit)));
+  }, -8.2);
+  return (
+    <group ref={ref} visible={false}>
+      <mesh geometry={disc} renderOrder={2}><meshBasicMaterial color="#ff2a18" transparent opacity={0.38} depthWrite={false} /></mesh>
+      <mesh geometry={edge} renderOrder={3}><meshBasicMaterial color="#ff5a3c" transparent opacity={0.95} depthWrite={false} /></mesh>
+    </group>
+  );
+}
+
+export function Gear() {
+  return (
+    <>
+      <Aim />
+      <Pickups />
+      <Sandals />
+      <BossWarning />
+      <Burst since="grillAt" radius="grillRadius" seconds={0.5} color={[3, 0.9, 0.15]} opacity={0.9} />
+      <Burst since="jokeAt" radius="jokeRadius" seconds={0.8} color="#ffffff" opacity={0.6} />
+    </>
+  );
+}

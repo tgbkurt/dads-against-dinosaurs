@@ -1,0 +1,33 @@
+# Installed packages
+node_modules/
+.venv-data/
+
+# Builds and test output
+dist/
+play/
+screenshots/
+*.log
+
+# Downloaded map data (npm run data fetches it again)
+data/cache/
+
+# Local copies and working files
+backup/
+assets/old-dads/
+*.blend
+*.blend1
+__pycache__/
+
+# Local notes and settings
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.env
+.env.*
+*.pem
+*.key
+
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
