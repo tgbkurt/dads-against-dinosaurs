@@ -17,7 +17,7 @@ export const HABITS = {
   compy: { fan: 3.4, shyFrom: 4, shyTo: 8.5, shyWait: 0.8, friends: 2, hogs: 6 }, // every `hogs`th one goes for the flag
   raptor: { angle: 0.9, ring: 3, from: 3.2, to: 11, stepBack: 0.35, pace: 1.15 },
   pachy: { room: 4, hold: 5.5 }, // room for a run-up while the next charge is not ready
-  dilo: { strafe: 0.45, turnEvery: 1.6 },
+  dilo: { strafe: 0.45, turnEvery: 1.6, room: 4.2, most: 8.4, patience: 2 }, // `room` it wants left after a throw, during which it stands still
   bomber: { from: 6.5, to: 10, crowd: 3, patience: 3 },
   caller: { flee: 1.15 },
   boss: { leash: 11, provoked: 22, memory: 4, home: 1.5 }, // how far a boss goes from its flag, and once it is shot at
@@ -122,9 +122,16 @@ const KINDS = {
   // The art director: throws from behind the others and sidesteps between two throws.
   dilo(e, ai, px, pz, dist, foe, sees) {
     if (!sees) return;
-    if (dist < DINOS.dilo.keep) { if (!backOff(e, px, pz)) stop(); return; }
-    const side = Math.floor(game.time / HABITS.dilo.turnEvery + ai.lane) % 2 ? 1 : -1, ux = (px - e.x) / dist, uz = (pz - e.z) / dist;
-    if (via(e, e.x - uz * side * 1.2, e.z + ux * side * 1.2)) out.pace = HABITS.dilo.strafe; else stop();
+    // a dad who walks at it comes closer while it stands and throws, so it makes room for that first, but not for ever
+    const h = HABITS.dilo, spec = DINOS.dilo, closing = Math.max(0, (foe.x * (e.x - px) + foe.z * (e.z - pz)) / dist);
+    const need = Math.min(h.most, h.room + closing * spec.attack);
+    if (dist < Math.max(spec.keep, need)) {
+      if (!backOff(e, px, pz)) { stop(); return; } // cornered: throws from where it is
+      if (dist < need && game.time > e.next - 0.1 && ai.waited < h.patience) { ai.waited += ai.dt; e.next = game.time + 0.1; }
+      return;
+    }
+    const side = Math.floor(game.time / h.turnEvery + ai.lane) % 2 ? 1 : -1, ux = (px - e.x) / dist, uz = (pz - e.z) / dist;
+    if (via(e, e.x - uz * side * 1.2, e.z + ux * side * 1.2)) out.pace = h.strafe; else stop();
   },
   // On his coffee break: strolls along until the others have the dad busy, then runs in.
   bomber(e, ai, px, pz, dist) {
@@ -197,6 +204,7 @@ export function steerDino(e, dt, px, pz, dist, foe, sees) {
   if (game.time >= ai.thinkAt) lookAround(e, ai, dist, px, pz);
   if (e.struck) { // it has just hit something
     e.struck = false;
+    if (e.type === 'dilo') ai.waited = 0; // may make room again before the next throw
     const rest = HABITS[e.type]?.stepBack;
     if (rest && !e.elite) { ai.backUntil = game.time + rest; ai.side = -ai.side; }
   }

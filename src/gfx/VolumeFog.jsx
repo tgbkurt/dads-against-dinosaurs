@@ -1,11 +1,12 @@
 // Volumetric fog. The camera always looks down, so rays only march through the thin ground layer:
-// 14 steps at half resolution are enough. Moon shadows, lamps, flashlight and muzzle flash light it.
+// 14 steps at half resolution are enough (less on lower graphics levels). Moon shadows, lamps, flashlight and muzzle flash light it.
 import { useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Effect, EffectAttribute } from 'postprocessing';
 import * as THREE from 'three';
 import { fogNoise } from './noise.js';
 import { gfx, LAMPS, LOOK } from './look.js';
+import { quality } from './quality.js';
 
 const march = /* glsl */ `
   varying vec2 vUv;
@@ -14,7 +15,7 @@ const march = /* glsl */ `
   uniform vec4 uLampPos[${LAMPS + 1}]; uniform vec3 uLampColor[${LAMPS + 1}];
   uniform sampler2DShadow uMoonMap; uniform mat4 uMoonMatrix; uniform vec3 uMoonColor; uniform float uMoonOn;
   uniform vec3 uTorchPos, uTorchDir, uTorchColor;
-  const int STEPS = 14;
+  uniform int uSteps;
   void main() {
     vec4 far = uInverse * vec4(vUv * 2.0 - 1.0, texture2D(uDepth, vUv).r * 2.0 - 1.0, 1.0);
     vec3 end = far.xyz / far.w, ray = end - uEye;
@@ -22,11 +23,12 @@ const march = /* glsl */ `
     ray /= dist;
     float t0 = max(0.0, (uTop - uEye.y) / ray.y), t1 = min(dist, (0.0 - uEye.y) / ray.y);
     if (t1 <= t0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-    float dt = (t1 - t0) / float(STEPS);
+    float dt = (t1 - t0) / float(uSteps);
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 light = vec3(0.0);
     float through = 1.0;
-    for (int i = 0; i < STEPS; i++) {
+    for (int i = 0; i < 14; i++) {
+      if (i >= uSteps) break;
       vec3 p = uEye + ray * (t0 + (float(i) + jitter) * dt);
       float n = texture(uFogNoise, p * vec3(0.045, 0.09, 0.045) + vec3(0.016, -0.006, 0.010) * uTime).r * 0.65
               + texture(uFogNoise, p * vec3(0.13, 0.2, 0.13) - vec3(0.021, 0.012, -0.017) * uTime).r * 0.35;
@@ -86,7 +88,7 @@ class FogEffect extends Effect {
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       uniforms: {
         uDepth: { value: null }, uInverse: { value: new THREE.Matrix4() }, uEye: { value: new THREE.Vector3() },
-        uFogNoise: { value: fogNoise() }, uTime: gfx.uTime, uDensity: { value: LOOK.fog }, uTop: { value: LOOK.fogTop }, uMist: { value: new THREE.Color(LOOK.mist) },
+        uFogNoise: { value: fogNoise() }, uTime: gfx.uTime, uSteps: { value: quality().fog }, uDensity: { value: LOOK.fog }, uTop: { value: LOOK.fogTop }, uMist: { value: new THREE.Color(LOOK.mist) },
         uLampPos: { value: gfx.lampPos }, uLampColor: { value: gfx.lampColor },
         uMoonMap: { value: null }, uMoonMatrix: { value: new THREE.Matrix4() }, uMoonColor: { value: new THREE.Color('#93b2ea').multiplyScalar(0.07) }, uMoonOn: { value: 0 },
         uTorchPos: { value: new THREE.Vector3() }, uTorchDir: { value: new THREE.Vector3(0, 0, 1) }, uTorchColor: { value: new THREE.Color('#ffe2b0').multiplyScalar(1.6) },
@@ -101,8 +103,9 @@ class FogEffect extends Effect {
   setDepthTexture(texture) { this.material.uniforms.uDepth.value = texture; }
 
   setSize(w, h) {
-    this.rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
-    this.uniforms.get('uTexel').value.set(2 / w, 2 / h);
+    const s = quality().fogScale;
+    this.rt.setSize(Math.ceil(w / s), Math.ceil(h / s));
+    this.uniforms.get('uTexel').value.set(s / w, s / h);
   }
 
   update(renderer) {

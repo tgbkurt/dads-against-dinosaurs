@@ -10,7 +10,7 @@ mkdirSync(cache, { recursive: true });
 const names = ['game/state', 'level/maps/index', 'game/combat', 'game/progress', 'game/world', 'game/flags', 'game/gates', 'game/dads', 'game/partner', 'game/aim', 'game/skills', 'game/ai/nav', 'config'];
 writeFileSync(`${cache}/entry.js`, names.map((n) => `export * from ${JSON.stringify(at(`src/${n}.js`))};`).join('\n'));
 const bundle = await rolldown({ input: `${cache}/entry.js`, external: ['three'], transform: { define: { 'import.meta.env.DEV': 'false' } } });
-const out = at(`scripts/.ai-test-${process.pid}.mjs`); // next to this file, so that it finds node_modules
+const out = `${cache}/bundle-${process.pid}.mjs`; // under node_modules, so that it finds the packages and a stopped run leaves nothing in the project
 await bundle.write({ file: out, format: 'esm' });
 await bundle.close();
 
@@ -129,6 +129,7 @@ try {
   }
   {
     const { g, e } = await field('dilo', 7.5);
+    for (const d of g.dads) d.stats.push = 0; // it has to keep its distance by itself, not because shots push it away
     let nearest = 99, threw = false;
     g.run(8, () => { g.heal(); nearest = Math.min(nearest, g.away(e, e.foe)); threw ||= g.combat.globs.length > 0; }, () => [-0.5, 0]);
     check('spitter keeps its distance and throws', threw && nearest > 3, `nearest ${nearest.toFixed(1)} m`);

@@ -7,6 +7,7 @@ import { game } from '../game/state.js';
 import { seeded } from '../level/random.js';
 import { CAMERA, QUALITY } from '../config.js';
 import { gfx, LAMPS } from './look.js';
+import { quality } from './quality.js';
 
 const DROPS = QUALITY.low ? 1500 : 6500, SPLASHES = QUALITY.low ? 0 : 1800;
 const BOX = new THREE.Vector3(56, 24, 56);
@@ -84,9 +85,10 @@ export function MapRain() {
     ];
   }, []);
 
-  useFrame(() => { // lighter rain when the computer struggles
-    fall.geometry.instanceCount = gfx.level === 0 ? DROPS / 2 : DROPS;
-    splash.geometry.instanceCount = gfx.level === 0 ? SPLASHES / 2 : SPLASHES;
+  useFrame(() => { // lighter rain on lower graphics levels
+    const share = quality().rain;
+    fall.geometry.instanceCount = Math.round(DROPS * share);
+    splash.geometry.instanceCount = Math.round(SPLASHES * share);
   }, -8);
 
   return (

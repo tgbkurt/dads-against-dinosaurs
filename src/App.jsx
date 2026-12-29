@@ -23,17 +23,19 @@ import { Gear } from './scene/Gear.jsx';
 import { COMBAT } from './game/combat.js';
 import { MAP } from './level/maps/index.js';
 import { Gfx } from './gfx/Gfx.jsx';
+import { pixelRatio, useQuality } from './gfx/quality.js';
 
 // Frame order (useFrame priority): -10 physics, -9 player, -8 camera, -6 lights, -5 gun particles, -1 reflection, then drawing.
 export function App() {
   const stage = useRef();
+  useQuality(); // a new level can change the resolution
   const [arrived, setArrived] = useState(false), [failed, setFailed] = useState(false);
   const arrive = useCallback(() => setArrived(true), []), fail = useCallback(() => setFailed(true), []);
   useEffect(() => attachPointer(stage.current), []);
   return (
     <>
       <div className="stage" ref={stage}>
-        <Canvas shadows="percentage" dpr={QUALITY.low ? 0.6 : [1, 1.5]} camera={{ fov: CAMERA.fov, near: 4, far: 130 }}
+        <Canvas shadows="percentage" dpr={QUALITY.low ? 0.6 : pixelRatio()} camera={{ fov: CAMERA.fov, near: 4, far: 130 }}
           gl={{ antialias: false, powerPreference: 'high-performance' }}
           onCreated={(s) => { if (import.meta.env.DEV) window.__three = s; }}>
           <color attach="background" args={[MAP ? '#7e93b0' : '#0b1420']} />

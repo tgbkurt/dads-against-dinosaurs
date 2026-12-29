@@ -9,13 +9,14 @@ import { QUALITY } from '../config.js';
 import { MAP } from '../level/maps/index.js';
 import { PROPS } from '../level/maps/props.js';
 import { gfx, USE } from '../gfx/look.js';
+import { quality, START } from '../gfx/quality.js';
 
-const SHADED = USE.lamps && !QUALITY.low ? 2 : 0; // this many nearest lamps cast real shadows
+const SHADED = USE.lamps && !QUALITY.low ? START.lampShadows : 0; // this many nearest lamps cast real shadows
 
 const NIGHT = '#060a12';
 const SUN = new THREE.Vector3(-18, 34, 14);
 const RANGE = 36;
-const POOL = QUALITY.low ? 4 : 12; // how many sources give real light, however many the map has
+const POOL = QUALITY.low ? 4 : START.lamps; // how many sources give real light, however many the map has
 
 const WARM = '#ffb46a', SHOP = '#ffc880', COOL = '#bfdcff', WORK = '#fff0d0';
 // Light thrown from a model's front: colour, power, height, ground halo radius.
@@ -121,7 +122,10 @@ export function MapLights() {
   }, [scene]);
 
   useFrame(() => {
-    const f = game.cameraFocus;
+    const f = game.cameraFocus, { spots: spotsEvery, moonEvery } = quality();
+    const shade = moon.current.shadow;
+    shade.autoUpdate = moonEvery === 1; // a kept shadow map keeps its own matrix too, so it still lines up
+    if (gfx.frame % moonEvery === 0) shade.needsUpdate = true;
     const step = (RANGE * 2) / 2048 * 8; // keeps shadow edges from shimmering
     target.position.set(Math.round(f.x / step) * step, 0, Math.round(f.z / step) * step);
     moon.current.position.copy(target.position).add(SUN);
@@ -143,7 +147,7 @@ export function MapLights() {
       if (i < SHADED) { // the shadowed light fades into the plain one before the order changes
         const share = THREE.MathUtils.smoothstep((lit[SHADED]?.d ?? Infinity) - s.d, 0, 4);
         const spot = spots.current[i];
-        if (spot.position.distanceToSquared(light.position) > 0.01 || gfx.frame % (gfx.level === 2 ? 2 : 6) === 1) spot.shadow.needsUpdate = true;
+        if (spot.position.distanceToSquared(light.position) > 0.01 || gfx.frame % spotsEvery === 1) spot.shadow.needsUpdate = true;
         spot.position.copy(light.position);
         feet[i].position.set(s.x, 0, s.z);
         spot.color.copy(light.color);
@@ -157,7 +161,7 @@ export function MapLights() {
     <>
       <hemisphereLight args={['#6f8cc4', '#1d1a1c', QUALITY.low ? 0.6 : 0.32]} />
       <directionalLight ref={(l) => { moon.current = l; gfx.moon = l; }} target={target} color="#86a8e4" intensity={0.5} castShadow
-        shadow-mapSize={QUALITY.low ? [1024, 1024] : [2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.05} shadow-radius={USE.shadow ? 1.3 : 1}>
+        shadow-mapSize={QUALITY.low ? [1024, 1024] : [START.moon, START.moon]} shadow-bias={-0.0006} shadow-normalBias={0.05} shadow-radius={USE.shadow ? 1.3 : 1}>
         <orthographicCamera attach="shadow-camera" args={[-RANGE, RANGE, RANGE, -RANGE, 1, 90]} />
       </directionalLight>
       <primitive object={target} />

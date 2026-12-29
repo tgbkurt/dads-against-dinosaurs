@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { PLAYER, QUALITY } from '../config.js';
+import { START } from '../gfx/quality.js';
 import { game } from '../game/state.js';
 import { turn, wrap } from '../game/aim.js';
 import { dads, lead } from '../game/dads.js';
@@ -121,7 +122,7 @@ function Dad({ d }) {
       {d === lead && <>
       {/* under-barrel flashlight: shows from afar where the character is looking */}
       <spotLight ref={(l) => { gfx.torch = l; }} position={[-0.12, 1.35, 1.15]} target={lightTarget} color="#ffe2b0" intensity={260} distance={15} angle={0.5} penumbra={0.75} decay={1.6}
-        castShadow={!QUALITY.low} shadow-mapSize={[512, 512]} shadow-bias={-0.004} shadow-camera-near={0.4} />
+        castShadow={!QUALITY.low && !!START.torchShadow} shadow-mapSize={[512, 512]} shadow-bias={-0.004} shadow-camera-near={0.4} />
       <primitive object={lightTarget} position={[-0.12, 0.2, 6]} />
       </>}
       </group>

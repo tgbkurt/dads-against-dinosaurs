@@ -106,7 +106,7 @@ await Promise.all(maps.map(async (map, n) => {
       }
       // caught on a corner: a short step sideways
       if (Math.hypot(p.x - last.x, p.z - last.z) > 0.4 || !held.size) last = { x: p.x, z: p.z, at: game.time };
-      else if (game.time - last.at > 1.2) { nudge = game.time + 0.5; last.at = game.time; log.stuck++; log.stuckAt.push([p.x, p.z, goal.x, goal.z].map((v) => +v.toFixed(1))); } // where he stood and where he was heading
+      else if (game.time - last.at > 1.2) { nudge = game.time + 0.5; last.at = game.time; log.stuck++; log.stuckAt.push({ at: [p.x, p.z, goal.x, goal.z].map((v) => +v.toFixed(1)), keys: [...held].join(' '), near: near.map((q) => `${q.e.type} ${q.d.toFixed(1)}`), danger: !!danger }); } // where he stood and was heading, what was held down and who stood around him
       if (game.time < nudge) [dx, dz] = [dz, -dx];
       const right = (dx - dz) * Math.SQRT1_2, up = (-dx - dz) * Math.SQRT1_2, len = Math.hypot(right, up) || 1;
       key('KeyD', right / len > 0.38); key('KeyA', right / len < -0.38); key('KeyW', up / len > 0.38); key('KeyS', up / len < -0.38);

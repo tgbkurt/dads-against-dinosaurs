@@ -242,6 +242,7 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .settings dd { margin: 0; }
 .settings .links { display: flex; gap: 28px; }
 .settings .links :is(a, button) { padding: 6px; border: 0; background: none; font: inherit; color: var(--gold); text-decoration: underline; cursor: pointer; }
+@media (max-height: 760px) and (min-height: 461px) and (min-width: 701px) { .settings { gap: 10px; } .settings h2 { font-size: 44px; line-height: 52px; } .settings p { margin-bottom: 8px; } } /* with the graphics row it no longer fit a 720 px window */
 
 /* The Garage and the goals, and the buttons that open them */
 .metalinks { display: flex; justify-content: center; gap: 14px; }

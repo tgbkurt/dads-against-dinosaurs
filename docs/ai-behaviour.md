@@ -25,7 +25,7 @@ These are the rules the code in `src/game/ai/` follows. The numbers are at the t
 | Compy, the intern | Brave in a crowd, unsure alone | Fans out in the open. With fewer than two friends around it stops for a moment before it dares. | Bites. During a flag wave every sixth one runs to the middle of the ring to hold up the flag. |
 | Raptor, the office worker | Never from the front if there is another way | From the side, sooner at a dad who is looking the other way. Straight on in a narrow street. | Bites, then steps back and lets an intern go first. |
 | Pachy, the salesman | Needs a run-up | Walks up until the lane is clear | Marks a lane, lowers his head and charges. Steps back for the next run-up. Sees stars when he hits a wall. |
-| Dilo, the art director | Throws from behind the others | Stops as soon as it can see a dad | Throws paint, sidesteps between two throws, backs off when a dad comes close. |
+| Dilo, the art director | Throws from behind the others | Stops as soon as it can see a dad | Throws paint, sidesteps between two throws, backs off when a dad comes close. Makes room before a throw when a dad walks at it, for 2 seconds at most; cornered, it throws at once. |
 | Kevin on his coffee break (bomber) | Lets the others keep the dads busy | Waits at a distance until three others are closer, at most 3 seconds, then runs. Prefers the dad with more trouble. | Blinks faster and faster, then blows up, together with the dinosaurs around him. |
 | Parasaur, management (caller) | Calls for more people | Stays far away | Its call makes the others faster and brings three compies. Leaves in a hurry when a dad comes over. |
 | Regional manager (golden elite) | Too important for tricks | Walks straight up to a dad | Hits hard, never steps back. |

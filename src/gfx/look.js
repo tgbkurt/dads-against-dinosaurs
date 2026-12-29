@@ -21,7 +21,6 @@ export const gfx = {
   uNoise: { value: null },
   uMirror: { value: null }, uMirrorMatrix: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 },
   uShore: { value: null },
-  level: 2, // 2 full, 1 reflection and lamp shadows update less often, 0 no reflection; lowered by Gfx when fps drops
   frame: 0,
   moon: null, // moonlight: the fog reads its shadow map
   torch: null, // flashlight

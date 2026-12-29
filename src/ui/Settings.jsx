@@ -1,9 +1,14 @@
-// Settings screen: volumes, effect opacity, aim, the controls. The game waits while it is open (see MapHud.jsx).
+// Settings screen: volumes, effect opacity, graphics, aim, the controls. The game waits while it is open (see MapHud.jsx).
 import { useState } from 'react';
 import { setSetting, settings } from '../game/settings.js';
 import { play } from '../audio/engine.js';
+import { levelName, LEVELS } from '../gfx/quality.js';
 import { changeDadLink } from './DadSelect.jsx';
 
+const query = new URLSearchParams(window.location.search);
+const pinned = LEVELS.includes(query.get('level') ?? query.get('fx')); // the address decides for this visit (quality.js)
+const GRAPHICS = [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
+const label = (value) => GRAPHICS.find(([v]) => v === value)[1];
 const mouse = window.matchMedia('(any-pointer: fine)').matches; // aiming by hand needs one
 const KEYS = [['WASD / arrows', 'Move'], ['Space / Shift', 'Dash'], ['E / Q', 'Special'], ['T', 'Switch aim'], ['M', 'Map'], ['Esc', 'Settings']];
 
@@ -30,6 +35,16 @@ export function Settings({ onClose, onMap }) {
         <Slider name="sounds" label="Sounds" onSet={set} onDone={() => play('ui_select')} /* the game is silent here, so let them hear it */ />
         <Slider name="effects" label="Effect opacity" min={20} onSet={set} />
         <p>Fades your own shots, fire and blasts. Dinosaur warnings always stay fully visible.</p>
+        <span>Graphics</span>
+        <div className="tools" role="group" aria-label="Graphics">
+          {GRAPHICS.map(([value, name]) => (
+            <button type="button" key={value} className={settings.graphics === value ? 'on' : ''} aria-pressed={settings.graphics === value} onClick={() => set('graphics', value)}>{name}</button>
+          ))}
+        </div>
+        <p>
+          {pinned ? `The address fixes this visit at ${label(levelName())}.` : settings.graphics === 'auto' ? `Auto is using ${label(levelName())} now.` : ''}
+          {' '}Lamp lights and some shadows change after a reload.
+        </p>
         {mouse && (
           <>
             <span>Aim</span>

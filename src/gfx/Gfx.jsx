@@ -18,6 +18,7 @@ import { Sea } from './Sea.jsx';
 import { Sparks } from './Sparks.jsx';
 import { MapRain } from './MapRain.jsx';
 import { Silhouettes } from './silhouette.js';
+import { ease, refreshQuality, stepDown, useQuality } from './quality.js';
 
 if (MAP) { // the Gastown test area keeps its own look
   gfx.uNoise.value = groundNoise();
@@ -54,17 +55,24 @@ function NightSky() {
   return null;
 }
 
-// Quality drops one step by itself when the game stays under 48 fps. ?fx=high pins it.
-const FIXED = new URLSearchParams(window.location.search).get('fx') === 'high';
-
+// Slow for a while: under 48 fps a small saving nobody sees, under 38 fps a lower graphics level. See quality.js.
 export function Gfx() {
-  const slow = useRef(0);
+  const slow = useRef(0), crawl = useRef(0), rest = useRef(0), long = useRef(0);
+  const { tufts } = useQuality();
   useFrame((_, delta) => {
     gfx.uTime.value = game.time;
     gfx.frame++;
-    if (FIXED || delta > 0.25 || game.time < 4) return; // ignore tab switches and first load
+    refreshQuality();
+    long.current = delta > 0.25 ? long.current + 1 : 0;
+    if (long.current === 1 || long.current === 2 || game.time < 4) return; // ignore tab switches and first load
+    rest.current -= delta;
+    if (rest.current > 0) return; // a change needs a moment to show
     slow.current = Math.max(0, slow.current + (delta > 1 / 48 ? delta : -delta));
-    if (slow.current > 2.5 && gfx.level > 0) { gfx.level--; slow.current = 0; }
+    crawl.current = Math.max(0, crawl.current + (delta > 1 / 38 ? delta : -delta));
+    if (crawl.current > 4) {
+      crawl.current = 0;
+      if (stepDown()) rest.current = 3;
+    } else if (slow.current > 2.5) { ease(); slow.current = 0; }
   }, -8);
   return (
     <>
@@ -74,7 +82,7 @@ export function Gfx() {
       {USE.sparks && <Sparks />}
       {USE.rain && <MapRain />}
       {USE.rim && <Silhouettes />}
-      {USE.tufts && !QUALITY.low && <Grass />}
+      {USE.tufts && !QUALITY.low && tufts > 0 && <Grass />}
       {USE.edges && <EdgeProps />}
     </>
   );

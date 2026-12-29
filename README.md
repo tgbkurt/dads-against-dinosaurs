@@ -43,7 +43,7 @@ npm install
 npm run dev
 ```
 
-Then open the address it prints, usually http://localhost:5173. On a slow computer, add `?fx=low` to the address for lighter graphics.
+Then open the address it prints, usually http://localhost:5173. If it runs slowly, open Settings (Esc) and pick a graphics level: Auto, High, Medium or Low. Auto starts at a level that suits your graphics chip and steps down if the game stays slow. Some parts of a new level apply after you reload the page.
 
 To make a finished build and look at it:
 
