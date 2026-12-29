@@ -151,9 +151,10 @@ for (const dad of ['alex', 'murat']) {
   // evolutions: only offered to the right dad and once the parts are there
   const parts = dad === 'alex' ? ['shells', 'shells', 'grill', 'hands', 'hands', 'birds'] : ['shells', 'shells', 'birds', 'hands', 'hands', 'joke'];
   const evolutions = dad === 'alex' ? ['dragon', 'barrels'] : ['chain', 'freezer'];
-  await page.evaluate((mine) => {
+  await page.evaluate(async (mine) => {
+    const { xpNeed } = await import('/src/game/progress.js');
     for (const id of mine) window.__dad.takeUpgrade(id);
-    window.__dad.progress.xp = 5 + window.__dad.progress.level * 5;
+    window.__dad.progress.xp = xpNeed(window.__dad.progress.level);
   }, parts);
   await page.waitForSelector('.levelup button');
   const offered = await page.evaluate(() => [...window.__dad.progress.choices]);

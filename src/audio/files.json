@@ -200,6 +200,15 @@
  "kevin_die": [
   "kevin_die"
  ],
+ "kill_big": [
+  "kill_big_1",
+  "kill_big_2"
+ ],
+ "kill_pop": [
+  "kill_pop_1",
+  "kill_pop_2",
+  "kill_pop_3"
+ ],
  "gary_roar": [
   "gary_roar_1",
   "gary_roar_2",

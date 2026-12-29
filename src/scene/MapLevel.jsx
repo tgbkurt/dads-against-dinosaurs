@@ -127,35 +127,81 @@ function Routes({ map }) {
   return geometry && <mesh geometry={geometry} material={pathMaterial} receiveShadow layers={1} />;
 }
 
-// Ready-made models: geometry is shared, every placement gets its own copy.
+// Ready-made models: geometry and materials are shared by all placements.
 const prepared = new WeakSet();
+
+// shadows, see-through hole, dirt and night lights, once per model file
+function prepare(scene, file) {
+  if (prepared.has(scene)) return scene;
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    for (const material of [o.material].flat()) {
+      withCutaway(material);
+      if (!/Glow|Glass/.test(material.name)) grime(material, /_GRM_/.test(file) ? 0.25 : 1);
+      if (/DK_Glow/.test(material.name)) material.emissiveIntensity = 2.6; // make the bulbs glow (bloom)
+      // night: warm light leaks from house, shop and building windows
+      if (/WindowGlass|CurtainGlass|GlassClear/.test(material.name)) {
+        material.emissive.set('#ffae52');
+        material.emissiveIntensity = 0.75;
+      }
+    }
+  });
+  scene.updateMatrixWorld(true);
+  prepared.add(scene);
+  return scene;
+}
+
+// what stands on the map can hide the dad (flags have no footprint and are skipped)
+const hides = (scene, { cx, cz, w, d, y = 0, scale = 1 }) => addOccluder({ x: cx, z: cz, w, d, y0: y, y1: y + new THREE.Box3().setFromObject(scene).max.y * scale });
+
+// What never moves: all placements of a model part in one square of the map are one draw call.
+const SQUARE = 32;
+const BATCH = !new URLSearchParams(window.location.search).has('nobatch'); // ?nobatch: one by one, to compare
+
+function Scenery({ props }) {
+  const names = useMemo(() => [...new Set(props.map((p) => p.name))], [props]);
+  const models = useGLTF(useMemo(() => names.map((n) => propUrl(PROPS[n].file)), [names]));
+  const [group, scenes] = useMemo(() => {
+    const group = new THREE.Group(), scenes = {}, place = new THREE.Object3D(), m = new THREE.Matrix4();
+    names.forEach((name, i) => {
+      const scene = scenes[name] = prepare(models[i].scene, PROPS[name].file);
+      const squares = Map.groupBy(props.filter((p) => p.name === name), (p) => `${Math.floor(p.x / SQUARE)},${Math.floor(p.z / SQUARE)}`);
+      scene.traverse((part) => {
+        if (!part.isMesh) return;
+        for (const list of squares.values()) {
+          const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+          list.forEach(({ x, y = 0, z, rot = 0, scale = 1 }, n) => {
+            place.position.set(x, y, z);
+            place.rotation.y = rot;
+            place.scale.setScalar(scale);
+            place.updateMatrix();
+            mesh.setMatrixAt(n, m.multiplyMatrices(place.matrix, part.matrixWorld));
+          });
+          mesh.castShadow = mesh.receiveShadow = true;
+          mesh.matrixAutoUpdate = false;
+          mesh.computeBoundingSphere();
+          group.add(mesh);
+        }
+      });
+    });
+    return [group, scenes];
+  }, [props, names, models]);
+  useEffect(() => () => group.children.forEach((mesh) => mesh.dispose()), [group]);
+  useEffect(() => {
+    const remove = props.filter((p) => p.w).map((p) => hides(scenes[p.name], p));
+    return () => remove.forEach((f) => f());
+  }, [props, scenes]);
+  return <primitive object={group} />;
+}
 
 const nothing = () => {};
 
 /** One model on the map. moves: it stands in a group that moves (barricades); all others are frozen in place. */
 export function Prop({ name, x, y = 0, z, rot = 0, scale = 1, cx, cz, w, d, moves = false }) {
   const { scene } = useGLTF(propUrl(PROPS[name].file));
-  const copy = useMemo(() => {
-    if (!prepared.has(scene)) {
-      scene.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = true;
-        o.receiveShadow = true;
-        for (const material of [o.material].flat()) {
-          withCutaway(material);
-          if (!/Glow|Glass/.test(material.name)) grime(material, /_GRM_/.test(PROPS[name].file) ? 0.25 : 1);
-          if (/DK_Glow/.test(material.name)) material.emissiveIntensity = 2.6; // make the bulbs glow (bloom)
-          // night: warm light leaks from house, shop and building windows
-          if (/WindowGlass|CurtainGlass|GlassClear/.test(material.name)) {
-            material.emissive.set('#ffae52');
-            material.emissiveIntensity = 0.75;
-          }
-        }
-      });
-      prepared.add(scene);
-    }
-    return scene.clone(true);
-  }, [scene]);
+  const copy = useMemo(() => prepare(scene, PROPS[name].file).clone(true), [scene, name]);
   // three.js works out the place of every object again in every frame; what stands still needs it only once
   useLayoutEffect(() => {
     if (moves) return undefined;
@@ -163,8 +209,7 @@ export function Prop({ name, x, y = 0, z, rot = 0, scale = 1, cx, cz, w, d, move
     copy.updateMatrixWorld = nothing;
     return () => { delete copy.updateMatrixWorld; };
   }, [copy, moves, x, y, z, rot, scale]);
-  // what stands on the map can hide the dad (flags have no footprint and are skipped)
-  useEffect(() => (w ? addOccluder({ x: cx, z: cz, w, d, y0: y, y1: y + new THREE.Box3().setFromObject(scene).max.y * scale }) : undefined), [scene, cx, cz, w, d, y, scale]);
+  useEffect(() => (w ? hides(scene, { cx, cz, w, d, y, scale }) : undefined), [scene, cx, cz, w, d, y, scale]);
   return <primitive object={copy} position={[x, y, z]} rotation-y={rot} scale={scale} />;
 }
 
@@ -185,7 +230,7 @@ export function MapLevel({ map }) {
       <Floor map={map} />
       <Static map={map} />
       <Routes map={map} />
-      {map.props.map((p, i) => <Prop key={i} {...p} />)}
+      {BATCH ? <Scenery props={map.props} /> : map.props.map((p, i) => <Prop key={i} {...p} />)}
       {map.zones.map((z) => <FlagAt key={z.id} zone={z} />)}
       {map.landmarks.map((l) => <Tag key={l.name} text={l.name} position={[l.x, l.y, l.z]} />)}
     </>

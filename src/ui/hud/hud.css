@@ -198,6 +198,15 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .poster small { position: absolute; left: 12px; top: 12px; z-index: 1; padding: 0 10px; font: 800 17px/26px var(--text); text-transform: uppercase; background: var(--ink); color: var(--gold); }
 .poster b { display: block; margin: 8px 0 6px; font: 400 32px/42px var(--title); text-transform: uppercase; white-space: nowrap; color: #a5210c; }
 .levelup .poster em { position: absolute; left: 12px; right: 12px; top: 211px; font: 700 17px/27px var(--text); background: rgba(22, 11, 8, .86); color: var(--gold); white-space: nowrap; }
+.poster .change { display: flex; flex-direction: column; gap: 3px; margin-top: auto; padding-top: 6px; font: 700 18px/26px var(--text); line-height: 24px; }
+.poster .change > span { background: rgba(165, 33, 12, .12); }
+.poster .change strong { font: 400 23px/24px var(--title); color: #a5210c; white-space: nowrap; }
+.levelup .poster:has(.change) { padding-bottom: 30px; }
+.levelup .poster:has(.change) .art { height: 176px; }
+.levelup .poster:has(.change) em { top: 161px; }
+.levelup .poster:has(.change > span + span) .art { height: 148px; }
+.levelup .poster:has(.change > span + span) .art .icon { width: 118px; height: 118px; margin-bottom: 20px; }
+.levelup .poster:has(.change > span + span) em { top: 133px; }
 .poster kbd { position: absolute; left: 50%; bottom: -22px; width: 54px; margin-left: -27px; text-align: center; font: 400 26px/46px var(--title); background: var(--fire); color: var(--ink); transform: skewX(-8deg); }
 
 .slot { display: grid; justify-items: center; align-content: start; }
@@ -366,6 +375,14 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
   .help { font-size: 15px; line-height: 18px; margin-top: 8px; }
   .poster .art { position: absolute; left: 8px; top: 8px; bottom: 8px; width: 100px; height: auto; }
   .poster .art .icon { width: 76px; height: 76px; }
+  .poster .change { flex-direction: row; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; padding-top: 2px; font-size: 15px; line-height: 21px; white-space: normal; }
+  .levelup .poster b { white-space: normal; }
+  .poster .change > span { padding: 0 6px; }
+  .poster .change strong { font-size: 18px; line-height: 21px; }
+  .levelup .poster:has(.change) { padding-bottom: 8px; }
+  .levelup .poster:has(.change) .art { height: auto; }
+  .levelup .poster:has(.change > span + span) .art { height: auto; }
+  .levelup .poster:has(.change > span + span) .art .icon { width: 76px; height: 76px; margin: 0; }
   .levelup .poster em { position: static; display: block; margin-top: 4px; padding: 0 8px; width: max-content; font-size: 15px; line-height: 21px; }
   .levelup .poster small { position: static; display: inline-block; }
   .levelup .poster b { margin: 2px 0; font-size: 25px; line-height: 32px; }

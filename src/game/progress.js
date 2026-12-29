@@ -22,39 +22,40 @@ export const stats = lead.stats; // of the dad the player picked; the partner ha
 const START = { rerolls: 2, banishes: 2 };
 export const SUBCLASS_LEVEL = 5;
 export const progress = Object.assign(lead.build, { level: 1, xp: 0, owned: {}, choices: null, ...START, banished: [], locked: null, subclass: null, last: null });
-export const xpNeed = (level) => 5 + level * 5;
+// Few, big choices: a normal map ends around level 9 to 11, so 8 to 10 cards, the role included.
+export const xpNeed = (level) => 10 + level * 11;
 
 // Each upgrade can be taken at most `max` times. `gear` marks extra weapons that work by themselves.
 export const UPGRADES = {
-  shells: { name: 'Bigger Shells', text: '+25% damage', max: 5, apply: (s) => { s.damage *= 1.25; } },
-  hands: { name: 'Quick Hands', text: 'Shoot 15% faster', max: 5, apply: (s) => { s.interval *= 0.87; } },
-  barrel: { name: 'Long Barrel', text: '+15% range', max: 3, apply: (s) => { s.range *= 1.15; } },
-  vision: { name: 'Eyes in the Back', text: '+25% wider shots', max: 4, apply: (s) => { if (s.line) s.width *= 1.25; s.angle = Math.min(170, s.angle * 1.25); } },
-  birds: { name: 'Two Birds', text: 'Each shot hits one more dino', max: 4, apply: (s) => { s.targets += 1; } },
-  sneakers: { name: 'White Sneakers', text: 'Run 8% faster', max: 3, apply: (s) => { s.speed *= 1.08; } },
-  dadbod: { name: 'Dad Bod', text: '+25 max health, heals 25 now', max: 4, apply: (s) => { s.maxHp += 25; } },
-  coffee: { name: 'Second Coffee', text: 'Recover health faster and sooner', max: 3, apply: (s) => { s.regen += 3; s.regenDelay -= 0.7; } },
-  grabber: { name: 'Grabber Tool', text: 'Collect bottle caps from further away', max: 3, apply: (s) => { s.magnet *= 1.5; } },
-  sandals: { name: 'Flying Sandals', text: 'Sandals circle you and smack dinos', more: '+1 sandal, harder smack', gear: true, max: 4, apply: (s) => { s.sandals += 1; } },
-  grill: { name: 'Backyard Grill', text: 'A burst of fire around you every few seconds', more: 'Bigger, hotter, more often', gear: true, max: 4, apply: (s) => { s.grill += 1; } },
-  joke: { name: 'Dad Joke', text: 'Tell a joke so bad that nearby dinos freeze', more: 'Louder joke, longer silence', gear: true, max: 4, apply: (s) => { s.joke += 1; } },
+  shells: { name: 'Bigger Shells', text: '+45% damage', max: 3, apply: (s) => { s.damage *= 1.45; } },
+  hands: { name: 'Quick Hands', text: 'Shoot 28% faster', max: 3, apply: (s) => { s.interval *= 0.78; } },
+  barrel: { name: 'Long Barrel', text: '+23% range', max: 2, apply: (s) => { s.range *= 1.23; } },
+  vision: { name: 'Eyes in the Back', text: '+50% wider shots', max: 2, apply: (s) => { if (s.line) s.width *= 1.5; s.angle = Math.min(170, s.angle * 1.5); } },
+  birds: { name: 'Two Birds', text: 'Each shot hits two more dinos', max: 2, apply: (s) => { s.targets += 2; } },
+  sneakers: { name: 'White Sneakers', text: 'Run 12% faster', max: 2, apply: (s) => { s.speed *= 1.12; } },
+  dadbod: { name: 'Dad Bod', text: '+45 max health, heals 45 now', max: 2, apply: (s, self) => { s.maxHp += 45; if (!self.down) self.hp = Math.min(s.maxHp, self.hp + 45); } },
+  coffee: { name: 'Second Coffee', text: 'Recover health faster and sooner', max: 2, apply: (s) => { s.regen += 5; s.regenDelay -= 1; } },
+  grabber: { name: 'Grabber Tool', text: 'Collect bottle caps from further away', max: 2, apply: (s) => { s.magnet *= 1.85; } },
+  sandals: { name: 'Flying Sandals', text: 'Sandals circle you and smack dinos', more: 'One more sandal, harder smack', gear: true, max: 3, apply: (s) => { s.sandals += s.sandals ? 1 : 2; } },
+  grill: { name: 'Backyard Grill', text: 'A burst of fire around you every few seconds', more: 'Bigger, hotter, more often', gear: true, max: 3, apply: (s) => { s.grill += s.grill ? 1.5 : 1; } },
+  joke: { name: 'Dad Joke', text: 'Tell a joke so bad that nearby dinos freeze', more: 'Louder joke, longer silence', gear: true, max: 3, apply: (s) => { s.joke += s.joke ? 1.5 : 1; } },
 
   // These come up once their goal in meta.js is reached.
   sparetire: { name: 'Spare Tire', text: 'Get back up once, with half your health', max: 1, apply: (s) => { s.revive = 1; } },
-  ducttape: { name: 'Duct Tape', text: 'Take 10% less damage', max: 3, apply: (s) => { s.armor *= 0.9; } },
-  coupons: { name: 'Coupon Book', text: 'Bottle caps are worth 20% more', max: 3, apply: (s) => { s.caps *= 1.2; } },
-  socks: { name: 'Lucky Socks', text: '+10% chance that a hit does triple damage', max: 3, apply: (s) => { s.luck += 0.1; } },
+  ducttape: { name: 'Duct Tape', text: 'Take 14% less damage', max: 2, apply: (s) => { s.armor *= 0.86; } },
+  coupons: { name: 'Coupon Book', text: 'Bottle caps are worth 35% more', max: 2, apply: (s) => { s.caps *= 1.35; } },
+  socks: { name: 'Lucky Socks', text: '+15% chance that a hit does triple damage', max: 2, apply: (s) => { s.luck += 0.15; } },
   weather: { name: 'Weather Dad', text: 'Steam, ice and electric bursts hit 50% harder', max: 2, apply: (s) => { s.burst *= 1.5; } },
-  moustache: { name: 'Thick Moustache', text: 'Every dino you knock out heals you a little', max: 3, apply: (s) => { s.leech += 0.4; } },
+  moustache: { name: 'Thick Moustache', text: 'Every dino you knock out heals you a little', max: 2, apply: (s) => { s.leech += 0.6; } },
 
   // Evolutions change how a weapon works. They only show up once the cards in `needs` are at that level.
-  dragon: { name: "Dragon's Breath", text: 'Shells set dinos on fire, and fire spreads when they fall', evolution: true, dad: 'hank', needs: { shells: 2, grill: 1 }, max: 1, apply: (s) => { s.fire = 1; } },
-  barrels: { name: 'Both Barrels', text: 'Every shot also fires behind you', evolution: true, dad: 'hank', needs: { hands: 2, birds: 1 }, max: 1, apply: (s) => { s.back = 1; } },
-  chain: { name: 'Jumper Cables', text: 'Bolts jump on to four more dinos', evolution: true, dad: 'jerry', needs: { shells: 2, birds: 1 }, max: 1, apply: (s) => { s.chain = 4; } },
-  freezer: { name: 'Garage Freezer', text: 'Bolts chill dinos, and chilled ones shatter when they fall', evolution: true, dad: 'jerry', needs: { hands: 2, joke: 1 }, max: 1, apply: (s) => { s.freeze = 1; } },
-  storm: { name: 'Sandalstorm', text: 'A second, wider ring of sandals', evolution: true, needs: { sandals: 3, sneakers: 1 }, max: 1, apply: (s) => { s.storm = 1; } },
-  feast: { name: 'Eternal Barbecue', text: 'The grill sets everything it touches on fire', evolution: true, needs: { grill: 3, coffee: 1 }, max: 1, apply: (s) => { s.embers = 1; } },
-  worst: { name: 'Worst Joke Ever', text: 'It actually hurts', evolution: true, needs: { joke: 3, dadbod: 1 }, max: 1, apply: (s) => { s.punchline = 40; } },
+  dragon: { name: "Dragon's Breath", text: 'Shells set dinos on fire, and fire spreads when they fall', evolution: true, dad: 'hank', needs: { shells: 1, grill: 1 }, max: 1, apply: (s) => { s.fire = 1; } },
+  barrels: { name: 'Both Barrels', text: 'Every shot also fires behind you', evolution: true, dad: 'hank', needs: { hands: 1, birds: 1 }, max: 1, apply: (s) => { s.back = 1; } },
+  chain: { name: 'Jumper Cables', text: 'Bolts jump on to four more dinos', evolution: true, dad: 'jerry', needs: { shells: 1, birds: 1 }, max: 1, apply: (s) => { s.chain = 4; } },
+  freezer: { name: 'Garage Freezer', text: 'Bolts chill dinos, and chilled ones shatter when they fall', evolution: true, dad: 'jerry', needs: { hands: 1, joke: 1 }, max: 1, apply: (s) => { s.freeze = 1; } },
+  storm: { name: 'Sandalstorm', text: 'A second, wider ring of sandals', evolution: true, needs: { sandals: 2, sneakers: 1 }, max: 1, apply: (s) => { s.storm = 1; } },
+  feast: { name: 'Eternal Barbecue', text: 'The grill sets everything it touches on fire', evolution: true, needs: { grill: 2, coffee: 1 }, max: 1, apply: (s) => { s.embers = 1; } },
+  worst: { name: 'Worst Joke Ever', text: 'It actually hurts', evolution: true, needs: { joke: 2, dadbod: 1 }, max: 1, apply: (s) => { s.punchline = 40; } },
 
   // Subclasses: a role for the rest of the run. `gives` is a card that comes with it.
   grillmaster: { name: 'Grill Master', text: 'Your fires burn twice as hot. Comes with a Backyard Grill that sets dinos on fire', subclass: true, dad: 'hank', gives: 'grill', max: 1, apply: (s) => { s.heat = 2; s.embers = 1; } },
@@ -66,7 +67,7 @@ export const UPGRADES = {
 
 export function resetProgress() {
   for (const d of dads) Object.assign(d.stats, GUNS[d.kind], {
-    speed: 1, maxHp: 100, regen: 5, regenDelay: 3, magnet: 3.2, sandals: 0, grill: 0, joke: 0,
+    speed: 1, maxHp: 100, regen: 5, regenDelay: 3, magnet: 6, sandals: 0, grill: 0, joke: 0,
     dash: 1, haste: 1, power: 1, // dash and ability cooldown, ability damage
     armor: 1, caps: 1, luck: 0, burst: 1, leech: 0, revive: 0, // damage taken, value of caps, chance of a triple hit, bursts, health per dinosaur, second chance
     fire: 0, back: 0, chain: 0, freeze: 0, storm: 0, embers: 0, punchline: 0, // evolutions
@@ -101,6 +102,15 @@ function offer(not = []) {
     const gear = open.find((id) => UPGRADES[id].gear), last = pick[2] === locked ? 1 : 2;
     if (gear && pick.length === 3) pick[last] = gear;
   }
+  // once half of an evolution is in hand, one of the three is a missing half (not on a reroll)
+  const has = (id) => progress.owned[id] ?? 0;
+  const halves = Object.values(UPGRADES)
+    .filter((u) => u.evolution && (!u.dad || u.dad === lead.kind) && Object.keys(u.needs).some(has))
+    .flatMap((u) => Object.entries(u.needs).filter(([q, level]) => has(q) < level).map(([q]) => q))
+    .filter((q) => open.includes(q));
+  if (!not.length && halves.length && pick.length === 3 && !pick.some((id) => halves.includes(id))) {
+    pick[pick[1] === locked ? 0 : 1] = halves[Math.floor(Math.random() * halves.length)];
+  }
   // an evolution that is ready comes at once (a reroll may still turn it away)
   const evolved = !not.length && open.find((id) => UPGRADES[id].evolution);
   if (evolved && !pick.includes(evolved)) pick[pick[0] === locked && pick.length > 1 ? 1 : 0] = evolved;
@@ -126,7 +136,7 @@ export function checkLevel() {
 export function takeUpgrade(id, d = lead) {
   const { stats, build } = d, { apply, subclass, gives } = UPGRADES[id];
   build.owned[id] = (build.owned[id] ?? 0) + 1;
-  apply(stats);
+  apply(stats, d.self);
   if (subclass) build.subclass = id;
   if (gives && (build.owned[gives] ?? 0) < UPGRADES[gives].max) takeUpgrade(gives, d);
 }

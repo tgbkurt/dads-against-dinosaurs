@@ -14,7 +14,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 - **Survive the way there.** Gangs wait in the streets, waves come at the flags, and a boss sleeps on the last flag.
 - **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
 - **Mix fire, ice and electricity.** Hit a chilled dinosaur with fire, for example, and it bursts into steam.
-- **Level up.** Collect bottle caps and choose one of three cards, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
+- **Level up.** Collect bottle caps and choose one of three cards. Upgrades are few but big, about eight to ten in a run, and each card shows what it changes. Some are weapons, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
 - **Get out alive.** After the last flag, run back to the minivan to win the map.
 - **Come back stronger.** Every run earns Dad Points for permanent upgrades in The Garage, and goals unlock new cards. Your progress is saved in your browser.
 

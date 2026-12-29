@@ -154,7 +154,7 @@ async () => {
   check(`${dad}: dangerous dinosaur first`, first2 === 'pachy', first2);
 
   // collecting caps opens the cards, the game pauses, the choice changes the dad
-  await page.evaluate(() => { window.__dad.progress.xp = 5 + window.__dad.progress.level * 5; });
+  await page.evaluate(async () => { const { xpNeed } = await import('/src/game/progress.js'); window.__dad.progress.xp = xpNeed(window.__dad.progress.level); });
   await page.waitForSelector('.levelup button');
   const cards = await page.locator('.levelup .poster').count();
   const t0 = (await state(page)).time;

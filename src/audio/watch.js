@@ -153,6 +153,24 @@ function watchPartner() {
   mate.role = role; mate.owned = owned;
 }
 
+// Kills: every one leaves a puff (combat.pops); the big ones are also named in combat.bigKill.
+const seenPops = new WeakSet();
+let bigAt = null;
+function watchKills() {
+  const big = combat.bigKill;
+  if (big && big.at !== bigAt) {
+    bigAt = big.at;
+    const f = from(big.x, big.z);
+    play('kill_big', { ...f, level: Math.max(0.6, f.level) });
+  }
+  for (const p of combat.pops) {
+    if (seenPops.has(p)) continue;
+    seenPops.add(p);
+    if (big && p.at === big.at && p.x === big.x && p.z === big.z) continue; // it has its heavy blow
+    play('kill_pop', from(p.x, p.z));
+  }
+}
+
 const alight = new WeakSet();
 function watchFire() {
   let heat = 0;
@@ -288,6 +306,7 @@ export function watchGame() {
   watchDad();
   watchPartner();
   watchDinos();
+  watchKills();
   watchFire();
   watchBlasts();
   if (MAP) watchFlags();

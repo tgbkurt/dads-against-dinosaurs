@@ -55,6 +55,9 @@ export const SOUNDS = {
   kevin_roar: { gain: 0.8, most: 1, order: 8, vary: 0.03 },
   kevin_attack: { gain: 0.6, most: 1, order: 7, vary: 0.05 },
   kevin_die: { gain: 0.8, most: 1, order: 8, vary: 0 },
+  // going down: a heavy blow for the big ones; a small dry pop for the rest, spaced out so a crowd stays clear
+  kill_big: { gain: 0.75, most: 2, gap: 0.12, order: 7, vary: 0.05 },
+  kill_pop: { gain: 0.22, most: 2, gap: 0.09, order: 1, vary: 0.18 },
   boss_step: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
 
   // extra weapons and blasts

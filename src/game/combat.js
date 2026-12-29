@@ -9,6 +9,7 @@ import { ELITE, footing, resetWorld, updateWorld, world } from './world.js';
 import { gates, rewards, updateRewards } from './gates.js';
 import { count, finish, GOALS, meta } from './meta.js';
 import { checkLevel, drop, progress, pullAll, resetProgress, stats, updatePickups } from './progress.js';
+import { settings } from './settings.js';
 import { notices, pickPrey, steerDino } from './ai/dinos.js';
 import { dads, distanceTo, freshSelf, lead, partner } from './dads.js';
 import { updateTalk } from './talk.js';
@@ -59,6 +60,9 @@ export const TRICKLE = { first: 8, every: 6.5, perFlag: 0.35, pack: 4, growEvery
 // The area around a raised flag is a safe zone: the dad heals, dinosaurs slow down.
 export const SAFE = { margin: 1.5, heal: 14, slow: 0.5 };
 export const SHOTS = 10; // most bullet trails drawn at once
+// How a kill feels. Small ones are thrown back and puff into dust; a big one also holds the dinosaurs still for a
+// moment (the dads keep moving), at most once every `every` seconds. `fling` is the speed of the throw.
+export const KILL = { fling: 13, eliteFling: 8, pops: 40, popSeconds: 0.35, hold: 0.04, every: 0.6, bigHp: 120 };
 const WAKE = 18; // a gang wakes up at this distance
 const CAP = Math.round(28 * DUO.more); // most dinosaurs attacking at once (waves wait)
 // While the last flag goes up, more keep coming once the wave is through. The boss waits there from the start.
@@ -225,6 +229,8 @@ export const combat = Object.assign(lead.self, freshSelf(), {
   warnings: [], // marks on the ground before something hits: {x, z, r, from, until, by} or a lane {x, z, angle, len, width, ...}
   globs: [], // paint in the air: {x0, z0, x, z, at, land}
   blasts: [], // explosions to draw: {x, z, r, at, kind}
+  pops: [], // dust where a dinosaur went down: {x, z, at, size}
+  bigKill: null, hold: 0, heldAt: -1, // the last big one: {at, x, z, type, elite}; seconds the dinosaurs still hold
 });
 
 export const isSafe = (x, z) => MAP.zones.some((q) => game.flags[q.id].raised && Math.hypot(x - q.x, z - q.z) < q.r + SAFE.margin);
@@ -472,6 +478,7 @@ export function hit(e, damage, push = 0) {
   e.t = 0;
   combat.kills++;
   count('kills');
+  fell(e, spec, px, pz);
   if (!self.down) self.hp = Math.min(stats.maxHp, self.hp + stats.leech);
   drop('cap', e.x, e.z, e.elite ? ELITE.xp : spec.xp ?? 20);
   if (Math.random() < { compy: 0.015, raptor: 0.1, pachy: 0.5, caller: 1 }[e.type]) drop('sandwich', e.x, e.z, 20);
@@ -482,6 +489,20 @@ export function hit(e, damage, push = 0) {
     combat.blasts.push({ x: e.x, z: e.z, r: STATUS.shatterRadius, at: game.time, kind: 'ice' });
     around(e.x, e.z, STATUS.shatterRadius, (q) => hit(q, STATUS.shatter * by.stats.burst, 0.5));
   }
+}
+
+// Thrown away from whoever got him, in a puff of dust.
+function fell(e, spec, px, pz) {
+  combat.pops.push({ x: e.x, z: e.z, at: game.time, size: spec.radius });
+  if (combat.pops.length > KILL.pops) combat.pops.shift();
+  if (!spec.boss) {
+    const d = Math.hypot(e.x - px, e.z - pz) || 1, fling = e.elite ? KILL.eliteFling : KILL.fling;
+    e.pushX = ((e.x - px) / d) * fling;
+    e.pushZ = ((e.z - pz) / d) * fling;
+  }
+  if (!e.elite && !spec.boss && spec.hp < KILL.bigHp) return;
+  combat.bigKill = { at: game.time, x: e.x, z: e.z, type: e.type, elite: e.elite };
+  if (settings.effects > 0 && game.time - combat.heldAt >= KILL.every) Object.assign(combat, { hold: KILL.hold, heldAt: game.time });
 }
 
 // The bomber goes off: next to a dad it hurts him, and in any case the dinosaurs around it.
@@ -561,6 +582,7 @@ function updateGlobs() {
   combat.globs = combat.globs.filter((g) => game.time < g.land);
   combat.arcs = combat.arcs.filter((a) => game.time - a.at < 0.18);
   combat.blasts = combat.blasts.filter((b) => game.time - b.at < 1);
+  combat.pops = combat.pops.filter((p) => game.time - p.at < KILL.popSeconds);
   combat.warnings = combat.warnings.filter((w) => game.time < w.until && (!w.by || (w.by.active && (w.by.state === 'attack' || w.by.state === 'charge'))));
 }
 
@@ -789,6 +811,7 @@ function collect(kind, value) {
 }
 
 export function updateCombat(dt) {
+  if (combat.hold > 0) { combat.hold -= dt; return; }
   if (!COMBAT || game.paused) return;
   const { x: px, z: pz } = game.player.position;
   fieldAge -= dt;

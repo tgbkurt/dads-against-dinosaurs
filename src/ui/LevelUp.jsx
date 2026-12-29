@@ -1,16 +1,34 @@
 // On a new level the game pauses and one of up to three little film posters is picked (click or 1-2-3).
 // At some levels the cards are roles, which cannot be steered. The others can: reroll (R), lock one for later, banish one for the whole run.
 import { useEffect, useState } from 'react';
-import { banish, choose, lock, progress, reroll, UPGRADES } from '../game/progress.js';
+import { banish, choose, lock, progress, reroll, stats, UPGRADES } from '../game/progress.js';
 import { DAD } from '../config.js';
 import { Icon } from './hud/Icon.jsx';
 
-/** The evolution this card brings closer: the one with the fewest levels still missing. */
+/** The evolution this card brings closer, the one with the fewest levels still missing; `ready`: this card completes it. */
 function leadsTo(id) {
   const missing = (evo) => Object.entries(evo.needs).reduce((sum, [q, level]) => sum + Math.max(0, level - (progress.owned[q] ?? 0)), 0);
-  return Object.entries(UPGRADES)
+  const evo = Object.entries(UPGRADES)
     .filter(([key, u]) => u.evolution && u.needs?.[id] > (progress.owned[id] ?? 0) && (!u.dad || u.dad === DAD) && !progress.banished.includes(key))
-    .map(([, u]) => u).sort((a, b) => missing(a) - missing(b))[0]?.name;
+    .map(([, u]) => u).sort((a, b) => missing(a) - missing(b))[0];
+  return evo && { name: evo.name, ready: missing(evo) === 1 };
+}
+
+// What a card does to the dad's numbers, as they are now and as they would be: [value in stats, words, how it reads].
+const tidy = (n) => `${Math.round(n * 10) / 10}`;
+const share = (n) => `${Math.round(n * 100)}%`;
+const NUMBERS = [
+  ['damage', 'Damage', (n) => `${Math.round(n)}`], ['interval', 'Shots a second', (n) => tidy(1 / n)], ['range', 'Range', (n) => `${tidy(n)} m`],
+  ['angle', 'Cone', (n) => `${Math.round(n * 2)}°`], ['targets', 'Dinos a shot', tidy], ['speed', 'Run speed', share], ['maxHp', 'Max health', tidy],
+  ['regen', 'Healing', (n) => `${tidy(n)}/s`], ['regenDelay', 'Delay', (n) => `${tidy(n)} s`], ['magnet', 'Cap reach', (n) => `${tidy(n)} m`],
+  ['sandals', 'Sandals', tidy], ['armor', 'Damage taken', share], ['caps', 'Cap value', share], ['luck', 'Triple hits', share],
+  ['burst', 'Burst damage', share], ['leech', 'Health per knockout', tidy],
+];
+function changes(u) {
+  if (u.evolution || u.subclass) return [];
+  const after = { ...stats };
+  u.apply(after, { hp: 0, down: true }); // on copies: nothing happens to the dad
+  return NUMBERS.filter(([key, , read]) => read(after[key]) !== read(stats[key])).map(([key, words, read]) => ({ words, from: read(stats[key]), to: read(after[key]) }));
 }
 
 export function LevelUp() {
@@ -36,15 +54,16 @@ export function LevelUp() {
       <div className="sub">{roles ? `Level ${progress.level}: your role stays for the whole run` : 'Now showing: pick one'}</div>
       <div className="cards">
         {choices.map((id, i) => {
-          const u = UPGRADES[id], n = progress.owned[id] ?? 0, locked = progress.locked === id, next = leadsTo(id);
+          const u = UPGRADES[id], n = progress.owned[id] ?? 0, locked = progress.locked === id, next = leadsTo(id), numbers = changes(u);
           return (
             <div className={`slot${locked ? ' locked' : ''}`} key={id}>
               <button type="button" className={`poster${roles ? ' role' : u.evolution ? ' evolution' : u.gear ? ' gear' : ''}`} onClick={() => { if (choose(id)) setChoices(null); }}>
                 <small>{roles ? 'Role' : n > 0 ? `Level ${n} to ${n + 1}` : u.evolution ? 'Evolution' : u.gear ? 'New weapon' : 'Upgrade'}</small>
                 <span className="art"><Icon name={id} /></span>
-                {next && <em>Leads to {next}</em>}
+                {next && <em>{next.ready ? 'Unlocks' : 'Leads to'} {next.name}</em>}
                 <b>{u.name}</b>
                 {n > 0 && u.more ? u.more : u.text}
+                {numbers.length > 0 && <span className="change">{numbers.map((c) => <span key={c.words}>{c.words} {c.from} → <strong>{c.to}</strong></span>)}</span>}
                 <kbd>{i + 1}</kbd>
               </button>
               {!roles && <div className="tools">

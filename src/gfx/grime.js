@@ -12,7 +12,12 @@ export function grime(material, amount = 1) {
     shader.uniforms.uDirt = { value: amount };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWorn = (modelMatrix * vec4(position, 1.0)).xyz;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 worn = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          worn = instanceMatrix * worn;
+        #endif
+        vWorn = (modelMatrix * worn).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorn; uniform sampler2D uNoise; uniform float uDirt;')
       .replace('#include <color_fragment>', /* glsl */ `

@@ -71,7 +71,10 @@ function fill(mesh, list, place) {
 }
 
 function placePickup(p) {
-  dummy.position.set(p.x, 0.5 + Math.sin(game.time * 4 + p.x * 3) * 0.08, p.z);
+  // it hops out of the dinosaur, lies there bobbing, and arcs over once the dad is near
+  const age = game.time - p.born, hop = Math.sin(Math.min(1, age / 0.35) * Math.PI) * 0.8;
+  const arc = p.pull ? Math.sin(Math.min(1, (p.pull - 1) / 10) * Math.PI) * 0.9 : 0;
+  dummy.position.set(p.x, 0.5 + Math.sin(game.time * 4 + p.x * 3) * 0.08 + hop + arc, p.z);
   dummy.rotation.set(0, game.time * 2.5 + p.z, 0);
   const size = p.kind !== 'cap' ? 1 : p.value >= 8 ? 1.7 : p.value >= 3 ? 1.3 : 1;
   dummy.scale.setScalar(size * Math.min(1, (game.time - p.born) * 5));

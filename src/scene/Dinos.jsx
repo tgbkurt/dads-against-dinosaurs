@@ -5,7 +5,8 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { game } from '../game/state.js';
-import { BOSS_SLOW, CHARGE, combat, DINOS, enemies, updateCombat } from '../game/combat.js';
+import { BOSS_SLOW, CHARGE, combat, DINOS, enemies, KILL, updateCombat } from '../game/combat.js';
+import { settings } from '../game/settings.js';
 import { ELITE } from '../game/world.js';
 import { MAP } from '../level/maps/index.js';
 import { Tag } from './Tag.jsx';
@@ -60,12 +61,16 @@ function Dino({ enemy, turn }) {
     // moments it stays in, so that silhouette.js finds it.
     const inside = enemy.active || frame < 90;
     if (inside !== (rig.model.parent !== null)) { if (inside) root.current.add(rig.model); else root.current.remove(rig.model); }
-    if (!enemy.active || game.paused) return;
+    if (!enemy.active || game.paused || combat.hold > 0) return;
     root.current.position.set(enemy.x, 0, enemy.z);
     root.current.rotation.y = enemy.facing;
     // when hit: a white flash and a short flinch
     const flash = Math.max(0, 1 - (game.time - enemy.hitAt) / 0.13);
-    root.current.scale.setScalar(spec.scale * (enemy.elite ? ELITE.scale : 1) * (1 + (spec.boss ? 0.05 : 0.18) * flash));
+    // going down: a hop as he is thrown back, and at the end he shrinks away
+    const dying = enemy.state === 'die' && !spec.boss;
+    if (dying) root.current.position.y = Math.sin(Math.min(1, enemy.t / 0.35) * Math.PI) * 0.8;
+    const gone = dying ? Math.max(0, 1 - Math.max(0, enemy.t - spec.die - 0.45) / 0.35) : 1;
+    root.current.scale.setScalar(spec.scale * gone * (enemy.elite ? ELITE.scale : 1) * (1 + (spec.boss ? 0.05 : 0.18) * flash));
     const chill = game.time < enemy.chillUntil ? 0.6 : 0;
     const fuse = spec.blast && enemy.state === 'attack' ? 0.5 + 0.5 * Math.sin(enemy.t * enemy.t * 60) : 0; // blinks faster and faster
     const burn = game.time < enemy.burnUntil ? 0.35 + 0.2 * Math.sin(game.time * 23 + enemy.x) : 0;
@@ -102,6 +107,35 @@ function Dino({ enemy, turn }) {
   return <group ref={root} scale={spec.scale}><primitive object={rig.model} /></group>;
 }
 
+// The puff of dust where a dinosaur went down: a few motes flying outward.
+const MOTES = 6;
+const mote = new THREE.Object3D();
+function Pops() {
+  const ref = useRef();
+  useFrame(() => {
+    let n = 0;
+    for (const p of combat.pops) {
+      const k = Math.min(1, (game.time - p.at) / KILL.popSeconds);
+      for (let i = 0; i < MOTES; i++) {
+        const a = (i / MOTES) * Math.PI * 2 + p.x, out = p.size * (0.4 + 2 * k);
+        mote.position.set(p.x + Math.sin(a) * out, 0.4 + p.size + Math.sin(k * Math.PI) * 0.5, p.z + Math.cos(a) * out);
+        mote.scale.setScalar((0.1 + p.size * 0.18) * (1 - k));
+        mote.updateMatrix();
+        ref.current.setMatrixAt(n++, mote.matrix);
+      }
+    }
+    ref.current.count = n;
+    ref.current.instanceMatrix.needsUpdate = true;
+    ref.current.material.opacity = 0.85 * settings.effects;
+  }, -8.2);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, KILL.pops * MOTES]} frustumCulled={false}>
+      <icosahedronGeometry args={[1, 0]} />
+      <meshBasicMaterial color="#e8d3a8" transparent depthWrite={false} />
+    </instancedMesh>
+  );
+}
+
 // Tag above a waiting gang; gone once the gang wakes up.
 function GangTag({ gang, spot }) {
   const ref = useRef();
@@ -117,6 +151,7 @@ export function Dinos() {
       {enemies.map((e, i) => <Dino key={i} enemy={e} turn={i} />)}
       {MAP.gangs.map((spot, i) => <GangTag key={i} gang={i} spot={spot} />)}
       <Shots />
+      <Pops />
       <SkillEffects />
     </>
   );
