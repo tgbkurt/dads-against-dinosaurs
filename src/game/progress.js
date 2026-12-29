@@ -23,7 +23,7 @@ const START = { rerolls: 2, banishes: 2 };
 export const SUBCLASS_LEVEL = 5;
 export const progress = Object.assign(lead.build, { level: 1, xp: 0, owned: {}, choices: null, ...START, banished: [], locked: null, subclass: null, last: null });
 // Few, big choices: a normal map ends around level 9 to 11, so 8 to 10 cards, the role included.
-export const xpNeed = (level) => 10 + level * 11;
+export const xpNeed = (level) => 12 + level * 14;
 
 // Each upgrade can be taken at most `max` times. `gear` marks extra weapons that work by themselves.
 export const UPGRADES = {
@@ -57,6 +57,11 @@ export const UPGRADES = {
   feast: { name: 'Eternal Barbecue', text: 'The grill sets everything it touches on fire', evolution: true, needs: { grill: 2, coffee: 1 }, max: 1, apply: (s) => { s.embers = 1; } },
   worst: { name: 'Worst Joke Ever', text: 'It actually hurts', evolution: true, needs: { joke: 2, dadbod: 1 }, max: 1, apply: (s) => { s.punchline = 40; } },
 
+  // What a raised flag pays: one of these three, on the card screen. apply() only notes the pick; combat.js does the rest.
+  aidkit: { name: 'First Aid Kit', text: 'Both dads back to full health, right now', reward: true, icon: 'dadbod', max: 99, apply: (s, self) => { self.reward = 'aidkit'; } },
+  zapper: { name: 'Porch Bug Zapper', text: 'Zaps the nearest dinos for 30 seconds', reward: true, icon: 'chain', max: 99, apply: (s, self) => { self.reward = 'zapper'; } },
+  bonus: { name: 'Garage Find', text: 'Pick one more upgrade card', reward: true, icon: 'coupons', max: 99, apply: (s, self) => { self.reward = 'bonus'; } },
+
   // Subclasses: a role for the rest of the run. `gives` is a card that comes with it.
   grillmaster: { name: 'Grill Master', text: 'Your fires burn twice as hot. Comes with a Backyard Grill that sets dinos on fire', subclass: true, dad: 'hank', gives: 'grill', max: 1, apply: (s) => { s.heat = 2; s.embers = 1; } },
   handyman: { name: 'Handyman', text: 'The Leaf Blower hits twice as hard and is ready almost twice as often', subclass: true, dad: 'hank', max: 1, apply: (s) => { s.power *= 2; s.haste *= 0.55; } },
@@ -81,7 +86,7 @@ export function resetProgress() {
 
 const available = (id, { kind, build } = lead) => {
   const { max, dad, subclass, needs = {} } = UPGRADES[id];
-  return !subclass && unlocked(id) && (build.owned[id] ?? 0) < max && !build.banished.includes(id) && (!dad || dad === kind)
+  return !subclass && !UPGRADES[id].reward && unlocked(id) && (build.owned[id] ?? 0) < max && !build.banished.includes(id) && (!dad || dad === kind)
     && Object.entries(needs).every(([q, level]) => (build.owned[q] ?? 0) >= level);
 };
 
@@ -120,6 +125,21 @@ function offer(not = []) {
 export const subclasses = (kind = DAD) => Object.keys(UPGRADES).filter((id) => UPGRADES[id].subclass && (!UPGRADES[id].dad || UPGRADES[id].dad === kind));
 /** True while the open cards are the subclasses: these cannot be rerolled, locked or banished. */
 export const choosingSubclass = () => !!progress.choices && !!UPGRADES[progress.choices[0]].subclass;
+/** True while the cards cannot be rerolled, locked or banished: the roles and the flag rewards. */
+export const fixedChoices = () => choosingSubclass() || (!!progress.choices && !!UPGRADES[progress.choices[0]].reward);
+
+export function offerRewards() {
+  progress.choices = ['aidkit', 'zapper', 'bonus'];
+  game.choosing = true;
+}
+/** One more card outside the level-ups; the partner gets one too. */
+export function offerBonus() {
+  if (partner) autoPick(partner);
+  const choices = offer();
+  if (!choices.length) return;
+  progress.choices = choices;
+  game.choosing = true;
+}
 
 /** Pauses the game and opens three cards once enough caps are collected. */
 export function checkLevel() {
@@ -139,6 +159,8 @@ export function takeUpgrade(id, d = lead) {
   apply(stats, d.self);
   if (subclass) build.subclass = id;
   if (gives && (build.owned[gives] ?? 0) < UPGRADES[gives].max) takeUpgrade(gives, d);
+  // a locked card that a role has just filled up is let go
+  if (d === lead && build.locked && (build.owned[build.locked] ?? 0) >= UPGRADES[build.locked].max) build.locked = null;
 }
 
 // The partner levels up together with the lead and takes a card by himself. Only the lead picks things up.
@@ -154,7 +176,7 @@ export function autoPick(d) {
 
 // The three ways to steer the cards. Each returns true if it did something.
 export function reroll() {
-  if (!progress.choices || choosingSubclass() || progress.rerolls < 1) return false;
+  if (!progress.choices || fixedChoices() || progress.rerolls < 1) return false;
   progress.rerolls--;
   progress.choices = offer(progress.choices);
   return true;
@@ -162,7 +184,7 @@ export function reroll() {
 
 /** Removes a card for the rest of the run and puts another in its place. */
 export function banish(id) {
-  if (!progress.choices?.includes(id) || choosingSubclass() || progress.banishes < 1) return false;
+  if (!progress.choices?.includes(id) || fixedChoices() || progress.banishes < 1) return false;
   const rest = progress.choices.filter((q) => q !== id);
   const next = Object.keys(UPGRADES).filter((q) => q !== id && available(q) && !rest.includes(q));
   if (!next.length && !rest.length) return false; // the last card has to be taken
@@ -175,7 +197,7 @@ export function banish(id) {
 
 /** Keeps one card for the next level-up and through rerolls; the same card again lets it go. */
 export function lock(id) {
-  if (!progress.choices?.includes(id) || choosingSubclass()) return false;
+  if (!progress.choices?.includes(id) || fixedChoices()) return false;
   progress.locked = progress.locked === id ? null : id;
   return true;
 }

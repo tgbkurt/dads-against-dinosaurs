@@ -141,6 +141,14 @@
 .raise .bar { position: relative; width: 300px; height: 18px; }
 .raise .bar i { background: var(--gold); }
 .raise.job .bar i { background: #6fe3ff; }
+.raise .bar em { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -2px; background: var(--cream); box-shadow: 0 0 0 1px var(--ink); }
+.raise .bar em.held { background: var(--fire); }
+.zap { display: flex; align-items: center; gap: 8px; padding: 0 10px; color: #bfefff; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.zap .icon { width: 30px; height: 30px; filter: drop-shadow(0 0 4px #000); }
+.zap .bar { position: relative; width: 120px; height: 12px; }
+.zap .bar i { background: #6fe3ff; }
+.zap b { min-width: 42px; }
+.banner.surge { font-size: 52px; animation: slam .22s ease-out, call .3s ease-in-out .22s 4 alternate; }
 .raise.stuck .bar i { background: repeating-linear-gradient(115deg, var(--gold) 0 8px, #a06b0c 8px 16px); }
 
 /* dinosaurs and the next flag outside the screen */
@@ -148,6 +156,11 @@
 .edge svg { width: calc(30px * var(--z)); height: calc(30px * var(--z)); fill: #ff4a26; stroke: var(--ink); stroke-width: 1.5; }
 .edge.flag svg { fill: var(--gold); }
 .edge.job svg { fill: #6fe3ff; }
+body:has(.banner.surge) .hint { visibility: hidden; }
+.edge.pack { z-index: 3; opacity: .7; }
+.edge.pack svg { width: calc(22px * var(--z)); height: calc(22px * var(--z)); fill: #c9b79a; }
+.edge.surge { z-index: 5; flex-direction: column; gap: 0; font-size: calc(28px * var(--z)); text-transform: uppercase; color: var(--gold); }
+.edge.surge svg { width: calc(72px * var(--z)); height: calc(72px * var(--z)); fill: #ff4a26; stroke: var(--cream); stroke-width: 1.2; filter: drop-shadow(0 0 6px #000); animation: call .3s ease-in-out infinite alternate; }
 
 /* radio: the other dad, Pops and the boss */
 .radio { left: max(50% - 197px, 490px); bottom: 22px; width: 372px; height: 80px; animation: radio .2s ease-out; }
@@ -207,6 +220,13 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .levelup .poster:has(.change > span + span) .art { height: 148px; }
 .levelup .poster:has(.change > span + span) .art .icon { width: 118px; height: 118px; margin-bottom: 20px; }
 .levelup .poster:has(.change > span + span) em { top: 133px; }
+.levelup.reward { background: repeating-conic-gradient(from 0deg at 50% 0, rgba(255, 197, 61, .16) 0 8deg, transparent 8deg 20deg), rgba(10, 5, 3, .86); }
+.levelup .won { flex: none; width: 64px; height: 68px; fill: var(--gold); filter: drop-shadow(0 4px 0 var(--brown)); }
+.levelup .poster.prize { height: 360px; background: var(--ink); color: var(--cream); border: 4px solid var(--gold); box-shadow: 0 0 26px rgba(255, 197, 61, .5); }
+.levelup .poster.prize .art { height: 190px; background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 240, 176, .28) 0 10deg, transparent 10deg 24deg), radial-gradient(circle at 50% 50%, #2aa79a, #0c4a52 60%, #06222a); color: var(--cream); }
+.levelup .poster.prize b { color: var(--gold); }
+.levelup .poster.prize small { background: var(--gold); color: var(--ink); }
+.levelup .poster.prize kbd { background: var(--gold); }
 .poster kbd { position: absolute; left: 50%; bottom: -22px; width: 54px; margin-left: -27px; text-align: center; font: 400 26px/46px var(--title); background: var(--fire); color: var(--ink); transform: skewX(-8deg); }
 
 .slot { display: grid; justify-items: center; align-content: start; }
@@ -383,6 +403,10 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
   .levelup .poster:has(.change) .art { height: auto; }
   .levelup .poster:has(.change > span + span) .art { height: auto; }
   .levelup .poster:has(.change > span + span) .art .icon { width: 76px; height: 76px; margin: 0; }
+  .levelup .poster.prize { height: auto; }
+  .levelup .poster.prize .art { height: auto; }
+  .levelup .won { width: 40px; height: 42px; }
+  .banner.surge { font-size: 40px; }
   .levelup .poster em { position: static; display: block; margin-top: 4px; padding: 0 8px; width: max-content; font-size: 15px; line-height: 21px; }
   .levelup .poster small { position: static; display: inline-block; }
   .levelup .poster b { margin: 2px 0; font-size: 25px; line-height: 32px; }
@@ -408,4 +432,5 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
   .levelup { padding: 8px 16px; } .levelup h2 { font-size: 54px; line-height: 62px; } .levelup .cards { margin-top: 18px; } .levelup .poster { height: 372px; } .levelup .poster.role { min-height: 372px; } .reroll { margin-top: 16px; } }
 @media (max-height: 640px) and (orientation: landscape) { .dads, .end { zoom: .68; } .levelup h2, .select h1 { font-size: 44px; line-height: 50px; } .levelup .cards { margin-top: 12px; } .select { gap: 12px; } }
 @media (max-height: 460px) and (orientation: landscape) { .loading { gap: 6px; padding-top: 9vh; } .loading h1 { font-size: 44px; line-height: 50px; } .loading .tip { max-width: 46vw; margin-top: 2px; } .select .both { display: none; } .end img { display: none; } .meta .purse { font-size: 17px; line-height: 22px; } .branches, .goals { zoom: .74; } .select .metalinks { right: 14px; top: 10px; gap: 6px; } .metalinks button { padding: 0 10px; font-size: 15px; line-height: 28px; } .meta h2 { font-size: 36px; line-height: 42px; } .select .logo { display: none; } .dads .view { height: 170px; } .dads .view img { object-fit: cover; object-position: top; } .settings { gap: 8px; } .settings h2 { font-size: 36px; line-height: 42px; } .settings p { margin-bottom: 8px; } .settings dl { grid-template-columns: repeat(6, auto); font-size: 15px; } .levelup .sub, .levelup .help { display: none; } .levelup h2 { font-size: 34px; line-height: 40px; } .levelup .cards { margin-top: 8px; } .reroll { position: absolute; right: 16px; top: 6px; margin: 0; padding: 0 24px; font-size: 20px; line-height: 36px; } .reroll kbd { display: none; } }
-@media (prefers-reduced-motion: reduce) { .banner, .radio, .health.low .bar.hp { animation: none; } .loading .bar.busy i, .loading .tip, .boss.open .name span, .call b, .partner.down::before, .edge.mate.down { animation: none; } }
+@media (max-height: 640px) and (orientation: landscape) { .levelup .won { width: 34px; height: 36px; } .levelup .poster.prize { height: 320px; } .levelup .poster.prize .art { height: 160px; } }
+@media (prefers-reduced-motion: reduce) { .banner, .radio, .health.low .bar.hp, .edge.surge svg { animation: none; } .loading .bar.busy i, .loading .tip, .boss.open .name span, .call b, .partner.down::before, .edge.mate.down { animation: none; } }

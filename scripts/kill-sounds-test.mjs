@@ -1,4 +1,4 @@
-// Kill sounds, checked in plain Node: the real watcher and player run against a stand-in for Web Audio.
+// Kill and flag-stand sounds, checked in plain Node: the real watcher and player run against a stand-in for Web Audio.
 // Usage: node scripts/kill-sounds-test.mjs
 import { createServer } from 'vite';
 
@@ -70,6 +70,32 @@ combat.pops.length = 0; tick(0.5);
 before = count('kill_pop');
 pop(60); tick();
 check('a kill far away is not heard', count('kill_pop') === before);
+
+// a flag stand: surges, the zapper, the flag won while the reward cards pause the game
+const zone = MAP.zones[0].id, { progress } = await load('/src/game/progress.js'), { dads } = await load('/src/game/dads.js');
+combat.pops.length = 0;
+combat.surge = { at: game.time + 2.5, zone, n: 1, of: 3, sides: [{ x: x + 20, z }] };
+tick(); tick(2.5); tick();
+check('a surge is announced once', count('surge') === 1, `${count('surge')}`);
+combat.surge = { ...combat.surge, n: 2 }; tick(0.5);
+check('the next surge is announced again', count('surge') === 2);
+
+combat.zapUntil = game.time + 30;
+before = count('zap');
+for (let i = 0; i < 20; i++) combat.arcs.push({ x0: dads[0].body.position.x, z0: dads[0].body.position.z, x: x + 3, z, at: game.time });
+tick();
+check('zapper bolts snap, limited', count('zapper') === 1 && count('zap') === before, `${count('zapper')} snap`);
+tick(0.5);
+combat.arcs.push({ x0: x + 4, z0: z, x: x + 6, z, at: game.time }); tick();
+check('a jump between dinosaurs keeps its own sound', count('zap') === before + 1);
+
+tick(0.5);
+const level = count('level_up');
+game.flags[zone].raised = true;
+progress.choices = ['aidkit', 'zapper', 'bonus']; game.choosing = true;
+tick(); tick(); tick();
+check('a won flag is heard although the cards pause the game', count('flag_won') === 1 && count('flag_raised') === 1, `${count('flag_won')} fanfare`);
+check('no level-up sound on top of it', count('level_up') === level);
 
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');

@@ -8,7 +8,8 @@ import { resetSkills, untouchable, updateAbility } from './skills.js';
 import { ELITE, footing, resetWorld, updateWorld, world } from './world.js';
 import { gates, rewards, updateRewards } from './gates.js';
 import { count, finish, GOALS, meta } from './meta.js';
-import { checkLevel, drop, progress, pullAll, resetProgress, stats, updatePickups } from './progress.js';
+import { checkLevel, drop, offerBonus, offerRewards, progress, pullAll, resetProgress, stats, updatePickups } from './progress.js';
+import { CAMERA } from '../config.js';
 import { settings } from './settings.js';
 import { notices, pickPrey, steerDino } from './ai/dinos.js';
 import { dads, distanceTo, freshSelf, lead, partner } from './dads.js';
@@ -56,7 +57,15 @@ export const HITBOX = 0.25; // the dad's own size for paint, charges and blasts:
 export const BOSS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin' }[MAP?.id];
 
 // Small packs that keep coming from outside the map; every raised flag thins them out.
-export const TRICKLE = { first: 8, every: 6.5, perFlag: 0.35, pack: 4, growEvery: 40, maxPack: 8, distance: 23 };
+export const TRICKLE = { first: 8, every: 6.5, perFlag: 0.1, pack: 4, growEvery: 40, maxPack: 8, distance: 23 };
+// Standing by a flag: how long it takes (the last one is shorter, its boss is the test), at which part of it each surge
+// starts, seconds of warning, sides per surge for the first, second and later flags, and how close nothing may appear.
+export const STAND = { seconds: 25, final: 10, surgeAt: [0, 0.3, 0.62] };
+export const SURGE = { warn: 2.5, gap: 0.16, grow: 1.45, rush: 9, clear: 12, sides: [[1, 1, 1], [2, 2, 2], [2, 2, 3]] };
+// Every raised flag makes the ordinary dinosaurs hit this much harder; bosses keep their own numbers.
+export const PRESSURE = { perFlag: 0.65 };
+// What a raised flag pays: the player picks one. The zapper hits the nearest dinosaur now and then.
+export const ZAPPER = { seconds: 30, every: 0.4, damage: 18, reach: 9 };
 // The area around a raised flag is a safe zone: the dad heals, dinosaurs slow down.
 export const SAFE = { margin: 1.5, heal: 14, slow: 0.5 };
 export const SHOTS = 10; // most bullet trails drawn at once
@@ -229,6 +238,8 @@ export const combat = Object.assign(lead.self, freshSelf(), {
   warnings: [], // marks on the ground before something hits: {x, z, r, from, until, by} or a lane {x, z, angle, len, width, ...}
   globs: [], // paint in the air: {x0, z0, x, z, at, land}
   blasts: [], // explosions to draw: {x, z, r, at, kind}
+  stand: {}, standing: false, surge: null, // surges still to come per flag; the announced one: {at, zone, n, of, sides}
+  rewardsDue: 0, reward: null, zapUntil: 0, zapAt: 0,
   pops: [], // dust where a dinosaur went down: {x, z, at, size}
   bigKill: null, hold: 0, heldAt: -1, // the last big one: {at, x, z, type, elite}; seconds the dinosaurs still hold
 });
@@ -273,32 +284,102 @@ export function spawn(type, x, z, state = 'chase', gang = -1) {
 
 export const say = (text, seconds = 2.5) => { combat.message = text; combat.messageUntil = game.time + seconds; };
 
-// The first step on a flag queues its wave; directions come from the raid arrows on the map.
+// ---- where packs come from ----
+// The map's raid arrows give the sides. Nothing appears on screen or close to a dad.
+const SIDES = MAP ? [...new Map(MAP.raids.map((r) => { const len = Math.hypot(r.dx, r.dz); return [-r.dx / len, -r.dz / len]; }).map((s) => [s.map((v) => v.toFixed(2)).join(), s])).values()] : [];
+// the other street directions, for when a barricade or a block shuts off the map's own
+const COMPASS = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => !SIDES.some((s) => s[0] * x + s[1] * z > 0.9));
+const shuffled = (list) => list.map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+
+const PITCH = (CAMERA.pitchDeg * Math.PI) / 180, YAW = (CAMERA.yawDeg * Math.PI) / 180, TAN = Math.tan((CAMERA.fov * Math.PI) / 360);
+/** True if the camera, which follows the player, shows this spot (worked out for a 16:9 screen, with a margin). */
+export function inView(x, z, margin = 1.06) {
+  const { x: px, z: pz } = game.player.position;
+  const back = [Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)];
+  const v = [x - px - back[0] * CAMERA.distance, 0.8 - back[1] * CAMERA.distance, z - pz - back[2] * CAMERA.distance];
+  const depth = -(v[0] * back[0] + v[1] * back[1] + v[2] * back[2]);
+  if (depth <= 0) return false;
+  const across = v[0] * Math.cos(YAW) - v[2] * Math.sin(YAW);
+  const up = -v[0] * Math.sin(YAW) * Math.sin(PITCH) + v[1] * Math.cos(PITCH) - v[2] * Math.cos(YAW) * Math.sin(PITCH);
+  return Math.abs(up) < depth * TAN * margin && Math.abs(across) < depth * TAN * 1.75 * margin;
+}
+const hidden = (c) => { const [x, z] = centre(c); return field[c] >= 0 && field[c] < 90 && !inView(x, z) && dads.every((d) => distanceTo(d, x, z) >= SURGE.clear); };
+
+// A walkable spot out of sight, going out from (cx, cz) towards one side; null if that side has none.
+function spotFrom(cx, cz, [sx, sz], from = 14, spread = 5) {
+  for (let d = from; d <= 44; d += 4) {
+    const k = nearestOpen(cx + sx * d + (Math.random() - 0.5) * spread, cz + sz * d + (Math.random() - 0.5) * spread, hidden);
+    if (k >= 0) return centre(k);
+  }
+  return null;
+}
+
+// The hidden spot with the shortest walk to a dad (give or take), if no side leads anywhere.
+function anywhere() {
+  const good = [];
+  for (let k = 0; k < N * N; k++) if (hidden(k)) good.push(k);
+  if (!good.length) return null;
+  const near = good.reduce((a, k) => Math.min(a, field[k]), Infinity) + 6, close = good.filter((k) => field[k] <= near);
+  return centre(close[Math.floor(Math.random() * close.length)]);
+}
+
+// Up to `count` different sides that lead somewhere, the map's own first; never all four, so one stays free.
+function pickSides(cx, cz, count) {
+  const good = [];
+  for (const s of [...shuffled(SIDES), ...shuffled(COMPASS)]) {
+    if (good.length >= Math.min(count, 3)) break;
+    if (spotFrom(cx, cz, s)) good.push(s);
+  }
+  if (good.length) return good;
+  const at = anywhere();
+  if (!at) return [SIDES[0]];
+  const len = Math.hypot(at[0] - cx, at[1] - cz) || 1;
+  return [[(at[0] - cx) / len, (at[1] - cz) / len]];
+}
+
+// ---- flag stands ----
+// The first step on a flag starts its stand: three surges, announced, at the start and as the flag climbs. Each later
+// flag is bigger and comes from more sides. The last flag gets one big wave and the boss rule.
 function startWave(zone) {
   combat.started.add(zone.id);
   const n = combat.started.size;
   const list = [];
-  for (let i = 0; i < (12 + n * 4) * DUO.more; i++) list.push('compy');
-  for (let i = 0; i < (3 + n * 2) * DUO.more; i++) list.splice((i * 4 + 3) % list.length, 0, 'raptor');
+  const grow = n > 1 ? SURGE.grow : 1;
+  for (let i = 0; i < (12 + n * 4) * DUO.more * grow; i++) list.push('compy');
+  for (let i = 0; i < (3 + n * 2) * DUO.more * grow; i++) list.splice((i * 4 + 3) % list.length, 0, 'raptor');
   for (let i = 1; i <= n; i++) list.push('pachy');
   const mix = (type, count) => { for (let i = 0; i < count; i++) list.splice(Math.floor(((i + 0.6) / count) * list.length), 0, type); };
   mix('dilo', n);
   mix('bomber', n);
   if (n > 1) mix('caller', 1);
-  list.forEach((type, i) => combat.queue.push({ type, zone, at: game.time + 0.6 + i * 0.4 }));
-  say(zone.final ? 'Final wave!' : `Wave incoming: ${zone.name}`);
+  if (zone.final) {
+    const sides = pickSides(zone.x, zone.z, 3);
+    list.forEach((type, i) => combat.queue.push({ type, zone, side: sides[i % sides.length], at: game.time + 0.6 + i * 0.4 }));
+    say('Final wave!');
+    return;
+  }
+  const third = Math.ceil(list.length / 3);
+  combat.stand[zone.id] = { n, next: 0, chunks: [list.slice(0, third), list.slice(third, third * 2), list.slice(third * 2)] };
+}
+
+function surge(zone) {
+  const stand = combat.stand[zone.id], i = stand.next++;
+  const sides = pickSides(zone.x, zone.z, SURGE.sides[Math.min(stand.n, SURGE.sides.length) - 1][i]);
+  const at = game.time + SURGE.warn;
+  combat.surge = { at, zone: zone.id, n: i + 1, of: stand.chunks.length, sides: sides.map(([x, z]) => ({ x, z })) };
+  stand.chunks[i].forEach((type, k) => combat.queue.push({ type, zone, side: sides[k % sides.length], at: at + k * SURGE.gap }));
+  say(`Surge ${i + 1} of ${stand.chunks.length}: ${zone.name}`, SURGE.warn);
 }
 
 function spawnFromRaid(item) {
   const { zone, type } = item;
-  const raid = MAP.raids[Math.floor(Math.random() * MAP.raids.length)];
-  const len = Math.hypot(raid.dx, raid.dz);
-  const x = zone.x - (raid.dx / len) * 19 + (Math.random() - 0.5) * 5;
-  const z = zone.z - (raid.dz / len) * 19 + (Math.random() - 0.5) * 5;
-  const { player } = game;
-  const k = nearestOpen(x, z, (c) => field[c] >= 0 && Math.hypot(centre(c)[0] - player.position.x, centre(c)[1] - player.position.z) > 11);
-  const at = k >= 0 ? centre(k) : centre(nearestOpen(zone.x, zone.z));
-  const e = spawn(type, ...at);
+  const side = item.side ?? SIDES[Math.floor(Math.random() * SIDES.length)];
+  let at = spotFrom(zone.x, zone.z, side);
+  const others = at ? [] : [...SIDES, ...COMPASS];
+  for (let i = 0; !at && i < others.length; i++) at = spotFrom(zone.x, zone.z, others[i]);
+  at ??= anywhere();
+  const e = at ? spawn(type, ...at) : null;
+  if (e && combat.started.size > 1) e.rageUntil = game.time + SURGE.rush; // after the first flag they come running
   return e;
 }
 
@@ -309,31 +390,28 @@ export function contested(zone) {
   return enemies.some((e) => e.active && e.state !== 'die' && Math.hypot(e.x - zone.x, e.z - zone.z) < zone.r + 0.5);
 }
 
-// Keep up the pressure between waves: a small pack near the player, from one of the raid directions.
+// Keep up the pressure between waves: packs around the player, from more sides with every raised flag.
 function trickle(px, pz, chasing) {
   if (game.time < combat.trickleAt) return;
   const { escape } = combat;
   const left = 1 - TRICKLE.perFlag * (combat.raised / Math.max(1, MAP.zones.length - 1));
   combat.trickleAt = game.time + (escape ? ESCAPE.every : TRICKLE.every / left);
-  if (combat.queue.length || chasing > (escape ? ESCAPE.most : CAP - 8)) return;
-  spawnPack(px, pz, escape ? ESCAPE.pack : Math.round(DUO.more * Math.min(TRICKLE.maxPack, TRICKLE.pack + Math.floor(game.time / TRICKLE.growEvery))));
+  if (combat.queue.length || combat.standing || chasing > (escape ? ESCAPE.most : CAP - 8)) return;
+  const size = escape ? ESCAPE.pack : Math.round(DUO.more * Math.min(TRICKLE.maxPack, TRICKLE.pack + combat.raised + Math.floor(game.time / TRICKLE.growEvery)));
+  const sides = escape ? 2 : combat.raised < 2 ? combat.raised + 1 : 2 + Math.floor(Math.random() * 2);
+  spawnPack(px, pz, size, sides);
 }
 
-export function spawnPack(px, pz, size) {
+export function spawnPack(px, pz, size, count = 1) {
   combat.packAt = game.time;
-  const far = (c) => field[c] >= 0 && Math.hypot(centre(c)[0] - px, centre(c)[1] - pz) > TRICKLE.distance - 5;
-  const first = Math.floor(Math.random() * MAP.raids.length);
-  for (let n = 0; n < MAP.raids.length; n++) { // if that direction is off the map, try the next
-    const raid = MAP.raids[(first + n) % MAP.raids.length];
-    const len = Math.hypot(raid.dx, raid.dz);
-    const x = px - (raid.dx / len) * TRICKLE.distance, z = pz - (raid.dz / len) * TRICKLE.distance;
-    if (nearestOpen(x, z, far) < 0) continue;
-    const special = game.time > 45 && Math.random() < 0.45 ? (Math.random() < 0.5 ? 'dilo' : 'bomber') : null;
-    for (let i = 0; i < size; i++) {
-      const k = nearestOpen(x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, far);
-      if (k >= 0) spawn(i === 0 && special ? special : i % 4 === 3 ? 'raptor' : 'compy', ...centre(k));
-    }
-    return;
+  const sides = pickSides(px, pz, count);
+  const special = game.time > 45 && Math.random() < 0.45 ? (Math.random() < 0.5 ? 'dilo' : 'bomber') : null;
+  const spots = sides.map((s) => spotFrom(px, pz, s, TRICKLE.distance - 5)).filter(Boolean);
+  if (!spots.length) { const at = anywhere(); if (!at) return; spots.push(at); }
+  for (let i = 0; i < size; i++) {
+    const [x, z] = spots[i % spots.length];
+    const k = nearestOpen(x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, hidden);
+    if (k >= 0) spawn(i === 0 && special ? special : i % 4 === 3 ? 'raptor' : 'compy', ...centre(k));
   }
 }
 
@@ -344,7 +422,7 @@ const GRACE = 0.5;
 export function hurt(amount, type, d = lead) {
   const { self, stats, skills, body: { position } } = d;
   if (self.down || combat.dead || combat.won || untouchable(d) || game.time - self.hurtAt < GRACE) return;
-  amount *= stats.armor;
+  amount *= stats.armor * (DINOS[type] && !DINOS[type].boss ? 1 + PRESSURE.perFlag * combat.raised : 1);
   self.hp = Math.max(0, self.hp - amount);
   self.hurtAt = game.time;
   self.hurtBy[type] = (self.hurtBy[type] ?? 0) + amount; // read by the balance script
@@ -503,6 +581,26 @@ function fell(e, spec, px, pz) {
   if (!e.elite && !spec.boss && spec.hp < KILL.bigHp) return;
   combat.bigKill = { at: game.time, x: e.x, z: e.z, type: e.type, elite: e.elite };
   if (settings.effects > 0 && game.time - combat.heldAt >= KILL.every) Object.assign(combat, { hold: KILL.hold, heldAt: game.time });
+}
+
+// Hands out what a raised flag pays: the cards open, and what was picked takes effect.
+function rewards_(d) {
+  if (combat.reward === 'aidkit') for (const q of dads) { if (q.self.down) getUp(q); q.self.hp = q.stats.maxHp; }
+  if (combat.reward === 'zapper') combat.zapUntil = game.time + ZAPPER.seconds;
+  if (combat.reward === 'bonus') offerBonus();
+  combat.reward = null;
+  if (combat.rewardsDue > 0 && !progress.choices) { combat.rewardsDue--; offerRewards(); }
+  if (game.time >= combat.zapUntil || game.time < combat.zapAt || d.self.down) return;
+  const { x, z } = d.body.position;
+  let next = null, near = ZAPPER.reach;
+  for (const e of enemies) {
+    const far = Math.hypot(e.x - x, e.z - z);
+    if (e.active && e.state !== 'die' && e.state !== 'wait' && far < near) { near = far; next = e; }
+  }
+  if (!next) return;
+  combat.zapAt = game.time + ZAPPER.every;
+  combat.arcs.push({ x0: x, z0: z, x: next.x, z: next.z, at: game.time });
+  as(d, () => hit(next, ZAPPER.damage, 0.4));
 }
 
 // The bomber goes off: next to a dad it hurts him, and in any case the dinosaurs around it.
@@ -830,9 +928,16 @@ export function updateCombat(dt) {
       for (const d of dads) if (d.self.down) getUp(d);
       if (raised < MAP.zones.length) say('Safe zone! Rest here to heal.', 3);
     }
+    rewards_(lead);
+    combat.standing = false;
     for (const zone of MAP.zones) {
       const s = game.flags[zone.id];
-      if (!combat.started.has(zone.id) && !s.raised && !s.locked && !combat.down && Math.hypot(px - zone.x, pz - zone.z) < zone.r) startWave(zone);
+      const inside = !s.raised && !s.locked && !combat.down && Math.hypot(px - zone.x, pz - zone.z) < zone.r;
+      if (inside && !combat.started.has(zone.id)) startWave(zone);
+      if (inside) combat.standing = true;
+      const stand = combat.stand[zone.id];
+      if (stand && !s.raised && stand.next < stand.chunks.length && s.progress >= STAND.seconds * STAND.surgeAt[stand.next]
+        && !combat.queue.some((q) => q.zone === zone)) surge(zone);
       if (zone.final && combat.started.has(zone.id) && !s.raised) { // no rest at the last flag
         if (combat.queue.length) combat.moreAt = game.time + REINFORCE.every;
         else if (game.time >= combat.moreAt) for (let i = 0; i < REINFORCE.size * DUO.more; i++) combat.queue.push({ type: i % 4 === 3 ? 'raptor' : 'compy', zone, at: game.time + i * 0.4 });

@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
-import { combat, contested, DINOS, VOTE } from '../game/combat.js';
+import { combat, contested, DINOS, VOTE, ZAPPER } from '../game/combat.js';
 import { dads } from '../game/dads.js';
 import { rewards } from '../game/gates.js';
-import { FLAG_SECONDS } from '../game/flags.js';
+import { flagSeconds } from '../game/flags.js';
 import { MAP } from '../level/maps/index.js';
 import { Earned, MetaButtons } from './Meta.jsx';
 import { changeDadLink } from './DadSelect.jsx';
@@ -100,7 +100,20 @@ function Banner() {
   if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message)) return null; // DownCall says that
   const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
   const safe = /safe/i.test(main), good = safe || /done|found/i.test(main);
-  return <div key={combat.message} className={`banner${good ? ' good' : ''}`}>{safe ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
+  return <div key={combat.message} className={`banner${good ? ' good' : /^Surge/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
+}
+
+// How long the Porch Bug Zapper still runs.
+function Zapper() {
+  const left = combat.zapUntil - game.time;
+  if (left <= 0) return null;
+  return (
+    <div className="zap" role="timer" aria-label="Porch Bug Zapper">
+      <Icon name="zapper" />
+      <div className="bar"><i style={{ width: percent(left, ZAPPER.seconds) }} /></div>
+      <b>{Math.ceil(left)} s</b>
+    </div>
+  );
 }
 
 // The boss's name, his job and his health. While he takes more damage the job makes way for a call to shoot, and
@@ -172,7 +185,7 @@ export function CombatHud() {
   const inside = target && Math.hypot(game.player.position.x - target.x, game.player.position.z - target.z) < target.r;
   const stuck = zone && inside && contested(zone);
   const stash = rewards.find((r) => !r.taken && Math.hypot(game.player.position.x - r.x, game.player.position.z - r.z) < 3);
-  const filled = van ? van.progress : (flag?.progress ?? 0) / FLAG_SECONDS;
+  const filled = van ? van.progress : (flag ? flag.progress / flagSeconds(zone) : 0);
   const hp = percent(combat.hp, stats.maxHp), xp = percent(progress.xp, xpNeed(progress.level));
   const spoken = current() ?? newestJoke();
   const talk = current('radio') ?? (spoken && lost.current === spoken.text && !spoken.joke ? { who: spoken.speaker, text: spoken.text } : line.current);
@@ -201,12 +214,16 @@ export function CombatHud() {
             )}
             {filled > 0 && (
               <div className={`raise${stuck ? ' stuck' : ''}`}>
-                <div className="bar" role="img" aria-label={van ? 'Getting in' : 'Flag progress'}><i style={{ width: percent(filled, 1) }} /></div>
+                <div className="bar" role="img" aria-label={van ? 'Getting in' : 'Flag progress'}>
+                  <i style={{ width: percent(filled, 1) }} />
+                  {!van && [1, 2].map((n) => <em key={n} className={filled >= n / 3 ? 'held' : ''} style={{ left: percent(n, 3) }} />) /* it never drains below a third it has reached */}
+                </div>
                 {van && 'Getting in'}
               </div>
             )}
           </>
         )}
+        <Zapper />
         <DownCall />
       </div>
 

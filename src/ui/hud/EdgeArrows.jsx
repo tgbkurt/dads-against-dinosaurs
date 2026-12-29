@@ -1,22 +1,28 @@
 // Arrows at the edge of the screen: red for dinosaurs coming from outside it, gold for the next flag
-// or the minivan, blue for a side job, and the second dad with his face. When he is down, he is marked on the screen too.
+// or the minivan, blue for a side job, and the second dad with his face. A surge gets big arrows on the sides it comes
+// from; a pack still waiting nearby only a small quiet one. When he is down, he is marked on the screen too.
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { game } from '../../game/state.js';
-import { enemies } from '../../game/combat.js';
+import { combat, enemies } from '../../game/combat.js';
 import { face } from './faces.js';
 import { follow, pitch, pixels, project, yaw } from './screen.js';
 
 const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), down = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 const v = new THREE.Vector3();
 const FAR = 45; // dinosaurs further away than this are not announced
+const PACK_FAR = 34, PACKS = 2; // waiting packs: only the nearest ones
+const LINGER = 2.5; // seconds the surge arrows stay after the surge has arrived
+
+/** Angle on screen of a direction on the map; the camera never turns. */
+const heading = (x, z) => { v.set(x, 0, z); return Math.atan2(v.dot(down) * Math.sin(pitch), v.dot(right)); };
+const near = (a, list, by) => list.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < by);
 
 /** Angle on screen from the dad to a ground point, or null while the point is on screen. */
 function outside(x, z, margin) {
   const p = project(x, 0, z);
   if (p.z < 1 && Math.abs(p.x) < margin && Math.abs(p.y) < margin) return null;
-  v.set(x - game.player.position.x, 0, z - game.player.position.z);
-  return Math.atan2(v.dot(down) * Math.sin(pitch), v.dot(right));
+  return heading(x - game.player.position.x, z - game.player.position.z);
 }
 
 // Where a ray from the middle leaves the free part of the screen (panels sit in the corners).
@@ -32,9 +38,10 @@ function place(el, angle, w, h) {
 }
 
 const Arrow = <svg viewBox="0 0 30 30"><path d="M4 3L27 15L4 27L9 15Z" /></svg>;
+const Chevrons = <svg viewBox="0 0 30 30"><path d="M1 3H11L22 15L11 27H1L11 15ZM13 3H20L30 15L20 27H13L23 15Z" /></svg>;
 
 export function EdgeArrows({ target, job, partner }) {
-  const dinos = useRef([]), flag = useRef(), side = useRef(), mate = useRef(), goals = useRef();
+  const dinos = useRef([]), surges = useRef([]), packs = useRef([]), flag = useRef(), side = useRef(), mate = useRef(), goals = useRef();
   goals.current = [[flag, target], [side, job], [mate, partner?.body.position]];
   useLayoutEffect(() => {
     let raf;
@@ -43,6 +50,31 @@ export function EdgeArrows({ target, job, partner }) {
       const w = window.innerWidth, h = window.innerHeight;
       follow();
       const { x: px, z: pz } = game.player.position;
+
+      const { surge } = combat;
+      const coming = surge && game.time < surge.at + LINGER && !game.flags[surge.zone]?.raised ? surge.sides.map((q) => heading(q.x, q.z)) : [];
+      surges.current.forEach((el, i) => {
+        if (i < coming.length) place(el, coming[i], w, h);
+        else el.style.display = 'none';
+      });
+
+      const waiting = new Map(); // gang -> the middle of those still asleep
+      for (const e of enemies) {
+        if (!e.active || e.state !== 'wait' || e.gang === 'boss') continue;
+        const g = waiting.get(e.gang) ?? waiting.set(e.gang, { n: 0, x: 0, z: 0 }).get(e.gang);
+        g.n++; g.x += e.x; g.z += e.z;
+      }
+      const marked = [...coming];
+      const found = [...waiting.values()].map((g) => ({ x: g.x / g.n, z: g.z / g.n })).map((g) => ({ ...g, d: Math.hypot(g.x - px, g.z - pz) }))
+        .filter((g) => g.d < PACK_FAR).sort((a, b) => a.d - b.d);
+      let used = 0;
+      for (const g of found) {
+        const a = outside(g.x, g.z, 1.02);
+        if (a === null || used >= PACKS || near(a, marked, 0.35)) continue;
+        marked.push(a);
+        place(packs.current[used++], a, w, h);
+      }
+      for (let i = used; i < PACKS; i++) packs.current[i].style.display = 'none';
 
       const sides = [0, 1, 2, 3].map(() => ({ n: 0, x: 0, y: 0 })); // right, down, left, up
       for (const e of enemies) {
@@ -54,8 +86,9 @@ export function EdgeArrows({ target, job, partner }) {
       }
       sides.forEach((side, i) => {
         const el = dinos.current[i];
-        if (!side.n) { el.style.display = 'none'; return; }
-        place(el, Math.atan2(side.y, side.x), w, h);
+        const a = Math.atan2(side.y, side.x);
+        if (!side.n || near(a, coming, 0.5)) { el.style.display = 'none'; return; } // the surge arrow says it already
+        place(el, a, w, h);
         el.lastChild.textContent = side.n;
       });
 
@@ -81,6 +114,8 @@ export function EdgeArrows({ target, job, partner }) {
       <div className={`edge mate${partner?.self.down ? ' down' : ''}`} ref={mate}>{Arrow}{partner && <img src={face(partner.name)} alt="" />}<span /></div>
       <div className="edge flag" ref={flag}>{Arrow}<span /></div>
       <div className="edge job" ref={side}>{Arrow}<span /></div>
+      {[0, 1].map((i) => <div key={i} className="edge pack" ref={(el) => { packs.current[i] = el; }}>{Arrow}</div>)}
+      {[0, 1, 2].map((i) => <div key={i} className="edge surge" ref={(el) => { surges.current[i] = el; }}>{Chevrons}<span>Surge</span></div>)}
       {[0, 1, 2, 3].map((i) => <div key={i} className="edge" ref={(el) => { dinos.current[i] = el; }}>{Arrow}<span /></div>)}
     </>
   );

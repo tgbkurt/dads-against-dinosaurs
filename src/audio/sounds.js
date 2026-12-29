@@ -7,6 +7,7 @@ export const SOUNDS = {
   shell_drop: { gain: 0.1, most: 1, order: 0 },
   murat_blast_fire: { gain: 0.3, most: 3, order: 4, vary: 0.05 },
   zap: { gain: 0.2, most: 2, gap: 0.15 },
+  zapper: { gain: 0.3, most: 2, gap: 0.09, order: 2, vary: 0.15 },
   dad_step_alex: { gain: 0.13, most: 2, order: 0, vary: 0.1 },
   dad_step_murat: { gain: 0.13, most: 2, order: 0, vary: 0.1 },
   step_mud: { gain: 0.2, most: 2, order: 1, vary: 0.1 },
@@ -77,6 +78,8 @@ export const SOUNDS = {
   // flags, waves and the way home
   flag_start: { gain: 0.4, most: 1, order: 6, vary: 0 },
   flag_rope: { gain: 0.45, most: 1, order: 5, vary: 0.03 },
+  flag_won: { gain: 0.6, most: 1, order: 9, vary: 0 }, // a short sax fanfare on top of the chime
+  surge: { gain: 0.65, most: 1, order: 7, vary: 0.04 }, // far off, a couple of seconds before they arrive
   flag_raised: { gain: 0.7, most: 1, order: 8, vary: 0 },
   monitor_squeal: { gain: 0.22, most: 1, order: 6, vary: 0 },
   wave_horn: { gain: 0.5, most: 1, order: 7, vary: 0.02 },

@@ -1,10 +1,10 @@
 // Raising flags: it fills while you stand in the zone and slowly drains when you leave.
 import { game } from './state.js';
-import { combat, COMBAT, contested } from './combat.js';
+import { combat, COMBAT, contested, STAND } from './combat.js';
 import { resetGates, updateGates } from './gates.js';
 
-// With dinosaurs around, the zone has to be held for longer.
-export const FLAG_SECONDS = COMBAT ? 10 : 4;
+// With dinosaurs around, the zone has to be held for much longer: a stand with surges (combat.js).
+export const flagSeconds = (zone) => (!COMBAT ? 4 : zone.final ? STAND.final : STAND.seconds);
 
 export function resetFlags(map) {
   game.flags = Object.fromEntries(map.zones.map((z) => [z.id, { progress: 0, raised: false, locked: z.final }]));
@@ -20,10 +20,14 @@ export function updateFlags(map, dt) {
     state.locked = zone.final && !open;
     if (state.raised || state.locked) continue;
     const inside = !combat.down && Math.hypot(x - zone.x, z - zone.z) < zone.r;
-    // filling stops while a dinosaur is inside; it slowly drains after leaving the zone
-    const rate = inside ? (contested(zone) ? 0 : dt) : -dt * 0.5;
-    state.progress = Math.min(FLAG_SECONDS, Math.max(0, state.progress + rate));
-    state.raised = state.progress >= FLAG_SECONDS;
+    // Filling stops while a dinosaur is inside. Away from the zone it drains slowly, but only back to the last third
+    // that was reached, and never to nothing.
+    const full = flagSeconds(zone), rate = inside ? (contested(zone) ? 0 : dt) : -dt * 0.5;
+    state.best = Math.max(state.best ?? 0, state.progress);
+    const floor = Math.max(Math.min(state.best, 2), Math.floor(state.best / (full / 3)) * (full / 3));
+    state.progress = Math.min(full, Math.max(Math.min(floor, state.progress), state.progress + rate));
+    state.raised = state.progress >= full;
+    if (state.raised && COMBAT && !zone.final) combat.rewardsDue++;
   }
   updateGates();
 }

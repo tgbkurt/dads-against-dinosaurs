@@ -116,6 +116,8 @@ m.raid(62, 1, -1, 0);    // from east Pender
 m.raid(-38, -46, 0, 1);  // from north Carrall
 m.raid(64, 37, -1, 0);   // from east Keefer
 m.raid(44, -46, 0, 1);   // from Columbia
+m.raid(44, 60, 0, -1);   // from south Columbia
+m.raid(-64, 1, 1, 0);    // from west Pender
 
 m.zone('gate', 'Millennium Gate', -18, 1, 4.5, 'plaza', 'Wide street under the gate; they pour in from both ends.');
 m.zone('alley', 'Back Alley', 14, -30, 2, 'tight', 'Four metres wide; hold one end and watch the other.');

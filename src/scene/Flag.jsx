@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
-import { FLAG_SECONDS } from '../game/flags.js';
+import { flagSeconds } from '../game/flags.js';
 import { BOSS, combat, COMBAT, contested, enemies } from '../game/combat.js';
 import { curtainShape, REACH, ZONE, zoneBurst, zoneCurtain, zonePlane, zoneRing } from '../gfx/zoneRing.js';
 import { NO_MIRROR_LAYER } from './uniforms.js';
@@ -85,7 +85,7 @@ export function Flag({ zone }) {
     was.last = t;
     if (s.raised && !was.raised) Object.assign(was, { at: was.raised === false ? t : -99, from: refs.cloth.current.position.y });
     was.raised = s.raised;
-    const k = s.progress / FLAG_SECONDS;
+    const k = s.progress / flagSeconds(zone);
     const { x, z } = game.player.position;
     const inside = !s.raised && !s.locked && !combat.down && Math.hypot(x - zone.x, z - zone.z) < zone.r;
     const stuck = inside && contested(zone);

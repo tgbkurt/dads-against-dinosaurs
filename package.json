@@ -15,6 +15,7 @@
     "test:ai": "node scripts/ai-test.mjs",
     "test:partner": "node scripts/partner-test.mjs",
     "test:meta": "node scripts/meta-test.mjs",
+    "test:stand": "node scripts/stand-test.mjs",
     "test:gates": "node scripts/gates-test.mjs",
     "test:play": "node scripts/play-through.mjs",
     "test:world": "node scripts/world-test.mjs",

@@ -93,7 +93,13 @@ function watchDad() {
       if (++was.shots % 2 === 0) after(0.4, 'shell_drop');
     } else play('murat_blast_fire');
   }
-  for (const a of combat.arcs) if (!seenArcs.has(a)) { seenArcs.add(a); play('zap', from(a.x, a.z)); }
+  for (const a of combat.arcs) {
+    if (seenArcs.has(a)) continue;
+    seenArcs.add(a);
+    // the Porch Bug Zapper's bolts start at a dad, the jumps of the jumper cables at a dinosaur
+    const porch = game.time < combat.zapUntil && dads.some((d) => Math.hypot(d.body.position.x - a.x0, d.body.position.z - a.z0) < 0.5);
+    play(porch ? 'zapper' : 'zap', from(a.x, a.z));
+  }
   if (combat.hurtAt !== was.hurt) { was.hurt = combat.hurtAt; if (!combat.dead) play('dad_hurt', { rate: DAD === 'hank' ? 0.94 : 1.04 }); }
   if (combat.dead && !was.dead) { was.dead = true; play('game_over'); }
   const health = combat.hp / stats.maxHp;
@@ -208,12 +214,11 @@ function watchFlags() {
   let atLocked = false;
   for (const zone of MAP?.zones ?? []) {
     const { progress: now, raised, locked } = game.flags[zone.id], b = (was.flags[zone.id] ??= { progress: 0, raised: false });
-    if (raised && !b.raised) play('flag_raised');
-    else if (now > b.progress) {
+    if (!raised && now > b.progress) {
       if (b.progress === 0) play('flag_start');
       if (game.time >= was.ropeAt) { was.ropeAt = game.time + 3.4; play('flag_rope'); }
     }
-    b.progress = now; b.raised = raised;
+    b.progress = now;
     if (locked && Math.hypot(x - zone.x, z - zone.z) < zone.r) atLocked = true;
   }
   if (atLocked && !was.atLocked) play('ui_locked');
@@ -222,7 +227,7 @@ function watchFlags() {
   if (combat.started.size > was.waves) { // the baby monitor squeals, and they heard it
     was.waves = combat.started.size;
     play('monitor_squeal');
-    after(0.9, 'wave_horn');
+    if (!combat.stand?.[[...combat.started].at(-1)]) after(0.9, 'wave_horn'); // a flag with surges has its own warning
     if (was.waves === MAP.zones.length) after(2.2, 'herd_stampede');
   }
   if (combat.escape && !was.escape) { was.escape = combat.escape; after(0.8, 'herd_stampede'); after(1.6, 'wave_horn', { rate: 0.85 });
@@ -233,6 +238,21 @@ function watchFlags() {
   if (inVan && !was.inVan) play('van_start');
   was.inVan = inVan;
   if (combat.won && !was.won) { was.won = true; play('van_door'); after(0.35, 'van_door', { rate: 1.1 }); after(0.7, 'level_up', { rate: 0.8 }); after(1.1, 'van_horn'); after(1.4, 'van_horn'); }
+}
+
+// These two must be heard even while the reward cards, which open with a won flag, have the game paused.
+function watchStand() {
+  for (const zone of MAP?.zones ?? []) {
+    const { raised } = game.flags[zone.id], b = (was.flags[zone.id] ??= { progress: 0, raised: false });
+    if (raised && !b.raised) { play('flag_raised'); play('flag_won'); }
+    b.raised = raised;
+  }
+  const { surge } = combat;
+  if (surge && surge !== was.surge) { // from the side they will come from; the last one is closer and lower
+    const last = surge.n === surge.of, side = surge.sides[0];
+    play('surge', { pan: side ? from(side.x, side.z).pan : 0, level: last ? 1 : 0.7, rate: last ? 0.88 : 1 });
+  }
+  was.surge = surge;
 }
 
 function watchGates() {
@@ -272,7 +292,7 @@ function watchPickups() {
 function watchScreens() {
   const { choices, owned, locked } = progress;
   const taken = Object.values(owned).reduce((sum, n) => sum + n, 0);
-  if (choices && !was.choices) play('level_up');
+  if (choices && !was.choices) { if (!UPGRADES[choices[0]].reward) play('level_up'); } // a flag's reward already has its fanfare
   else if (choices && choices !== was.choices) play('ui_open'); // reroll or banish
   else if (choices && locked !== was.locked) play('ui_close', { rate: locked ? 1.2 : 0.9 });
   if (taken > was.owned) {
@@ -301,6 +321,7 @@ export function watchGame() {
     const back = BACKGROUND[MAP?.id] ?? { stem: 'loop_rain', level: 0.2 };
     loop('background', back.stem, back.level);
   }
+  watchStand();
   watchScreens();
   if (game.paused) return;
   watchDad();
