@@ -57,8 +57,9 @@ export const PROPS = {
   // extra environment models
   skytrainStation: { file: 'DAD_ENV_SkyTrainStation', box: [-13.06, 13.06, -5.5, 9.6] },
   poolBasin: { file: 'DAD_ENV_KitsPool_Basin', box: [-9.1, 9.1, -5.8, 5.8] },
-  lifeguard: { file: 'DAD_ENV_Beach_LifeguardTower', box: [-1.35, 1.35, -1.35, 2.43] },
-  driftwood: { file: 'DAD_ENV_Beach_DriftwoodLog', box: [-2.22, 2.22, -0.52, 0.52] },
+  lifeguard: { file: 'DAD_ENV_Coastal_LifeguardTower', box: [-1.41, 1.46, -1.39, 1.88] },
+  driftwood: { file: 'DAD_ENV_Coastal_DriftwoodLogs', box: [-2.14, 2.12, -1.18, 1.22] },
+  rowboat: { file: 'DAD_ENV_Coastal_SmallBoat', box: [-1.19, 1.04, -1.9, 1.95] },
   sailboat: { file: 'DAD_ENV_Beach_SmallSailboat', box: [-0.7, 0.7, -1.98, 2.15] },
   streetTree: { file: 'DAD_ENV_StreetTree_Leafy', box: [-2.22, 2.22, -1.98, 2.11] },
   bush: { file: 'DAD_ENV_Bush_Round', box: [-0.83, 0.86, -0.68, 0.62] },

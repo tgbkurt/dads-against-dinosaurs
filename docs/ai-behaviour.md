@@ -16,6 +16,12 @@ These are the rules the code in `src/game/ai/` follows. The numbers are at the t
 - They go for the nearest dad who is on his feet, but split up when too many are after the same one. A dad who is down is left alone.
 - They walk straight at him if nothing is in between, otherwise around the walls. A closed barricade stops them.
 - Big ones do not make way for small ones.
+- One that has walked for a second without getting anywhere forgets its habits for a moment and takes the plain way, a few
+  cells at a time. This is what gets it away from a corner, a prop or a patch of mud.
+- One that is shut off behind a barricade stands there until a way opens. It is only moved when both dads are more than
+  30 m away, so nobody sees a jump.
+- They only line up behind each other near a dad. Further off, and behind one who sleeps or stands still, they step
+  around instead, and the careful kinds walk around the edge of mud the same way.
 - In a raised flag's safe zone they walk at half speed.
 
 ## Who does what

@@ -232,10 +232,27 @@ export const openGround = (x, z) => { const k = index(x, z); return k >= 0 && !!
 export const clearWalk = (ax, az, bx, bz) => clear(walk, 1, ax, az, bx, bz);
 
 export function clear(grid, open, ax, az, bx, bz) {
+  if (grid === walk) return clearCells(grid, open, ax, az, bx, bz);
   const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5);
   for (let s = 1; s < steps; s++) {
     const k = index(ax + ((bx - ax) * s) / steps, az + ((bz - az) * s) / steps);
     if (k >= 0 && grid[k] !== open) return false;
+  }
+  return true;
+}
+
+// Every cell the line passes through, except the ones it starts and ends in. Sampled points miss the corner of a
+// wall, and a dinosaur sent along such a line stops against it or goes to and fro in front of it.
+function clearCells(grid, open, ax, az, bx, bz) {
+  const x = (ax + HALF) / CELL, z = (az + HALF) / CELL, u = (bx + HALF) / CELL, v = (bz + HALF) / CELL;
+  let i = Math.floor(x), j = Math.floor(z);
+  const ei = Math.floor(u), ej = Math.floor(v), si = u > x ? 1 : -1, sj = v > z ? 1 : -1;
+  const di = 1 / Math.abs(u - x), dj = 1 / Math.abs(v - z); // Infinity when the line does not move that way
+  let ti = u === x ? Infinity : (si > 0 ? i + 1 - x : x - i) * di, tj = v === z ? Infinity : (sj > 0 ? j + 1 - z : z - j) * dj;
+  while (Math.min(ti, tj) <= 1) {
+    if (ti < tj) { i += si; ti += di; } else { j += sj; tj += dj; }
+    if (i === ei && j === ej) return true;
+    if (i >= 0 && j >= 0 && i < N && j < N && grid[i + j * N] !== open) return false;
   }
   return true;
 }
@@ -515,6 +532,10 @@ function move(e, dx, dz) {
   if (stuck || open(e.x + dx, e.z + dz)) { e.x += dx; e.z += dz; }
   else if (open(e.x + dx, e.z)) e.x += dx;
   else if (open(e.x, e.z + dz)) e.z += dz;
+  else { // wedged into a corner: edges back towards the middle of its own cell
+    const [x, z] = centre(index(e.x, e.z)), d = Math.hypot(x - e.x, z - e.z), step = Math.min(d, Math.hypot(dx, dz));
+    if (d > 0.001) { e.x += ((x - e.x) / d) * step; e.z += ((z - e.z) / d) * step; }
+  }
 }
 
 function wake(gang) {
@@ -525,6 +546,8 @@ function wake(gang) {
   }
 }
 
+const UNSEEN = 30; // further than this from both dads nothing is on the screen
+const QUEUE = 6; // this close to a dad they line up behind each other instead of walking around
 const SLIDE = 9; // how fast a push dies down; pushes are speeds, so dinosaurs slide back instead of jumping
 
 /** Dazes a dinosaur and breaks off what it was doing. */
@@ -793,18 +816,31 @@ function updateEnemy(e, dt) {
   const { pace } = go;
   const len = Math.hypot(dx, dz) || 1;
   dx /= len; dz /= len;
+  const goX = dx, goZ = dz;
   for (const q of enemies) { // keep them from walking into each other
     if (q === e || !q.active || q.state === 'die' || spec.radius > DINOS[q.type].radius * 1.5) continue; // the big ones do not make way for the small ones
     const ox = e.x - q.x, oz = e.z - q.z, d = Math.hypot(ox, oz), min = spec.radius + DINOS[q.type].radius;
-    if (d < min && d > 0.001) { dx += (ox / d) * (1 - d / min) * 1.6; dz += (oz / d) * (1 - d / min) * 1.6; }
+    if (d >= min || d <= 0.001) continue;
+    const push = (1 - d / min) * 1.6, back = ((ox * goX + oz * goZ) / d) * push; // below 0: the other one is in the way
+    // Queueing is for the fight. On the way there, and behind one who sleeps or stands, a push that only holds back
+    // would leave whole crowds standing for good, so it turns into a step around.
+    const round = back < 0 && (dist > QUEUE || q.state === 'wait' || (q.state === 'chase' && !q.speed));
+    if (!round) { dx += (ox / d) * push; dz += (oz / d) * push; continue; }
+    const side = goX * oz - goZ * ox >= 0 ? 1 : -1;
+    dx += (ox / d) * push - goX * back + goZ * side * back;
+    dz += (oz / d) * push - goZ * back - goX * side * back;
   }
   // walled in or caught on something far from the dad: back onto the nearest way that leads to him
   const here = index(e.x, e.z);
   e.lost = here < 0 || field[here] < 0 ? e.lost + dt : 0;
   if (e.lost > 2) {
-    e.lost = 0;
     const k = nearestOpen(e.x, e.z, (c) => field[c] >= 0);
-    if (k >= 0) [e.x, e.z] = centre(k);
+    if (k >= 0) {
+      const [x, z] = centre(k);
+      if (dads.every((d) => distanceTo(d, e.x, e.z) > UNSEEN)) { e.x = x; e.z = z; e.lost = 0; } // off the screen: put back
+      else if (walk[here] && !spec.boss) { e.state = 'wait'; e.lost = 0; e.speed = 0; return; } // shut off behind something: stands there until a way opens
+      else { dx = x - e.x; dz = z - e.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; } // inside something: walks out
+    }
   }
   const speed = combat.dead || combat.won ? 0 : spec.speed * pace * (isSafe(e.x, e.z) ? SAFE.slow : 1) * (cold ? 0.45 : 1) * (game.time < e.rageUntil ? 1.35 : 1) * footing(e.x, e.z);
   e.speed = speed;

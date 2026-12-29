@@ -29,8 +29,9 @@ m.prop('poolPavilion', -49, 49.5, { scale: 1.1 }); // pool building
 m.landmark('Kits Pool', -42, 35, 5);
 
 // sand: logs, lifeguard towers, kiosk
-for (const [x, z] of [[-14, 14], [-7, 1], [4, 9], [8, -4], [-20, 18]]) m.prop('driftwood', x + 2, z + 0.4, { height: 0.7 });
+for (const [x, z] of [[-14, 12.8], [-7, 1], [4, 9], [8, -4], [-20, 18]]) m.prop('driftwood', x + 2, z + 0.4, { height: 0.7 });
 for (const [x, z] of [[-11.2, 6.8], [36.8, -29.2]]) m.prop('lifeguard', x, z);
+m.prop('rowboat', 1, 2, { rot: 90, height: 1 }); // pulled up on the sand
 m.box(4, 24, 11, 29, 3, '#e0b46a', { hidden: true });
 m.prop('dtlKioskBeach', 7.5, 26.5, { solid: false });
 

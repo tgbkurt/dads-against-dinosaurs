@@ -104,6 +104,16 @@ try {
     check('the small ones run when their leader falls', fled >= small.length / 2, `${fled} of ${small.length}`);
   }
 
+  {
+    // one who is asleep in the way is walked around, not queued behind (whole crowds once stood still like that)
+    const g = await start('trout-lake');
+    g.putBoth(48, 18);
+    g.run(0.1);
+    const p = g.lead.body.position, sleeper = g.spawn('raptor', p.x - 24, p.z, 'wait', 9), e = g.spawn('compy', p.x - 29, p.z);
+    g.run(4, g.heal);
+    check('a dinosaur walks around a sleeping one', sleeper.state === 'wait' && e.x > sleeper.x + 2, `${(e.x - sleeper.x).toFixed(1)} m past it`);
+  }
+
   // ---- kinds, on the open sports field and beach of Trout Lake ----
   const field = async (type, distance = 10) => {
     const g = await start('trout-lake');

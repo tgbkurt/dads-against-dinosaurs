@@ -22,6 +22,8 @@ export const HABITS = {
   caller: { flee: 1.15 },
   boss: { leash: 11, provoked: 22, memory: 4, home: 1.5 }, // how far a boss goes from its flag, and once it is shot at
   linda: { stepBack: 1.1 },
+  // wanting to walk and getting nowhere for `after` seconds: forgets its habits for `plain` seconds and just takes the way
+  stuck: { after: 1, moved: 0.5, plain: 1.8 },
   kevin: { every: 9, rush: 1.6, pace: 1.3 },
   // whom they go for, in metres that count as closer
   prey: { every: 0.4, stay: 2, behind: 2.5, busy: 2.5, weak: 3, flag: 6, share: 0.35, shareMost: 3.5 },
@@ -183,6 +185,13 @@ function beware(e) {
     if (d < r) { ax += (ox / d) * (1.4 - d / r); az += (oz / d) * (1.4 - d / r); }
   };
   if (hazard && CAREFUL.has(e.type)) for (const v of vents) if (hazard.slow || !v.struck) from(v.x, v.z, hazard.r + 1.2);
+  // straight ahead of it, a push backwards would only make it dither at the edge: it goes around instead
+  const go = Math.hypot(out.dx, out.dz), gx = go ? out.dx / go : 0, gz = go ? out.dz / go : 0, back = ax * gx + az * gz;
+  if (back < 0) {
+    const side = gx * az - gz * ax >= 0 ? 1 : -1;
+    ax += -gx * back + gz * side * back;
+    az += -gz * back - gx * side * back;
+  }
   const { boss } = combat;
   if (SMALL.has(e.type) && boss?.active && boss.state === 'attack' && !boss.struck) from(boss.x, boss.z, DINOS[boss.type].range + REACH);
   if (!ax && !az) return;
@@ -190,6 +199,18 @@ function beware(e) {
   out.dx = out.dx / len + ax * 1.6;
   out.dz = out.dz / len + az * 1.6;
   if (!out.pace) out.pace = 0.8;
+}
+
+/** Has it been walking for a while without getting anywhere? Whatever the reason, it then takes the plain way. */
+function caught(e, ai, dt) {
+  const h = HABITS.stuck;
+  if (ai.stamp === undefined || game.time - ai.seen > 0.2) { ai.stamp = game.time; ai.fromX = e.x; ai.fromZ = e.z; } // it was doing something else
+  ai.seen = game.time;
+  if (game.time - ai.stamp >= h.after) {
+    if (Math.hypot(e.x - ai.fromX, e.z - ai.fromZ) < h.moved) ai.plainUntil = game.time + h.plain;
+    ai.stamp = game.time; ai.fromX = e.x; ai.fromZ = e.z;
+  }
+  return game.time < ai.plainUntil;
 }
 
 /**
@@ -220,6 +241,12 @@ export function steerDino(e, dt, px, pz, dist, foe, sees) {
   if (game.time < ai.panicUntil) { if (backOff(e, px, pz)) out.pace = 1.1; return out; }
 
   if (ai.post && guard(e, ai, px, pz)) return out;
+  // no habit, no hazard, a few cells at a time along the way that is known to be open
+  if (ai.plainUntil > game.time && dist > 2) {
+    const spot = ahead(field, e.x, e.z, 4);
+    if (spot) towards(e, ...spot);
+    return out;
+  }
   if (!e.elite && dist > 0.01) KINDS[e.type](e, ai, px, pz, dist, foe, sees); // the regional manager just walks up to him
   // the ones that work from a distance wait outside a safe zone
   if ((e.type === 'dilo' || e.type === 'caller') && out.pace && isSafe(px, pz) && !isSafe(e.x, e.z)) {
@@ -227,6 +254,7 @@ export function steerDino(e, dt, px, pz, dist, foe, sees) {
     if (isSafe(e.x + (out.dx / len) * 1.2, e.z + (out.dz / len) * 1.2)) stop();
   }
   beware(e);
+  if (out.pace && dist > 3 + DINOS[e.type].radius && !(e.type === 'dilo' && sees)) caught(e, ai, dt); // a spitter in range sidesteps on purpose
   return out;
 }
 
