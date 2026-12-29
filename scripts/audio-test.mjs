@@ -70,6 +70,8 @@ const run = async (map, dad) => {
       await wait(150);
     }
     combat.boss = put(boss, 9); await wait(3000); combat.boss.x = x + 2; combat.boss.z = z; await wait(2500);
+    // a boss may step back or be on its way to the second dad: give it a little longer to take its swing
+    for (let i = 0; i < 20 && !window.__audio.audio.played[`_attack`]; i++) { combat.boss.x = x + 1.5; combat.boss.z = z; await wait(300); }
     const bossTrack = window.__audio.audio.track;
     kill(combat.boss); await wait(300);
     const mapTrack = window.__audio.audio.track;

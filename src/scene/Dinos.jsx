@@ -12,10 +12,11 @@ import { MAP } from '../level/maps/index.js';
 import { Tag } from './Tag.jsx';
 import { Shots } from './Shots.jsx';
 import { SkillEffects } from './SkillEffects.jsx';
+import { AimMarks, beat } from './AimMarks.jsx';
 
 const url = (type) => `/assets/dinos/${DINOS[type].file}.glb`;
 
-const WHITE = new THREE.Color(1.5, 1.35, 1.1), ICE = new THREE.Color(0.1, 0.42, 0.8), FUSE = new THREE.Color(1.6, 0.25, 0.05), EMBER = new THREE.Color(1.5, 0.5, 0.05), GOLD = new THREE.Color(0.75, 0.46, 0.06);
+const WHITE = new THREE.Color(1.5, 1.35, 1.1), ICE = new THREE.Color(0.1, 0.42, 0.8), FUSE = new THREE.Color(1.6, 0.25, 0.05), EMBER = new THREE.Color(1.5, 0.5, 0.05), GOLD = new THREE.Color(0.75, 0.46, 0.06), PRIMED = new THREE.Color(1.3, 0.62, 0.04);
 
 // In a big pack only the nearest dinosaurs get the full treatment: the others cast no shadow and move
 // their bones every second frame. Bosses, elites and the big ones always count as near.
@@ -74,13 +75,14 @@ function Dino({ enemy, turn }) {
     const chill = game.time < enemy.chillUntil ? 0.6 : 0;
     const fuse = spec.blast && enemy.state === 'attack' ? 0.5 + 0.5 * Math.sin(enemy.t * enemy.t * 60) : 0; // blinks faster and faster
     const burn = game.time < enemy.burnUntil ? 0.35 + 0.2 * Math.sin(game.time * 23 + enemy.x) : 0;
-    const open = enemy.state === 'vote' ? 0.4 + 0.2 * Math.sin(game.time * 9) : 0; // glows gold while he takes more damage
-    const look = flash + chill * 10 + fuse * 100 + burn * 1000 + open * 1e7 + (enemy.elite ? 1e5 : 0);
+    const open = enemy.state === 'vote' || enemy.mark === 'open' ? 0.4 + 0.2 * Math.sin(game.time * 9) : 0; // glows gold while he takes more damage
+    const primed = enemy.mark === 'boom' ? 0.15 + 0.65 * beat(game.time) : 0; // a bomber worth shooting: his body beats
+    const look = flash + chill * 10 + fuse * 100 + burn * 1000 + open * 1e7 + primed * 1e9 + (enemy.elite ? 1e5 : 0);
     if (look !== rig.look) {
       rig.look = look;
       const k = flash * (spec.boss ? 0.45 : 1);
       for (const { material, emissive, intensity } of rig.skins) {
-        material.emissive.copy(emissive).multiplyScalar(intensity).lerp(GOLD, enemy.elite ? 0.55 : open).lerp(ICE, chill).lerp(EMBER, burn).lerp(FUSE, fuse).lerp(WHITE, k);
+        material.emissive.copy(emissive).multiplyScalar(intensity).lerp(GOLD, Math.max(enemy.elite ? 0.55 : 0, open)).lerp(PRIMED, primed).lerp(ICE, chill).lerp(EMBER, burn).lerp(FUSE, fuse).lerp(WHITE, k);
         material.emissiveIntensity = look > 0 ? 1 : intensity;
         if (look === 0) material.emissive.copy(emissive);
       }
@@ -99,7 +101,7 @@ function Dino({ enemy, turn }) {
       rig.playing = want;
     }
     rig.last = enemy.t;
-    action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1)) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : 1);
+    action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1)) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
     rig.owed += Math.min(delta, 0.1);
     if (near || (frame + turn) % 2 === 0) { rig.mixer.update(rig.owed); rig.owed = 0; }
   }, -8.4);
@@ -153,6 +155,7 @@ export function Dinos() {
       <Shots />
       <Pops />
       <SkillEffects />
+      <AimMarks />
     </>
   );
 }

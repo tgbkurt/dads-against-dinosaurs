@@ -11,7 +11,9 @@ export const settings = {
 const CHOICES = { graphics: ['auto', 'high', 'medium', 'low'] };
 const LEAST = { effects: 0.2, music: 0, sounds: 0 }; // the settings that are a number up to 1
 
-const VERSION = 2; // 2: the mouse aims unless switched off; the old default saved before that does not count
+// 2 and 3: the mouse aims unless it is switched off in the settings screen; automatic aim saved before that (by the
+// old default, or by a T pressed by accident next to WASD) does not count
+const VERSION = 3;
 try {
   const { version, ...saved } = JSON.parse(localStorage.getItem(KEY)) ?? {};
   if (version !== VERSION) delete saved.manualAim;
@@ -20,9 +22,11 @@ try {
 // ?aim=auto or ?aim=mouse for this visit, used by the tests
 const asked = new URLSearchParams(globalThis.window?.location?.search ?? '').get('aim');
 if (asked) settings.manualAim = asked !== 'auto';
+let keptAim = settings.manualAim; // what is remembered: the T key only lasts for this visit
 
-export function setSetting(name, value) {
+export function setSetting(name, value, keep = true) {
   if (name in CHOICES) settings[name] = CHOICES[name].includes(value) ? value : CHOICES[name][0];
   else settings[name] = name in LEAST ? Math.min(1, Math.max(LEAST[name], Number(value) || 0)) : !!value;
-  try { localStorage.setItem(KEY, JSON.stringify({ ...settings, version: VERSION })); } catch { /* it still applies to this run */ }
+  if (name === 'manualAim' && keep) keptAim = settings.manualAim;
+  try { localStorage.setItem(KEY, JSON.stringify({ ...settings, manualAim: keptAim, version: VERSION })); } catch { /* it still applies to this run */ }
 }

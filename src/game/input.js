@@ -75,7 +75,7 @@ export function attachPointer(el) {
       if (!e.repeat) press(ACTIONS[e.code]);
       return;
     }
-    if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { setSetting('manualAim', !settings.manualAim); return; }
+    if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { setSetting('manualAim', !settings.manualAim, false); return; }
     if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); // arrows would scroll the page
     if (!e.repeat || !pressed.has(e.code)) pressed.set(e.code, ++order);

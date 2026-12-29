@@ -215,6 +215,18 @@
   "zapper_1",
   "zapper_2"
  ],
+ "fuse": [
+  "fuse"
+ ],
+ "caller": [
+  "caller"
+ ],
+ "call_cut": [
+  "call_cut"
+ ],
+ "open_bell": [
+  "open_bell"
+ ],
  "kill_pop": [
   "kill_pop_1",
   "kill_pop_2",

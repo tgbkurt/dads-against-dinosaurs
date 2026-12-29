@@ -18,6 +18,7 @@ import { world } from '../game/world.js';
 import { Bubble, coversMark, newestJoke } from './hud/Bubble.jsx';
 import { EdgeArrows } from './hud/EdgeArrows.jsx';
 import { Icon } from './hud/Icon.jsx';
+import { MarkHint } from './hud/MarkHint.jsx';
 import { DownCall, Partner } from './hud/Partner.jsx';
 import { MiniMap } from './hud/MiniMap.jsx';
 import { createRadio } from './hud/radio.js';
@@ -33,12 +34,12 @@ function currentZone() {
   return open.find((q) => Math.hypot(x - q.x, z - q.z) < q.r) ?? open[0] ?? null;
 }
 
-function Goal({ zone, van, job, inside, stuck, boss }) {
+function Goal({ zone, van, job, inside, stuck, slowed, boss }) {
   const next = MAP.zones.indexOf(zone);
   let task = 'Get to the flag';
   if (boss) task = `Beat ${DINOS[boss.type].boss} to raise the last flag`;
   else if (van) task = inside ? 'Stay by the door' : 'Run for it! Everyone is awake';
-  else if (inside) task = stuck ? 'Clear the circle, the flag has stopped' : 'Stay in the circle';
+  else if (inside) task = stuck ? 'Clear the circle, the flag has stopped' : slowed ? 'Slowed: a dino or two in the circle' : 'Stay in the circle';
   return (
     <div className="hud goal">
       <div className="flags" role="img" aria-label={`${MAP.zones.filter((z) => game.flags[z.id].raised).length} of ${MAP.zones.length} flags`}>
@@ -96,11 +97,13 @@ function Skills() {
   );
 }
 
+const CUT = /call cut off/i;
+
 function Banner() {
   if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message)) return null; // DownCall says that
   const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
-  const safe = /safe/i.test(main), good = safe || /done|found/i.test(main);
-  return <div key={combat.message} className={`banner${good ? ' good' : /^Surge/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
+  const safe = /safe/i.test(main), win = CUT.test(main), good = safe || win || /done|found/i.test(main);
+  return <div key={combat.message} className={`banner${win ? ' good win' : good ? ' good' : /^Surge/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{win ? <small>No help for them</small> : detail && <small>{detail}</small>}</div>;
 }
 
 // How long the Porch Bug Zapper still runs.
@@ -184,6 +187,7 @@ export function CombatHud() {
   const target = zone ?? van;
   const inside = target && Math.hypot(game.player.position.x - target.x, game.player.position.z - target.z) < target.r;
   const stuck = zone && inside && contested(zone);
+  const slowed = zone && inside && !stuck && combat.slowed === zone.id; // one or two small ones in the circle
   const stash = rewards.find((r) => !r.taken && Math.hypot(game.player.position.x - r.x, game.player.position.z - r.z) < 3);
   const filled = van ? van.progress : (flag ? flag.progress / flagSeconds(zone) : 0);
   const hp = percent(combat.hp, stats.maxHp), xp = percent(progress.xp, xpNeed(progress.level));
@@ -193,7 +197,7 @@ export function CombatHud() {
     <>
       {game.time - combat.hurtAt < 0.25 && <div className="hurt" />}
       <EdgeArrows target={target} job={job} partner={dads[1]} />
-      <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} boss={boss} />
+      <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} slowed={slowed} boss={boss} />
       <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} partner={dads[1]} onOpen={() => window.dispatchEvent(new Event('dad:map'))} />
 
       <button type="button" className="hud cog" aria-label="Settings" title="Settings (Esc)" onClick={(e) => { e.currentTarget.blur(); window.dispatchEvent(new Event('dad:settings')); }}><Icon name="cog" /></button>
@@ -201,7 +205,10 @@ export function CombatHud() {
 
       <div className="hud top">
         {boss ? (
-          <Boss boss={boss} />
+          <>
+            <Boss boss={boss} />
+            {CUT.test(combat.message) && <Banner />}
+          </>
         ) : (
           <>
             <Banner />
@@ -213,17 +220,18 @@ export function CombatHud() {
               <div className="raise"><div className="bar" role="img" aria-label="Opening the stash"><i style={{ width: percent(stash.progress, 1) }} /></div>Opening the stash</div>
             )}
             {filled > 0 && (
-              <div className={`raise${stuck ? ' stuck' : ''}`}>
+              <div className={`raise${stuck ? ' stuck' : slowed ? ' slowed' : ''}`}>
                 <div className="bar" role="img" aria-label={van ? 'Getting in' : 'Flag progress'}>
                   <i style={{ width: percent(filled, 1) }} />
                   {!van && [1, 2].map((n) => <em key={n} className={filled >= n / 3 ? 'held' : ''} style={{ left: percent(n, 3) }} />) /* it never drains below a third it has reached */}
                 </div>
-                {van && 'Getting in'}
+                {van ? 'Getting in' : stuck ? <b>Blocked</b> : slowed && <b>Slowed</b>}
               </div>
             )}
           </>
         )}
         <Zapper />
+        <MarkHint />
         <DownCall />
       </div>
 

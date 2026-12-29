@@ -97,6 +97,29 @@ tick(); tick(); tick();
 check('a won flag is heard although the cards pause the game', count('flag_won') === 1 && count('flag_raised') === 1, `${count('flag_won')} fanfare`);
 check('no level-up sound on top of it', count('level_up') === level);
 
+// the three worth aiming at
+const { enemies, CHOICE } = await load('/src/game/combat.js');
+const dino = (type, dx) => { const e = { type, active: true, state: 'chase', mark: null, x: x + dx, z, hitAt: -1, smackAt: -1, struck: false, stun: 0, burnUntil: 0 }; enemies.push(e); return e; };
+game.choosing = false; progress.choices = null;
+const bomber = dino('bomber', 3), caller = dino('caller', 4), pachy = dino('pachy', 5);
+tick();
+bomber.mark = 'boom'; tick(); bomber.mark = null; tick(0.3); bomber.mark = 'boom'; tick();
+check('a marked bomber fizzes once, also if the mark flickers', count('fuse') === 1, `${count('fuse')}`);
+let stopped = false;
+caller.mark = 'calling'; tick();
+const voice = playing.at(-1).s; playing.at(-1).until = ctx.currentTime + 2.6; voice.stop = () => { stopped = true; };
+tick(1);
+check('the call is heard while it lasts', count('caller') === 1 && !stopped);
+caller.mark = null; combat.message = 'Call cut off!'; combat.messageUntil = game.time + 2; tick(); tick();
+check('cut off: the call stops and chokes once', stopped && count('call_cut') === 1, `${count('call_cut')} choke`);
+pachy.mark = 'open'; tick(); tick();
+check('the open salesman rings once', count('open_bell') === 1);
+tick(0.5);
+combat.blasts.push({ x: x + 3, z, r: 2.4, at: game.time, kind: 'fire' }); tick(0.5);
+const small = count('boom_pack');
+combat.blasts.push({ x: x + 3, z, r: CHOICE.bomb.r, at: game.time, kind: 'fire' }); tick();
+check('only the pack blast is the heavy one', small === 0 && count('boom_pack') === 1);
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

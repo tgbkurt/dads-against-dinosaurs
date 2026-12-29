@@ -41,7 +41,12 @@ export const SOUNDS = {
   spit: { gain: 0.5, most: 2, order: 4 },
   splat: { gain: 0.4, most: 2, gap: 0.08, order: 3 },
   boil: { gain: 0.6, most: 2, gap: 0.1, order: 5 },
-  caller: { file: 'wave_horn', gain: 0.4, most: 1, gap: 1, order: 5, rate: 1.55 }, // its crest really was a horn
+  // the three worth aiming at (e.mark): a fuse, a climbing call and its choke, a bell for 'hit now'
+  caller: { gain: 0.5, most: 1, gap: 0.3, order: 7, vary: 0 },
+  call_cut: { gain: 0.65, most: 1, order: 8, vary: 0.04 },
+  fuse: { gain: 0.45, most: 2, gap: 0.2, order: 6 },
+  open_bell: { gain: 0.45, most: 2, gap: 0.2, order: 8, vary: 0 },
+  boom_pack: { file: 'explosion', gain: 0.9, most: 1, order: 8, rate: 0.62, vary: 0.04 }, // a bomber taking its pack
 
   // bosses
   gary_roar: { gain: 0.8, most: 1, order: 8, vary: 0.03 },

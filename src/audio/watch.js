@@ -2,14 +2,14 @@
 // for its lines. It only reads: the game logic does not know about sound.
 import { CAMERA, DAD, PLAYER } from '../config.js';
 import { game } from '../game/state.js';
-import { combat, DINOS, enemies } from '../game/combat.js';
+import { CHOICE, combat, DINOS, enemies } from '../game/combat.js';
 import { pickups, progress, stats, UPGRADES } from '../game/progress.js';
 import { dads, partner } from '../game/dads.js';
 import { gates, rewards } from '../game/gates.js';
 import { skills } from '../game/skills.js';
 import { footing, hazard, world } from '../game/world.js';
 import { MAP } from '../level/maps/index.js';
-import { load, loop, play, running } from './engine.js';
+import { hush, load, loop, play, running } from './engine.js';
 import { BACKGROUND, MUSIC, SOUNDS } from './sounds.js';
 
 const yaw = (CAMERA.yawDeg * Math.PI) / 180;
@@ -30,7 +30,7 @@ const music = (name, fade) => loop('music', MUSIC[name].stem, MUSIC[name].level,
 
 // Dinosaurs without a sound of their own borrow one at another pitch.
 const DIE = { compy: ['compy_die'], raptor: ['raptor_die'], pachy: ['pachy_die'], dilo: ['raptor_die', 1.3], caller: ['pachy_die', 0.8] }; // the bomber dies with its blast
-const ATTACK = { compy: ['compy_chirp'], raptor: ['raptor_attack'], pachy: ['pachy_grunt'], bomber: ['boil'], caller: ['caller'] }; // the spitter: when it spits
+const ATTACK = { compy: ['compy_chirp'], raptor: ['raptor_attack'], pachy: ['pachy_grunt'], bomber: ['boil'] }; // the spitter: when it spits; the caller: see watchMarks
 const HEAVY = ['pachy', 'caller'];
 const STEPS = { gary: 0.62, msrex: 0.55, kevin: 0.42 }; // seconds between two steps; Linda flies
 
@@ -198,6 +198,10 @@ function watchBlasts() {
     seenBlasts.add(b);
     if (!BLAST[b.kind]) continue;
     play(BLAST[b.kind], from(b.x, b.z));
+    if (b.kind === 'fire' && b.r === CHOICE.bomb.r) { // shot down among its pack: much heavier
+      play('boom_pack', from(b.x, b.z));
+      play('kill_big', from(b.x, b.z, { rate: 0.7 }));
+    }
     if (b.kind === 'fire' && hazard?.kind === 'fire' && b.r === hazard.r) { // a crate of firecrackers
       for (let i = 1; i < 6; i++) after(i * 0.07 + Math.random() * 0.05, 'crackers', from(b.x, b.z));
     }
@@ -253,6 +257,29 @@ function watchStand() {
     play('surge', { pan: side ? from(side.x, side.z).pan : 0, level: last ? 1 : 0.7, rate: last ? 0.88 : 1 });
   }
   was.surge = surge;
+}
+
+// The three worth aiming at. The call is heard as long as it lasts and stops the moment it does not.
+const marks = new WeakMap(); // dinosaur -> {mark, fuseAt}
+let calling = false, cutAt = 0;
+function watchMarks() {
+  let now = false;
+  for (const e of enemies) {
+    let b = marks.get(e);
+    if (!b) marks.set(e, b = { mark: null, fuseAt: 0 });
+    const mark = e.active && e.state !== 'die' ? e.mark ?? null : null;
+    if (mark === 'calling') now = true;
+    if (mark !== b.mark) {
+      const f = from(e.x, e.z), near = { ...f, level: Math.max(0.6, f.level) };
+      if (mark === 'calling') play('caller', near);
+      if (mark === 'open') play('open_bell', near);
+      if (mark === 'boom' && game.time >= b.fuseAt) { b.fuseAt = game.time + 2; play('fuse', near); } // a pack that comes and goes fizzes once
+      b.mark = mark;
+    }
+  }
+  if (calling && !now) hush('caller');
+  calling = now;
+  if (combat.message === 'Call cut off!' && combat.messageUntil !== cutAt) { cutAt = combat.messageUntil; play('call_cut'); }
 }
 
 function watchGates() {
@@ -328,6 +355,7 @@ export function watchGame() {
   watchPartner();
   watchDinos();
   watchKills();
+  watchMarks();
   watchFire();
   watchBlasts();
   if (MAP) watchFlags();

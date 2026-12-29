@@ -11,6 +11,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 - **Pick a dad.** Alex fires wide, short blasts that suit a crowd. Murat fires narrow, long shots that go through a whole line of dinosaurs.
 - **Look after each other.** The other dad moves, shoots and picks his own upgrades. When one of you goes down, the other can help him up. The run ends when both are down.
 - **Raise the flags.** Each flag is a stand of about 25 seconds in its ring, against three announced surges of dinosaurs from more sides at every later flag. A raised flag is a safe zone and lets you pick a reward. The last flag unlocks after the others and is taken from a boss.
+- **Choose your target.** Shoot a bomber and it takes its pack with it, hit a caller hard enough to cut off its call, and punish a salesman who has just missed a charge.
 - **Survive the way there.** Gangs wait in the streets, and a boss sleeps on the last flag.
 - **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
 - **Mix fire, ice and electricity.** Hit a chilled dinosaur with fire, for example, and it bursts into steam.
@@ -102,7 +103,9 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:partner` | The second dad |
 | `npm run test:meta` | Dad Points, The Garage and goals |
 | `npm run test:skills` | Dash, special moves, enemy types |
-| `npm run test:stand` | The flag stands, surges and rewards (no browser) | Level-up cards and evolutions (no browser) |
+| `npm run test:stand` | The flag stands, surges and rewards (no browser) |
+| `npm run test:choices` | Bombers, callers and salesmen as aiming choices (no browser) |
+| `npm run test:cards` | Level-up cards and evolutions (no browser) |
 | `npm run test:gates` | Barricades and stashes (no browser) |
 | `npm run test:world` | Hazards, side jobs, settings |
 | `npm run test:audio` | Sound and music on every map |

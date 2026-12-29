@@ -129,6 +129,11 @@ export function play(name, { pan = 0, level = 1, rate = 1, delay = 0 } = {}) {
   return true;
 }
 
+/** Cuts off an effect that is still playing, for one that stops with what it stands for. */
+export function hush(name) {
+  for (const v of voices.filter((q) => q.name === name)) v.end();
+}
+
 // ---- things that keep playing: one music track, and loops such as the rain or a car alarm ----
 const loops = {}; // slot -> {stem, gain, source}
 

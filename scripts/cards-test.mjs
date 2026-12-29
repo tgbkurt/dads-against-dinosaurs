@@ -3,6 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 globalThis.window = { location: { search: '?map=kitsilano&dad=alex' } };
+// the same draws every run, so that a failure can be looked at again (SEED=n for others)
+let seed = Number(process.env.SEED ?? 1);
+Math.random = () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const server = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
 const p = await server.ssrLoadModule('/src/game/progress.js');
 const { progress, UPGRADES } = p;
@@ -20,7 +28,10 @@ for (let run = 0; run < 3000; run++) {
       const roles = [...progress.choices], kept = progress.locked;
       if (roles.length !== 3 || !roles.every((q) => UPGRADES[q].subclass) || p.reroll() || p.banish(roles[0]) || p.lock(roles[0])) bad.role++;
       const pick = roles[run % 3];
-      if (!p.choose(pick) || progress.subclass !== pick || progress.locked !== kept) bad.role++;
+      const chosen = p.choose(pick);
+      // a role may fill up the locked card with what it gives: then the lock is let go
+      const full = !!kept && (progress.owned[kept] ?? 0) >= UPGRADES[kept].max;
+      if (!chosen || progress.subclass !== pick || progress.locked !== (full ? null : kept)) bad.role++;
       continue;
     }
     if (progress.choices.some((q) => UPGRADES[q].subclass)) bad.role++;
@@ -40,6 +51,12 @@ for (let run = 0; run < 3000; run++) {
   }
 }
 check('a subclass is offered once, at its level', !bad.role, bad.role);
+// Grill Master gives a Grill: with that card locked one step short of its limit, the lock has to go
+p.resetProgress();
+Object.assign(progress, { level: p.SUBCLASS_LEVEL - 1, locked: 'grill' });
+progress.owned.grill = UPGRADES.grill.max - 1;
+level();
+check('a locked card that a role fills up is let go', p.choose('grillmaster') && progress.locked === null && progress.owned.grill === UPGRADES.grill.max, `locked ${progress.locked}`);
 check('no card twice or unknown', !bad.repeat, bad.repeat);
 check('a reroll brings other cards', !bad.same, bad.same);
 check('a locked card stays', !bad.lost, bad.lost);
