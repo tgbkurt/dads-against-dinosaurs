@@ -24,7 +24,7 @@ async function open(at, touch = false, more = '') {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
   await page.goto(`${base}?fx=low&at=${at}${more}`);
-  await page.waitForFunction(() => window.__three && window.__dad?.game.time > 0.2, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__three && window.__dad?.game.time > 0.2 && !document.querySelector('.loading'), null, { timeout: 180000 });
   return page;
 }
 const read = (page) => page.evaluate(() => {

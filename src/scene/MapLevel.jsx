@@ -15,8 +15,15 @@ import { PROPS, propUrl } from '../level/maps/props.js';
 import { USE } from '../gfx/look.js';
 import { kindOf, wetGround } from '../gfx/ground.js';
 import { grime } from '../gfx/grime.js';
+import { edgeOf, GROW } from '../gfx/edges.js';
+import { ribbon } from '../gfx/ribbon.js';
 
-const groundMaterial = (color, roughness, shape) => wetGround(new THREE.MeshStandardMaterial({ color, roughness }), kindOf(color), shape);
+const groundMaterial = (color, roughness, shape) => wetGround(new THREE.MeshStandardMaterial({ color, roughness }), kindOf(color), shape, edgeOf(color));
+// soft pieces are drawn larger, the shader cuts them along an uneven line
+const sizeOf = (f) => {
+  const more = edgeOf(f.color) === 'soft' ? GROW : 0;
+  return f.rx ? [f.rx + more, 1, f.rz + more] : [f.w + more * 2, 1, f.d + more * 2];
+};
 const pathMaterial = wetGround(new THREE.MeshStandardMaterial({ color: '#8d8578', vertexColors: true, roughness: 0.82 }), kindOf('#cdbb95'), 'strip');
 
 const solid = grime(withCutaway(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, flatShading: true })));
@@ -90,7 +97,7 @@ function Floor({ map }) {
     <>
       <mesh geometry={plane} position-y={-0.01} scale={[320, 1, 320]} receiveShadow layers={1} material={base} />
       {map.flats.map((f, i) => (
-        <mesh key={i} geometry={f.rx ? disc : plane} position={[f.x, 0.008 + i * 0.0012, f.z]} scale={f.rx ? [f.rx, 1, f.rz] : [f.w, 1, f.d]} receiveShadow layers={1} material={flats[i]} />
+        <mesh key={i} geometry={f.rx ? disc : plane} position={[f.x, 0.008 + i * 0.0012, f.z]} scale={sizeOf(f)} receiveShadow layers={1} material={flats[i]} />
       ))}
       {!USE.sea && map.waters.map((w, i) => (
         <mesh key={i} geometry={w.rx ? disc : plane} material={waterMaterial} position={[w.x, 0.2, w.z]} scale={w.rx ? [w.rx, 1, w.rz] : [w.w, 1, w.d]} receiveShadow />
@@ -104,6 +111,10 @@ function Routes({ map }) {
   const geometry = useMemo(() => {
     const parts = [];
     for (const { points, width, color } of map.paths) {
+      if (USE.edges) {
+        if (width) parts.push(...ribbon(points, width).map((g) => paint(g, color)));
+        continue;
+      }
       for (let i = 1; i < points.length; i++) {
         const [ax, az] = points[i - 1], [bx, bz] = points[i];
         const length = Math.hypot(bx - ax, bz - az);

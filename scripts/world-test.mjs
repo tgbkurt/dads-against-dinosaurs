@@ -17,8 +17,8 @@ async function open(query) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
-  await page.goto(`${base}?partner=0&${query}`, { timeout: 180000 });
-  await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 });
+  await page.goto(`${base}?aim=auto&partner=0&${query}`, { timeout: 180000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.5 && !document.querySelector('.loading'), null, { timeout: 180000 });
   await page.evaluate(async () => {
     window.__world = await import('/src/game/world.js');
     window.__combat = await import('/src/game/combat.js');

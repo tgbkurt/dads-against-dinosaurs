@@ -39,6 +39,13 @@ function blur(src, r) {
   return a;
 }
 
+/** Metres to the water at a point of the map, negative in it. Ready once shoreTexture() has run. */
+let field = null;
+export function shoreDistance(x, z) {
+  const at = (v) => Math.min(N - 1, Math.max(0, Math.floor(((v + SHORE_HALF) / (SHORE_HALF * 2)) * N)));
+  return field ? field[at(z) * N + at(x)] : 99;
+}
+
 export function shoreTexture(map) {
   const px = (SHORE_HALF * 2) / N;
   const sea = new Uint8Array(N * N), land = new Uint8Array(N * N), sand = new Float32Array(N * N);
@@ -52,6 +59,7 @@ export function shoreTexture(map) {
   }
   const toSea = distances(sea), toLand = distances(land);
   const signed = blur(toSea.map((d, i) => (d - toLand[i]) * px), 5); // smooths the 2 m steps
+  field = signed;
   const near = distances(sand).map((d) => 1 - Math.min(1, Math.max(0, (d * px - 1) / 9)));
   const soft = blur(near, 2);
   const data = new Uint16Array(N * N * 2);

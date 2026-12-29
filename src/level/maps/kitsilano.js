@@ -59,7 +59,7 @@ for (let x = -14; x < 68; x += 8.5) {
 for (const [x, z] of [[-24, 55], [-22, 37], [-8, 25], [6, 12], [30, -1], [44, -20], [44, -38], [36, -38], [-58, 48]]) m.lamp(x, z);
 
 // seawall: pool -> beach -> volleyball -> museum pier (width 4.5: painted on the ground)
-m.route([[-20, 56], [-27, 45], [-29.5, 35], [-22, 20], [-13, 11], [-3, 7], [6, 3], [15, 2], [20, -6], [26, -14], [30, -23], [38, -23], [41, -38], [41, -56]], 4.5);
+m.route([[-20, 56], [-27, 45], [-29.5, 35], [-22, 20], [-13, 11], [-3, 7], [6, 3], [15, 2], [20, -6], [26, -14], [30, -23], [38, -23], [41, -35]], 4.5);
 m.gang(-12, 16); // on the coast road
 m.gang(-4, 31);  // on the park path
 m.gang(17, -1);  // before the volleyball courts
@@ -72,7 +72,7 @@ m.raid(8, -24, 0.5, 1); // from the sea
 m.zone('pool', 'Kits Pool', -29.5, 35, 3.4, 'tight', 'Narrow poolside; back to the water and they come from one side.');
 m.zone('sand', 'Kits Beach', -3, 7, 6.5, 'plaza', 'Widest arena; no cover but the logs.');
 m.zone('volleyball', 'Volleyball Courts', 20, -13, 3, 'plaza', 'They come between the nets; hold the lanes.');
-m.zone('pier', 'Museum Pier', 41, -56, 2.8, 'tight', 'Last stand: water on three sides, one way in.', true);
+m.zone('pier', 'Museum Pier', 40, -35, 3.4, 'plaza', 'Last stand at the foot of the pier, under the museum.', true);
 
 // ready-made models: seawall, sand and park
 m.prop('minivan', -14, 58, { rot: 90, scale: 1.2 });
@@ -92,7 +92,6 @@ for (const [x, z] of [[2, 62], [44, 62], [62, 10], [62, 60]]) m.prop('cedars', x
 for (const x of [-42, -30, 16]) m.prop('fence', x, 56.5, { scale: 1.5, solid: false });
 
 m.treeModels = 'dtlTreesKitsilano';
-m.zones.find((z) => z.id === 'pier').light = [43.2, -58]; // on the pier, not in the sea beside it
 // work lights on the beach and lamps along the seawall
 for (const [x, z, rot] of [[-15, 11, 0], [10, -6, 270], [32, -20, 270]]) m.prop('floodlight', x, z, { rot, scale: 1.3, solid: false });
 for (const [x, z] of [[-34, 46], [-14, 30], [18, 6], [34, -2], [16, 24]]) m.lamp(x, z);

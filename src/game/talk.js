@@ -37,6 +37,7 @@ export function updateTalk() {
   seen.open = open;
   const { boss } = combat; // Ms. Rex is beaten and the very last flag starts to rise
   if (MAP.id === 'downtown' && boss && (!boss.active || boss.state === 'die') && game.flags[MAP_END.id].progress > 0) say('pops_finale');
+  if (boss?.state === 'vote') say('kevin_vote'); // silent until dialogue/lines.json has such a line
   if (combat.warnings.some((w) => w.len) || (combat.boss?.active && combat.boss.state === 'attack')) say('warn_attack');
 
   if (game.time - seen.looked < 0.4 && game.time >= seen.looked) return; // the rest is not urgent

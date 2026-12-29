@@ -6,10 +6,9 @@ import { PLAYER, QUALITY } from '../config.js';
 import { game } from '../game/state.js';
 import { turn, wrap } from '../game/aim.js';
 import { dads, lead } from '../game/dads.js';
-import { readMoveDirection } from '../game/input.js';
+import { aimsByHand, readMoveDirection } from '../game/input.js';
 import { moveDads, placeDads } from '../game/move.js';
 import { STEP } from '../game/physics.js';
-import { settings } from '../game/settings.js';
 import { gfx } from '../gfx/look.js';
 import { NEEDS_DAD } from '../ui/DadSelect.jsx';
 
@@ -140,7 +139,8 @@ export function Player() {
     const dt = Math.min(delta, 0.1);
     game.time += dt;
     readMoveDirection(lead.input.move);
-    lead.input.angle = settings.manualAim ? game.mouseAngle : null;
+    const { move } = lead.input; // until the mouse has moved for the first time he points where he walks
+    lead.input.angle = aimsByHand() ? game.mouseAngle ?? (move.lengthSq() > 0 ? Math.atan2(move.x, move.z) : lead.body.heading) : null;
     moveDads(dt);
   }, -10);
   return dads.map((d) => <Dad key={d.kind} d={d} />);

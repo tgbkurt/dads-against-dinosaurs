@@ -22,11 +22,11 @@ const open = async (query, ready) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(`${server.resolvedUrls.local[0]}?fx=low&${query}`, { timeout: 180000 });
+  await page.goto(`${server.resolvedUrls.local[0]}?aim=auto&fx=low&${query}`, { timeout: 180000 });
   await page.waitForFunction(ready, null, { timeout: 180000 });
   return { page, errors };
 };
-const START = () => window.__audio && (!window.__dad || window.__dad.game.time > 0.3);
+const START = () => window.__audio && !document.querySelector('.loading') && (!window.__dad || window.__dad.game.time > 0.3);
 const loudest = (page) => page.evaluate(async () => { // over half a second
   const { tap } = window.__audio.audio, data = new Float32Array(tap.fftSize);
   let top = 0;

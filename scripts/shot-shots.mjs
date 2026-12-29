@@ -12,8 +12,8 @@ const places = [['chinatown', '-3,33'], ['downtown', '-2,23'], ['kitsilano', '']
 for (const [map, at] of places) for (const dad of ['alex', 'murat']) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => console.log('ERROR', e.message));
-  await page.goto(`${server.resolvedUrls.local[0]}?map=${map}&dad=${dad}${at && `&at=${at}`}`, { timeout: 90000 });
-  await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 90000 });
+  await page.goto(`${server.resolvedUrls.local[0]}?aim=auto&map=${map}&dad=${dad}${at && `&at=${at}`}`, { timeout: 180000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.5 && !document.querySelector('.loading'), null, { timeout: 180000 });
   await page.waitForTimeout(1500);
   for (const kind of ['hit', 'kill']) {
     await page.evaluate((hp) => {

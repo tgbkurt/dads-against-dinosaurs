@@ -9,7 +9,7 @@ for (const [map, at] of [['trout-lake', '45.5,-46'], ['kitsilano', '-36,44'], ['
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const t0 = Date.now();
   await page.goto(`http://localhost:5196/?dinos=0&map=${map}&at=${at}`, { timeout: 180000 });
-  await page.waitForFunction(() => window.__three && window.__dad, null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__three && window.__dad && !document.querySelector('.loading'), null, { timeout: 180000 });
   const loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
   await page.waitForTimeout(6000);
   const r = await page.evaluate(async () => {

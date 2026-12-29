@@ -23,8 +23,8 @@ async function open(query) {
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
-  await page.goto(`${base}?fx=low&partner=0&${query}`, { timeout: 180000 });
-  await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 }).catch((e) => { console.log(page.errors); throw e; });
+  await page.goto(`${base}?${query.includes('aim=') ? '' : 'aim=auto&'}fx=low&partner=0&${query}`, { timeout: 180000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.5 && !document.querySelector('.loading'), null, { timeout: 180000 }).catch((e) => { console.log(page.errors); throw e; });
   return page;
 }
 // A "player" that takes the first card; cards pause the game, so the long parts need it.
@@ -40,7 +40,8 @@ const state = (page) => page.evaluate(() => {
 });
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 180000, polling: 50 }).then(() => true, () => false);
 
-await Promise.all([
+// PAGES=2 opens at most two game pages at once, for when memory is short
+const runs = [
 ...['trout-lake', 'kitsilano', 'chinatown', 'downtown'].map((id) => async () => {
   const page = await open(`map=${id}`);
   const start = await state(page);
@@ -190,6 +191,38 @@ async () => {
   await page.close();
 }),
 
+// the mouse points the gun: he fires only at what is inside the cone, whichever way he walks
+...['alex', 'murat'].map((dad) => async () => {
+  const page = await open(`map=trout-lake&dad=${dad}&aim=mouse`);
+  await page.evaluate(() => {
+    const { game, enemies, combat, stats } = window.__dad;
+    combat.trickleAt = Infinity;
+    stats.damage = 5; stats.push = 0;
+    for (const e of enemies) Object.assign(e, { active: false, state: 'off' });
+    const { x, z } = game.player.position, raptors = enemies.filter((e) => e.type === 'raptor');
+    const put = (i, dx, dz) => Object.assign(raptors[i], { active: true, state: 'chase', stun: 1e9, hp: 500, t: 0, gang: -1, elite: false, pushX: 0, pushZ: 0, x: x + dx, z: z + dz });
+    window.__right = put(0, 3.5, -3.5); window.__left = put(1, -2.5, 2.5); // on screen: right and left of him, the left one nearer
+  });
+  const health = () => page.evaluate(() => [window.__left.hp, window.__right.hp]);
+  await page.mouse.move(640, 60); // up: nobody there
+  await page.waitForTimeout(500);
+  const before = await health();
+  await page.waitForTimeout(900);
+  const none = await health();
+  check(`${dad}: nobody in the cone, no shot`, none[0] === before[0] && none[1] === before[1], JSON.stringify([before, none]));
+  await page.mouse.move(1000, 360);
+  check(`${dad}: fires where the mouse points`, await until(page, (hp) => window.__right.hp < hp, none[1]));
+  await page.screenshot({ path: `screenshots/combat/${dad}-mouse.png` });
+  check(`${dad}: leaves the nearer one behind him alone`, (await health())[0] === none[0]);
+  await page.keyboard.down('a'); // walks left, still points right
+  await page.waitForTimeout(400);
+  const heading = await page.evaluate(() => window.__dad.game.player.heading);
+  await page.keyboard.up('a');
+  check(`${dad}: points at the mouse while walking away from it`, Math.sin(heading) > 0.4 && Math.cos(heading) < -0.4, heading.toFixed(2));
+  check(`${dad}: console clean (mouse)`, !page.errors.length, page.errors.join(' | '));
+  await page.close();
+}),
+
 // death
 async () => {
   const page = await open('map=trout-lake&at=-18,44');
@@ -201,7 +234,12 @@ async () => {
   check('try again button', await page.locator('.end button').first().isVisible());
   await page.close();
 },
-].map((run, i) => new Promise((ok) => { setTimeout(ok, i * 400); }).then(run)));
+];
+let next = 0;
+await Promise.all(Array.from({ length: Number(process.env.PAGES) || runs.length }, async (_, i) => {
+  await new Promise((ok) => { setTimeout(ok, i * 400); });
+  while (next < runs.length) await runs[next++]();
+}));
 
 await browser.close();
 await server.close();

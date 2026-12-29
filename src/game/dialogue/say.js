@@ -10,17 +10,17 @@ import { game } from '../state.js';
 import { dads } from '../dads.js';
 import { exchanges, lines } from './lines.json';
 
-// who goes first when several want to talk; the first two also cut off whoever is talking
-const ORDER = [['warn_attack'], ['down', 'partner_down'], ['reviving', 'revived'], ['boss_arrive'], ['flag_wave']];
-const CUTS = 2;
+// who goes first when several want to talk; the first three also cut off whoever is talking
+const ORDER = [['warn_attack'], ['down', 'partner_down'], ['kevin_vote'], ['reviving', 'revived'], ['boss_arrive'], ['flag_wave']];
+const CUTS = 3;
 // seconds before the same trigger is heard again (for each speaker, or each boss)
 const WAIT = {
-  warn_attack: 20, down: 4, partner_down: 4, reviving: 8, revived: 4, boss_arrive: Infinity, flag_wave: 20,
+  warn_attack: 20, kevin_vote: 9, down: 4, partner_down: 4, reviving: 8, revived: 4, boss_arrive: Infinity, flag_wave: 20,
   special: 35, small_wave: 25, pick_card: 35, gang_ahead: 30, stay_close: 40, quiet: 90, pops_partner_down: 20, pops_boss_flag: 25, pops_finale: Infinity,
 };
 const SHARED = ['warn_attack', 'flag_wave', 'special', 'small_wave', 'pick_card', 'gang_ahead']; // one wait for both dads
 const QUIET = 20; // seconds without an enemy or a word before small talk
-const PATIENCE = { down: 6, partner_down: 6, reviving: 4, revived: 6, boss_arrive: 8, pops_finale: 8 }; // seconds a line waits for its turn before it is old news; 3 for the others
+const PATIENCE = { down: 6, partner_down: 6, reviving: 4, revived: 6, boss_arrive: 8, pops_finale: 8, kevin_vote: 1.5 }; // seconds a line waits for its turn before it is old news; 3 for the others
 const PAUSE = 0.25; // between two bubbles
 const BREATH = 4; // seconds of silence before a line of the lowest rank, so that the two don't chatter all the time
 const seconds = (text) => 1.3 + text.length * 0.05;
@@ -46,7 +46,7 @@ function choose(list) {
 function add(trigger, script, channel = 'bubble') {
   const c = channels[channel], entry = { trigger, rank: rank(trigger), script, step: 0, until: 0, expires: game.time + (PATIENCE[trigger] ?? 3) };
   if (c.now && entry.rank < c.now.rank && entry.rank < CUTS) {
-    if (c.now.trigger === 'boss_arrive' && trigger === 'warn_attack') c.queue.push(Object.assign(c.now, { expires: game.time + PATIENCE.boss_arrive })); // goes on afterwards
+    if (c.now.trigger === 'boss_arrive' && !trigger.includes('down')) c.queue.push(Object.assign(c.now, { expires: game.time + PATIENCE.boss_arrive })); // goes on afterwards
     c.now = null;
   }
   c.queue.push(entry);
@@ -67,7 +67,7 @@ export function say(trigger, { speaker, boss } = {}) {
   let script = entry?.lines;
   if (!entry) {
     entry = choose(lines.filter((l) => l.trigger === trigger
-      && (speaker ? l.speaker === speaker : l.channel === 'radio' || standing(l.speaker))));
+      && (speaker ? l.speaker === speaker : !isDad(l.speaker) || standing(l.speaker))));
     script = [entry];
   }
   if (!entry) return false;

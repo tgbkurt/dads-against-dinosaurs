@@ -11,6 +11,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test:mvp": "node scripts/mvp-test.mjs",
     "test:cards": "node scripts/cards-test.mjs",
+    "test:aim": "node scripts/aim-test.mjs",
+    "test:ai": "node scripts/ai-test.mjs",
     "test:partner": "node scripts/partner-test.mjs",
     "test:meta": "node scripts/meta-test.mjs",
     "test:gates": "node scripts/gates-test.mjs",

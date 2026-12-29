@@ -69,12 +69,13 @@ function Dino({ enemy, turn }) {
     const chill = game.time < enemy.chillUntil ? 0.6 : 0;
     const fuse = spec.blast && enemy.state === 'attack' ? 0.5 + 0.5 * Math.sin(enemy.t * enemy.t * 60) : 0; // blinks faster and faster
     const burn = game.time < enemy.burnUntil ? 0.35 + 0.2 * Math.sin(game.time * 23 + enemy.x) : 0;
-    const look = flash + chill * 10 + fuse * 100 + burn * 1000 + (enemy.elite ? 1e5 : 0);
+    const open = enemy.state === 'vote' ? 0.4 + 0.2 * Math.sin(game.time * 9) : 0; // glows gold while he takes more damage
+    const look = flash + chill * 10 + fuse * 100 + burn * 1000 + open * 1e7 + (enemy.elite ? 1e5 : 0);
     if (look !== rig.look) {
       rig.look = look;
       const k = flash * (spec.boss ? 0.45 : 1);
       for (const { material, emissive, intensity } of rig.skins) {
-        material.emissive.copy(emissive).multiplyScalar(intensity).lerp(GOLD, enemy.elite ? 0.55 : 0).lerp(ICE, chill).lerp(EMBER, burn).lerp(FUSE, fuse).lerp(WHITE, k);
+        material.emissive.copy(emissive).multiplyScalar(intensity).lerp(GOLD, enemy.elite ? 0.55 : open).lerp(ICE, chill).lerp(EMBER, burn).lerp(FUSE, fuse).lerp(WHITE, k);
         material.emissiveIntensity = look > 0 ? 1 : intensity;
         if (look === 0) material.emissive.copy(emissive);
       }

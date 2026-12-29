@@ -13,8 +13,8 @@ async function shot(name, query, upgrades, ready) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(`${server.resolvedUrls.local[0]}?${query}`, { timeout: 60000 });
-  await page.waitForFunction(() => window.__dad?.game.time > 0.2, null, { timeout: 60000 }).catch((e) => { console.log(name, 'did not open', errors); throw e; });
+  await page.goto(`${server.resolvedUrls.local[0]}?aim=auto&${query}`, { timeout: 180000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.2 && !document.querySelector('.loading'), null, { timeout: 180000 }).catch((e) => { console.log(name, 'did not open', errors); throw e; });
   await page.evaluate((ids) => {
     const { game, takeUpgrade, progress, combat } = window.__dad;
     for (const id of ids) takeUpgrade(id);

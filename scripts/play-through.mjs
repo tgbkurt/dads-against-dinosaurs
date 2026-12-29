@@ -1,4 +1,4 @@
-// Plays every map in the real game, from the start to the minivan, by pressing real keys.
+// Plays every map in the real game, from the start to the minivan, by pressing real keys and moving the mouse.
 // Usage: npm run test:play [-- map ...]   Pictures: screenshots/through/. Takes about five minutes.
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'vite';
@@ -19,7 +19,7 @@ await Promise.all(maps.map(async (map, n) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(`${server.resolvedUrls.local[0]}?map=${map}&dad=${dad}&fx=low`, { timeout: 180000 });
-  await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.5 && !document.querySelector('.loading'), null, { timeout: 180000 });
   await page.evaluate(async () => {
     const { game, combat, enemies, stats, progress, dads: [, partner] } = window.__dad;
     const { MAP } = await import('/src/level/maps/index.js');
@@ -55,14 +55,29 @@ await Promise.all(maps.map(async (map, n) => {
     const held = new Set();
     const key = (code, on) => { if (on === held.has(code)) return; if (on) held.add(code); else held.delete(code); window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, bubbles: true })); };
     const tap = (code) => { document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); document.body.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); };
-    const log = window.__log = { jobs: 0, dashes: 0, stuck: 0, downs: 0, partnerDowns: 0, warps: 0, farSeconds: 0 };
+    const log = window.__log = { jobs: 0, dashes: 0, stuck: 0, downs: 0, partnerDowns: 0, warps: 0, farSeconds: 0, stuckAt: [] };
     const seen = { x: 0, z: 0 };
+    // the mouse goes to the nearest dinosaur, about three times a second and a little beside it, like a hand would
+    const hand = { x: 0, y: 0, at: 0, off: 0, e: null };
+    const point = (p) => {
+      if (game.time >= hand.at || !hand.e?.active || hand.e.state === 'die') {
+        const reach = (e) => Math.hypot(e.x - p.x, e.z - p.z);
+        const all = enemies.filter((e) => e.active && e.state !== 'die' && reach(e) < stats.range + 3).sort((a, b) => (a.state === 'wait') - (b.state === 'wait') || reach(a) - reach(b));
+        Object.assign(hand, { at: game.time + 0.3, off: (Math.random() - 0.5) * 0.2, e: all[0] ?? null });
+      }
+      if (!hand.e) return;
+      const a = Math.atan2(hand.e.x - p.x, hand.e.z - p.z) + hand.off, dx = Math.sin(a), dz = Math.cos(a);
+      const x = (dx - dz) * Math.SQRT1_2 * 200, y = (dx + dz) * Math.SQRT1_2 * 200 * 0.77; // on screen, from the middle
+      hand.x += (x - hand.x) * 0.3; hand.y += (y - hand.y) * 0.3;
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: innerWidth / 2 + hand.x, clientY: innerHeight / 2 + hand.y }));
+    };
     let last = { x: 0, z: 0, at: 0 }, nudge = 0;
     window.__bot = setInterval(() => {
       if (progress.choices) { document.querySelector('.levelup .poster')?.click(); return; }
       if (combat.dead || combat.won) { for (const c of [...held]) key(c, false); return; }
       block();
       const p = game.player.position;
+      point(p);
       if (partner) { // how well the second dad keeps up
         const q = partner.body.position, away = Math.hypot(q.x - p.x, q.z - p.z);
         if (seen.x && Math.hypot(q.x - seen.x, q.z - seen.z) > 6) log.warps++;
@@ -91,7 +106,7 @@ await Promise.all(maps.map(async (map, n) => {
       }
       // caught on a corner: a short step sideways
       if (Math.hypot(p.x - last.x, p.z - last.z) > 0.4 || !held.size) last = { x: p.x, z: p.z, at: game.time };
-      else if (game.time - last.at > 1.2) { nudge = game.time + 0.5; last.at = game.time; log.stuck++; }
+      else if (game.time - last.at > 1.2) { nudge = game.time + 0.5; last.at = game.time; log.stuck++; log.stuckAt.push([p.x, p.z, goal.x, goal.z].map((v) => +v.toFixed(1))); } // where he stood and where he was heading
       if (game.time < nudge) [dx, dz] = [dz, -dx];
       const right = (dx - dz) * Math.SQRT1_2, up = (-dx - dz) * Math.SQRT1_2, len = Math.hypot(right, up) || 1;
       key('KeyD', right / len > 0.38); key('KeyA', right / len < -0.38); key('KeyW', up / len > 0.38); key('KeyS', up / len < -0.38);

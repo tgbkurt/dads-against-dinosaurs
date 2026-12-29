@@ -21,7 +21,16 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- until the game's code is here; the real loading screen is src/ui/Loading.jsx -->
+      <main class="loading">
+        <div class="logo"><b>D.A.D</b><span>DADS AGAINST DINOSAURS</span></div>
+        <h1 class="gold-text">Get in the van</h1>
+        <div class="bar busy"><i></i></div>
+        <small>Starting the engine</small>
+        <a class="late" href="">Taking too long? Start again</a>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

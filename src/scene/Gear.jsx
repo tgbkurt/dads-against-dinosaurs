@@ -4,19 +4,20 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, DINOS, REACH } from '../game/combat.js';
-import { dads } from '../game/dads.js';
+import { dads, lead } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { MAX_PICKUPS, pickups, stats } from '../game/progress.js';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
-// Two marks on the ground: brackets around the dinosaur being shot at, and a faint circle for the gun's range.
+// Two marks on the ground: brackets around the dinosaur being shot at, and a faint fan for
+// the gun's range and cone: dinosaurs inside it get shot. When the dad aims by himself, a circle shows his range too.
 const mark = (fragment) => new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
-  uniforms: { size: { value: 1 }, on: { value: 0 } },
+  uniforms: { size: { value: 1 }, on: { value: 0 }, cone: { value: 0.5 }, circle: { value: 0 } },
   vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float size, on; varying vec2 p; void main() { float r = length(p); ${fragment} }`,
+  fragmentShader: `uniform float size, on, cone, circle; varying vec2 p; void main() { float r = length(p); ${fragment} }`,
 });
 const targetMaterial = mark(`
   float band = smoothstep(0.16, 0.08, abs(1.0 - r - 0.16 / size) * size);
@@ -24,7 +25,11 @@ const targetMaterial = mark(`
   gl_FragColor = vec4(vec3(2.6, 0.75, 0.18), band * gap * on);`);
 const reachMaterial = mark(`
   if (r > 1.0) discard;
-  gl_FragColor = vec4(1.0, 0.86, 0.6, on * 0.2 * smoothstep(0.14, 0.0, (1.0 - r) * size));`);
+  float off = abs(atan(p.x, p.y)), side = (off - cone) * r * size; // metres past the edge of the cone
+  float inside = smoothstep(0.06, -0.06, side), near = smoothstep(0.8, 2.2, r * size); // open around his feet
+  float rim = smoothstep(0.14, 0.0, (1.0 - r) * size), edge = smoothstep(0.12, 0.0, abs(side));
+  float a = rim * mix(0.16 * circle, 0.5, inside) + near * (edge * 0.42 * (1.0 - r * 0.4) + inside * (0.08 + 0.09 * r));
+  gl_FragColor = vec4(1.0, 0.86, 0.6, on * min(a, 0.55));`);
 
 function Aim() {
   const target = useRef(), reach = useRef();
@@ -44,8 +49,11 @@ function Aim() {
     reach.current.visible = !over;
     reach.current.position.set(position.x, 0.3, position.z);
     reach.current.scale.set(stats.range, 1, stats.range);
+    reach.current.rotation.y = game.player.heading; // the sheet's z axis is his aim
     reachMaterial.uniforms.size.value = stats.range;
-    reachMaterial.uniforms.on.value += ((e ? 1 : 0.45) - reachMaterial.uniforms.on.value) * Math.min(1, dt * 6);
+    reachMaterial.uniforms.cone.value = (stats.angle * Math.PI) / 180;
+    reachMaterial.uniforms.circle.value = lead.input.angle === null ? 1 : 0;
+    reachMaterial.uniforms.on.value += ((e ? 1 : 0.6) - reachMaterial.uniforms.on.value) * Math.min(1, dt * 6);
   }, -8.2);
   return (
     <>

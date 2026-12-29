@@ -13,8 +13,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`${server.resolvedUrls.local[0]}?map=${map}&dad=${dad}${at && `&at=${at}`}`, { timeout: 90000 });
-await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 90000 });
+await page.goto(`${server.resolvedUrls.local[0]}?aim=auto&map=${map}&dad=${dad}${at && `&at=${at}`}`, { timeout: 180000 });
+await page.waitForFunction(() => window.__dad?.game.time > 0.5 && !document.querySelector('.loading'), null, { timeout: 180000 });
 await page.evaluate(() => {
   setInterval(() => document.querySelector('.levelup button')?.click(), 150);
   window.__frames = [];

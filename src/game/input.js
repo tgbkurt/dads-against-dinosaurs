@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { CAMERA, INPUT } from '../config.js';
 import { setSetting, settings } from './settings.js';
 
-// The player only moves; aiming and firing are automatic (combat.js).
+// The player walks and points the gun; it fires by itself (combat.js).
 //  - Keyboard: WASD or arrow keys, aligned to the screen (W = up on screen).
 //  - Space or Shift dashes, E or Q uses the dad's ability (skills.js).
-//  - Touch: the first point touched becomes the centre of a virtual joystick.
+//  - Mouse: the dad points the gun at it, whichever way he walks. There is no click to shoot.
+//  - Touch: the first point touched becomes the centre of a virtual joystick; the dad aims by himself.
 export const pointer = { held: false, touch: false, id: null, x: 0, y: 0, ox: 0, oy: 0 };
-export const mouse = { x: 0, y: 0, seen: false }; // -1 to 1 across the screen, only used when aiming by hand
+export const mouse = { x: 0, y: 0, seen: false }; // -1 to 1 across the screen
+let fingers = globalThis.window?.matchMedia?.('(pointer: coarse)').matches ?? false; // played by touch: there is no mouse to aim with
+/** True if the player points the gun, false if the dad picks his own targets. */
+export const aimsByHand = () => settings.manualAim && !fingers;
 export const input = { moved: false }; // the player has moved at least once: the hint can go
 
 // By key position, not by letter, so that it works on every keyboard layout.
@@ -44,6 +48,7 @@ export function attachPointer(el) {
     pointer.id = null;
   };
   const down = (e) => {
+    if (e.pointerType === 'touch') fingers = true;
     if (pointer.held || e.pointerType === 'mouse') return;
     el.setPointerCapture?.(e.pointerId);
     Object.assign(pointer, {
@@ -52,6 +57,7 @@ export function attachPointer(el) {
     });
   };
   const point = (e) => {
+    fingers = e.pointerType === 'touch';
     if (e.pointerType === 'mouse') Object.assign(mouse, { x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2, seen: true });
   };
   const move = (e) => {

@@ -40,7 +40,7 @@ const only = process.argv.slice(2);
 for (const [map, name, at] of SPOTS.filter((s) => !only.length || only.includes(s[1]))) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.goto(`${server.resolvedUrls.local[0]}?${process.env.FX_LOW ? 'fx=low&' : ''}map=${map}&at=${at}`, { timeout: 180000 });
-  await page.waitForFunction(() => window.__dad?.game.time > 2.5, null, { timeout: 180000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 2.5 && !document.querySelector('.loading'), null, { timeout: 180000 });
   await page.screenshot({ path: `screenshots/maps/view-${name}.png` });
   console.log('saved', map, name);
   await page.close();

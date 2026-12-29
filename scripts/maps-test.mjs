@@ -23,7 +23,7 @@ async function open(query, viewport = { width: 1280, height: 720 }) {
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
   await page.goto(`${base}?${process.env.FX_LOW ? 'fx=low&' : ''}dinos=0&${query}`, { timeout: 180000 }).catch((e) => { console.log(page.errors); throw e; });
-  await page.waitForFunction(() => window.__dad?.game.time > 0.5, null, { timeout: 180000 }).catch((e) => { console.log(query, page.errors); throw e; });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.5 && !document.querySelector('.loading'), null, { timeout: 180000 }).catch((e) => { console.log(query, page.errors); throw e; });
   return page;
 }
 

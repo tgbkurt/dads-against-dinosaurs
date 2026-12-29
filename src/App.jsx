@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Stats } from '@react-three/drei';
 import { CAMERA, QUALITY } from './config.js';
@@ -18,6 +18,7 @@ import { Dinos } from './scene/Dinos.jsx';
 import { Gates } from './scene/Gates.jsx';
 import { CombatHud } from './ui/CombatHud.jsx';
 import { LevelUp } from './ui/LevelUp.jsx';
+import { Arrived, Guard, Loading } from './ui/Loading.jsx';
 import { Gear } from './scene/Gear.jsx';
 import { COMBAT } from './game/combat.js';
 import { MAP } from './level/maps/index.js';
@@ -26,6 +27,8 @@ import { Gfx } from './gfx/Gfx.jsx';
 // Frame order (useFrame priority): -10 physics, -9 player, -8 camera, -6 lights, -5 gun particles, -1 reflection, then drawing.
 export function App() {
   const stage = useRef();
+  const [arrived, setArrived] = useState(false), [failed, setFailed] = useState(false);
+  const arrive = useCallback(() => setArrived(true), []), fail = useCallback(() => setFailed(true), []);
   useEffect(() => attachPointer(stage.current), []);
   return (
     <>
@@ -35,7 +38,7 @@ export function App() {
           onCreated={(s) => { if (import.meta.env.DEV) window.__three = s; }}>
           <color attach="background" args={[MAP ? '#7e93b0' : '#0b1420']} />
           <fog attach="fog" args={MAP ? ['#7e93b0', 56, 110] : ['#101c2b', 40, 84]} />
-          <Suspense fallback={null}>
+          <Guard onFail={fail}><Suspense fallback={null}>
             {MAP ? <MapLevel map={MAP} /> : <Level />}
             <Player />
             {MAP && <Gates />}
@@ -47,14 +50,20 @@ export function App() {
             {!MAP && <Rain count={QUALITY.low ? 1200 : 4200} />}
             {!MAP && !QUALITY.low && <WetMirror />}
             {!QUALITY.low && <Effects />}
-          </Suspense>
+            <Arrived onArrive={arrive} />
+          </Suspense></Guard>
           {new URLSearchParams(window.location.search).has('stats') && <Stats />}
         </Canvas>
       </div>
-      <Hud />
-      <MapHud />
-      {COMBAT && <CombatHud />}
-      {COMBAT && <LevelUp />}
+      {arrived && !failed && (
+        <>
+          <Hud />
+          <MapHud />
+          {COMBAT && <CombatHud />}
+          {COMBAT && <LevelUp />}
+        </>
+      )}
+      <Loading arrived={arrived && !failed} failed={failed} />
     </>
   );
 }

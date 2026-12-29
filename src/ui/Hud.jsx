@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { input, pointer } from '../game/input.js';
+import { aimsByHand, input, pointer } from '../game/input.js';
 import { INPUT } from '../config.js';
 import { game } from '../game/state.js';
-import { settings } from '../game/settings.js';
 import { ability, skills } from '../game/skills.js';
 import { MAP } from '../level/maps/index.js';
 
@@ -14,13 +13,13 @@ const special = ability.name.split(' ').pop(); // the name on the touch button
 export function Hud() {
   const stick = useRef();
   const [step, setStep] = useState(0); // 0: how to move, 1: dash and ability, 2: nothing
-  const [manual, setManual] = useState(settings.manualAim); // in state, so the hint follows the T key and the settings screen
+  const [manual, setManual] = useState(aimsByHand); // in state, so the hint follows the T key, the settings screen and a finger on the screen
 
   useLayoutEffect(() => {
     let raf, movedAt = null;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      setManual(settings.manualAim);
+      setManual(aimsByHand());
       if (input.moved) {
         movedAt ??= game.time;
         const tried = skills.dashAt > 0 && skills.abilityAt > 0;
@@ -46,7 +45,7 @@ export function Hud() {
         {step === 0 ? (
           <>
             {!touch && <span className="keys" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>}
-            {touch ? 'Drag anywhere to move.' : 'Move with WASD or the arrow keys.'} {manual && !touch ? 'Aim with the mouse, your dad does the shooting.' : 'Your dad aims and shoots by himself.'}
+            {touch ? 'Drag anywhere to move.' : manual ? 'WASD to move, mouse to aim.' : 'WASD to move.'} {manual ? 'Your dad fires by himself.' : 'Your dad aims and fires by himself.'}
           </>
         ) : touch ? `Tap Dash to dodge, ${special} for your ${ability.name}.` : `Space to dash out of trouble, E for your ${ability.name}.`}
       </div>

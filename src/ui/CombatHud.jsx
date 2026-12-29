@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
-import { combat, contested, DINOS } from '../game/combat.js';
+import { combat, contested, DINOS, VOTE } from '../game/combat.js';
 import { dads } from '../game/dads.js';
 import { rewards } from '../game/gates.js';
 import { FLAG_SECONDS } from '../game/flags.js';
@@ -103,6 +103,20 @@ function Banner() {
   return <div key={combat.message} className={`banner${good ? ' good' : ''}`}>{safe ? 'Street asleep' : main}{detail && <small>{detail}</small>}</div>;
 }
 
+// The boss's name, his job and his health. While he takes more damage the job makes way for a call to shoot, and
+// during Kevin's vote a line on the bar shows how far he has to be shot down to lose it.
+function Boss({ boss }) {
+  const { boss: name, hp: most } = DINOS[boss.type], voting = boss.state === 'vote', dazed = boss.stun > 0;
+  const hp = percent(boss.hp, most);
+  return (
+    <div className={`boss${voting || dazed ? ' open' : ''}`}>
+      <img src={face(name)} alt="" />
+      <div className="name"><b className="gold-text">{name}</b><span>{voting ? 'Vote him down!' : dazed ? 'Dazed! Shoot!' : JOB[boss.type]}</span></div>
+      <div className="bar" role="img" aria-label="Boss health"><u style={{ width: hp }} /><i style={{ width: hp }} />{voting && <em style={{ left: percent(boss.voteHp - most * VOTE.deny, most) }} />}</div>
+    </div>
+  );
+}
+
 // Says it when the aim changes, because T is easily pressed by accident.
 function AimNote() {
   const last = useRef({ manual: settings.manualAim, until: 0 });
@@ -174,11 +188,7 @@ export function CombatHud() {
 
       <div className="hud top">
         {boss ? (
-          <div className="boss">
-            <img src={face(DINOS[boss.type].boss)} alt="" />
-            <div className="name"><b className="gold-text">{DINOS[boss.type].boss}</b><span>{JOB[boss.type]}</span></div>
-            <div className="bar" role="img" aria-label="Boss health"><u style={{ width: percent(boss.hp, DINOS[boss.type].hp) }} /><i style={{ width: percent(boss.hp, DINOS[boss.type].hp) }} /></div>
-          </div>
+          <Boss boss={boss} />
         ) : (
           <>
             <Banner />

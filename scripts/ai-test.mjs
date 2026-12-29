@@ -1,0 +1,242 @@
+// Behaviour test for src/game/ai: checks the rules of docs/ai-behaviour.md without a browser.
+// Usage: npm run test:ai. The game logic is bundled once and every check starts from a fresh copy of it.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { rolldown } from 'rolldown';
+
+const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+const cache = at('node_modules/.cache/dad-ai');
+mkdirSync(cache, { recursive: true });
+const names = ['game/state', 'level/maps/index', 'game/combat', 'game/progress', 'game/world', 'game/flags', 'game/gates', 'game/dads', 'game/partner', 'game/aim', 'game/skills', 'game/ai/nav', 'config'];
+writeFileSync(`${cache}/entry.js`, names.map((n) => `export * from ${JSON.stringify(at(`src/${n}.js`))};`).join('\n'));
+const bundle = await rolldown({ input: `${cache}/entry.js`, external: ['three'], transform: { define: { 'import.meta.env.DEV': 'false' } } });
+const out = at(`scripts/.ai-test-${process.pid}.mjs`); // next to this file, so that it finds node_modules
+await bundle.write({ file: out, format: 'esm' });
+await bundle.close();
+
+let failed = 0, copies = 0;
+const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS ' : 'FAIL '} ${name} ${detail}`); };
+const DT = 1 / 30;
+
+/** A fresh game. `quiet`: without gangs, waves and packs, so that a check only has what it places itself. */
+async function start(map, { quiet = true } = {}) {
+  globalThis.window = { location: { search: `?map=${map}&dad=alex` } };
+  const g = { ...await import(`${pathToFileURL(out).href}?copy=${copies++}`) };
+  g.resetFlags(g.MAP);
+  g.resetCombat();
+  g.lead.body.position.set(...g.MAP.spawn);
+  g.partner.body.position.set(g.MAP.spawn[0] + 1.5, 0, g.MAP.spawn[2]);
+  if (quiet) { for (const e of g.enemies) if (e.type !== g.BOSS) Object.assign(e, { active: false, state: 'off' }); g.combat.trickleAt = Infinity; g.world.nextJob = Infinity; g.vents.length = 0; }
+  for (const d of g.dads) d.stats.damage = 0; // nobody falls unless a check wants it
+  const open = (x, z) => { const k = g.index(x, z); return k >= 0 && !!g.walk[k]; };
+  const walkDad = (d, x, z, speed) => {
+    const { position: p, velocity } = d.body, was = [p.x, p.z];
+    if (open(p.x + x * speed * DT, p.z)) p.x += x * speed * DT;
+    if (open(p.x, p.z + z * speed * DT)) p.z += z * speed * DT;
+    velocity.set((p.x - was[0]) / DT, 0, (p.z - was[1]) / DT);
+  };
+  // `lead`: function giving the lead's direction for this frame
+  g.run = (seconds, each = () => {}, leadGoes = () => [0, 0]) => {
+    for (let n = 0; n < seconds / DT; n++) {
+      if (g.progress.choices) { g.progress.choices = null; g.game.choosing = false; }
+      g.game.time += DT;
+      const [x, z] = g.lead.self.down ? [0, 0] : leadGoes();
+      walkDad(g.lead, x, z, g.PLAYER.speed);
+      g.steerPartner(g.partner, g.lead, DT);
+      if (!g.partner.self.down) {
+        g.updateDash(g.partner);
+        const s = g.partner.skills;
+        if (s.dashLeft > 0) { walkDad(g.partner, s.dashX, s.dashZ, g.DASH.speed); s.dashLeft -= DT; } else walkDad(g.partner, g.partner.input.move.x, g.partner.input.move.z, g.PLAYER.speed * g.partner.input.rush);
+      }
+      for (const d of g.dads) g.aimDad(d, DT);
+      g.updateCombat(DT);
+      g.updateFlags(g.MAP, DT);
+      if (each() === true) return true;
+    }
+    return false;
+  };
+  g.put = (d, x, z) => { const s = g.openSpot(x, z); d.body.position.set(s[0], 0, s[1]); };
+  g.putBoth = (x, z) => { g.put(g.lead, x, z); g.put(g.partner, x + 1.5, z); };
+  g.away = (e, d = g.lead) => Math.hypot(e.x - d.body.position.x, e.z - d.body.position.z);
+  g.heal = () => { for (const d of g.dads) { d.self.hp = d.stats.maxHp; } };
+  g.zone = (id) => g.MAP.zones.find((q) => q.id === id);
+  g.raise = (...ids) => { for (const id of ids) Object.assign(g.game.flags[id], { raised: true, progress: 10 }); g.combat.raised = ids.length; };
+  return g;
+}
+
+try {
+  // ---- bosses ----
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown']) {
+    const g = await start(map), last = g.MAP.zones.find((q) => q.final), boss = g.enemies.find((e) => e.type === g.BOSS);
+    const far = (e) => Math.hypot(e.x - last.x, e.z - last.z);
+    g.raise(...g.MAP.zones.filter((q) => !q.final).map((q) => q.id));
+    g.updateFlags(g.MAP, 0);
+    for (const gate of g.gates) gate.open = true;
+    g.refreshGrid();
+    g.putBoth(last.x + 1, last.z + 1);
+    const awake = g.run(5, () => { g.heal(); return boss.state !== 'wait'; });
+    g.run(3, g.heal);
+    // both leave for the spawn point: he goes back to his flag
+    g.combat.queue.length = 0;
+    for (const e of g.enemies) if (e !== boss) Object.assign(e, { active: false, state: 'off' });
+    g.combat.started.delete(last.id);
+    g.putBoth(g.MAP.spawn[0], g.MAP.spawn[2]);
+    boss.hitAt = -1;
+    const start0 = g.openSpot(last.x + 8, last.z + 8);
+    [boss.x, boss.z] = start0;
+    const home = g.run(25, () => { g.heal(); return far(boss) < 2.2; });
+    check(`${map}: boss wakes up and goes back to its flag`, awake && home, `${far(boss).toFixed(1)} m from it`);
+  }
+
+  // ---- gangs ----
+  {
+    const g = await start('trout-lake', { quiet: false }), gang = g.enemies.filter((e) => e.active && e.gang === 0);
+    g.combat.trickleAt = Infinity;
+    const [cx, cz] = [gang[0].x, gang[0].z];
+    g.putBoth(cx, cz + 8);
+    check('gang hears a dad close by', g.run(1, () => gang.every((e) => e.state !== 'wait')));
+    const leader = gang.find((e) => e.type === 'raptor'), small = gang.filter((e) => e.type === 'compy');
+    g.run(0.4, g.heal);
+    const before = small.map((e) => g.away(e, e.foe));
+    leader.state = 'die'; leader.t = 0;
+    g.run(0.7, g.heal);
+    const fled = small.filter((e, i) => e.state !== 'attack' && g.away(e, e.foe) > before[i]).length;
+    check('the small ones run when their leader falls', fled >= small.length / 2, `${fled} of ${small.length}`);
+  }
+
+  // ---- kinds, on the open sports field and beach of Trout Lake ----
+  const field = async (type, distance = 10) => {
+    const g = await start('trout-lake');
+    g.putBoth(48, 18);
+    g.run(0.1);
+    const p = g.lead.body.position, e = g.spawn(type, p.x - distance, p.z);
+    return { g, e, p };
+  };
+  {
+    const { g, e, p } = await field('raptor');
+    let side = 0;
+    const trace = [];
+    g.run(4, () => { g.heal(); if (e.state === 'attack') return true; const q = e.foe?.body.position ?? p; trace.push([e.x - q.x, e.z - q.z, e.ai?.place, e.state].map((v) => (v.toFixed ? +v.toFixed(1) : v)).join(' ')); side = Math.max(side, Math.abs(Math.atan2(e.z - q.z, q.x - e.x))); });
+    check('raptor comes from the side', side > 0.45, `${((side * 180) / Math.PI).toFixed(0)} degrees off the straight line`);
+    if (process.env.TRACE) console.log(trace.filter((_, i) => i % 6 === 0).join(' | '));
+  }
+  {
+    const { g, e } = await field('bomber', 8);
+    for (const d of g.dads) d.stats.push = 0; // it cannot fall here, so shots would push it out of its waiting distance
+    g.run(1.5, g.heal);
+    const waited = e.state === 'chase' && !e.speed;
+    check('bomber waits for a crowd, then runs in anyway', waited && g.run(6, () => { g.heal(); return e.state === 'attack' || e.state === 'die'; }));
+  }
+  {
+    const { g, e } = await field('dilo', 7.5);
+    let nearest = 99, threw = false;
+    g.run(8, () => { g.heal(); nearest = Math.min(nearest, g.away(e, e.foe)); threw ||= g.combat.globs.length > 0; }, () => [-0.5, 0]);
+    check('spitter keeps its distance and throws', threw && nearest > 3, `nearest ${nearest.toFixed(1)} m`);
+  }
+  {
+    // a dad resting in a safe zone is left alone by the spitter; a dad beyond it is not (they once blocked the street)
+    const g = await start('downtown');
+    g.raise('gallery');
+    const q = g.zone('gallery');
+    g.putBoth(q.x, q.z);
+    const e = g.spawn('dilo', ...g.openSpot(q.x, q.z + 16));
+    let inside = false;
+    g.run(8, () => { g.heal(); inside ||= g.isSafe(e.x, e.z); });
+    check('spitter waits outside a safe zone', !inside);
+    g.putBoth(q.x, q.z - 26);
+    g.run(0.4, g.heal); // the way to the new place is worked out a few times a second
+    const from = g.field[g.index(e.x, e.z)];
+    g.run(6, g.heal);
+    const to = g.field[g.index(e.x, e.z)];
+    check('spitter crosses it when the dads are elsewhere', to < from - 8, `${from} to ${to} steps`);
+  }
+
+  // ---- everything arrives: from each raid direction to each flag, on all maps ----
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown']) {
+    const g = await start(map), boss = g.enemies.find((e) => e.type === g.BOSS);
+    Object.assign(boss, { active: false, state: 'off' });
+    for (const gate of g.gates) gate.open = true;
+    g.refreshGrid();
+    let late = 0, all = 0;
+    const lost = [];
+    for (const zone of g.MAP.zones) {
+      for (const e of g.enemies) Object.assign(e, { active: false, state: 'off' });
+      for (const q of g.MAP.zones) Object.assign(g.game.flags[q.id], { raised: false, progress: 0 });
+      g.combat.started = new Set(g.MAP.zones.map((q) => q.id));
+      g.combat.moreAt = Infinity;
+      g.combat.queue.length = 0;
+      g.putBoth(zone.x, zone.z);
+      g.run(0.4, g.heal);
+      const sent = g.MAP.raids.flatMap((r, i) => ['compy', 'raptor', i % 2 ? 'pachy' : 'dilo', 'bomber'].map((type) => {
+        const s = g.openSpot(zone.x - r.dx * 20, zone.z - r.dz * 20);
+        return s && g.field[g.index(...s)] >= 0 ? g.spawn(type, ...s) : null;
+      })).filter(Boolean);
+      const came = new Set();
+      g.run(60, () => { g.heal(); for (const e of sent) if (!e.active || e.state === 'die') came.add(e); for (const e of sent) if (g.away(e, e.foe ?? g.lead) < 9.5) came.add(e); return came.size === sent.length; });
+      all += sent.length;
+      late += sent.length - came.size;
+      for (const e of sent) if (!came.has(e)) lost.push(`${zone.id}: ${e.type} ${e.state} at ${e.x.toFixed(0)},${e.z.toFixed(0)}, ${g.field[g.index(e.x, e.z)]} steps, speed ${e.speed.toFixed(1)}`);
+    }
+    check(`${map}: every dinosaur finds the dads at every flag`, !late, `${all - late} of ${all} ${lost.join('; ')}`);
+  }
+
+  // ---- the second dad ----
+  {
+    const g = await start('trout-lake');
+    g.putBoth(48, 18);
+    g.run(1);
+    let hits = 0;
+    for (let n = 0; n < 12; n++) {
+      const { x, z } = g.partner.body.position, until = g.game.time + 0.95;
+      g.combat.warnings.push({ x, z, r: 1.5, from: g.game.time, until, by: null });
+      g.run(0.93);
+      if (Math.hypot(g.partner.body.position.x - x, g.partner.body.position.z - z) < 1.5 + g.HITBOX) hits++;
+      g.run(0.6);
+    }
+    check('second dad walks out of red marks', hits === 0, `hit ${hits} of 12`);
+    Object.assign(g.lead.self, { down: true, downAt: g.game.time, hp: 0 });
+    g.put(g.partner, g.lead.body.position.x - 9, g.lead.body.position.z);
+    check('second dad helps the other one up', g.run(8, () => !g.lead.self.down));
+  }
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown']) { // follows a lead who runs past every flag and back
+    const g = await start(map);
+    for (const gate of g.gates) gate.open = true;
+    g.refreshGrid();
+    for (const q of g.MAP.zones) g.combat.started.add(q.id);
+    g.combat.moreAt = Infinity;
+    Object.assign(g.enemies.find((e) => e.type === g.BOSS), { active: false, state: 'off' });
+    let far = 0, frames = 0, most = 0, ring = 0, inRing = 0;
+    const stops = [...g.MAP.zones, { x: g.MAP.spawn[0], z: g.MAP.spawn[2], r: 0 }];
+    for (const stop of stops) {
+      const way = new Int32Array(g.N * g.N);
+      g.buildField([stop], way);
+      const go = () => {
+        const { x, z } = g.lead.body.position, to = g.downhill(way, x, z);
+        if (!to) return [0, 0];
+        const d = Math.hypot(to[0] - x, to[1] - z) || 1;
+        return [(to[0] - x) / d, (to[1] - z) / d];
+      };
+      const watch = () => {
+        const apart = Math.hypot(g.partner.body.position.x - g.lead.body.position.x, g.partner.body.position.z - g.lead.body.position.z);
+        frames++; most = Math.max(most, apart); if (apart > 8) far++;
+      };
+      g.run(60, () => { watch(); return way[g.index(g.lead.body.position.x, g.lead.body.position.z)] === 0; }, go);
+      g.run(1.5, watch);
+      if (process.env.TRACE) console.log(stop.id, 'lead', g.lead.body.position.x.toFixed(1), g.lead.body.position.z.toFixed(1), 'partner', g.partner.body.position.x.toFixed(1), g.partner.body.position.z.toFixed(1), 'way', way[g.index(g.lead.body.position.x, g.lead.body.position.z)], 'time', g.game.time.toFixed(0), JSON.stringify(g.lead.self.down));
+      if (stop.r) { ring++; if (Math.hypot(g.partner.body.position.x - stop.x, g.partner.body.position.z - stop.z) < stop.r) inRing++; }
+    }
+    check(`${map}: second dad keeps up and stands in every ring`, most < 11 && far / frames < 0.02 && ring === inRing, `at most ${most.toFixed(1)} m, ${inRing} of ${ring} rings`);
+  }
+  {
+    const g = await start('trout-lake'), { UPGRADES } = g;
+    const all = Object.keys(UPGRADES).filter((id) => !UPGRADES[id].evolution && !UPGRADES[id].subclass && UPGRADES[id].max);
+    const count = () => Object.values(g.partner.build.owned).reduce((a, b) => a + b, 0);
+    for (let n = 0; n < 12; n++) { g.progress.level = n + 1; g.autoPick(g.partner); }
+    check('second dad picks a card at every level and a role', count() >= 12 && !!g.partner.build.subclass && all.length > 0, `${count()} cards, ${g.partner.build.subclass}`);
+  }
+} finally {
+  const { rmSync } = await import('node:fs');
+  rmSync(out, { force: true });
+}
+console.log(failed ? `${failed} checks failed` : 'all passed');
+process.exit(failed ? 1 : 0);

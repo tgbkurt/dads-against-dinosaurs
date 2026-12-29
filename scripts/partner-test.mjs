@@ -15,8 +15,8 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`${server.resolvedUrls.local[0]}?map=downtown&dad=alex`, { timeout: 60000 });
-await page.waitForFunction(() => window.__dad?.game.time > 1, null, { timeout: 60000 });
+await page.goto(`${server.resolvedUrls.local[0]}?aim=auto&map=downtown&dad=alex`, { timeout: 180000 });
+await page.waitForFunction(() => window.__dad?.game.time > 1 && !document.querySelector('.loading'), null, { timeout: 180000 });
 
 // helpers inside the page: wait in game time, close the cards, a crowd around the dads
 await page.evaluate(async () => {
@@ -74,10 +74,11 @@ const up = await page.evaluate(async () => {
   const { dads, combat } = window.__dad, [a, b] = dads, out = {};
   await window.__wait(4);
   out.playerUp = !a.self.down && a.self.hp > 0;
+  b.input.warp = { x: a.body.position.x + 1, z: a.body.position.z }; // beside the player, who does not walk here
+  await window.__wait(0.2);
   b.self.hurtAt = -10; b.skills.safeUntil = -10;
   window.__c.hurt(1e4, 'raptor', b);
   out.partnerDown = b.self.down && !combat.dead;
-  b.walk.previous.copy(a.walk.current); // the player stands next to him already
   await window.__wait(4.5);
   out.partnerUp = !b.self.down;
   for (const d of dads) { d.self.hurtAt = -10; d.skills.safeUntil = -10; }

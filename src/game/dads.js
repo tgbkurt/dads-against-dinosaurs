@@ -16,7 +16,7 @@ const newInput = () => {
   return {
     move: new THREE.Vector3(), // walking direction, length 0 to 1
     rush: 1, // walking speed factor, used to catch up
-    angle: null, // aim by hand; null: the gun picks its own targets
+    angle: null, // where he points the gun; null: he turns to a target of his own choice
     prefer: null, // (e) => number, added to a dinosaur's score when the gun picks: lower is shot first
     warp: null, // {x, z}: put him there at once; only for the partner, and only when he is lost (move.js)
     press(action) { asked[action] = game.time; }, // 'dash' or 'ability'
@@ -45,7 +45,9 @@ const newDad = (kind, body) => ({
 export const freshSelf = () => ({
   hp: 100, maxHp: 100, hurtAt: -10, hurtBy: {},
   down: false, downAt: -10, upAt: -10, revive: 0, // revive: 0 to 1 while he is helped up
-  target: null, targetAt: 0, shooting: false, cooldown: 0, muzzle: new THREE.Vector3(), shots: [],
+  aimAt: null, // whom he turns to while nobody points the gun for him
+  target: null, targetAt: 0, // whom the gun fires at: always inside its range and cone
+  shooting: false, cooldown: 0, muzzle: new THREE.Vector3(), shots: [],
   volley: { at: -1, angle: 0, hits: [] }, // the last shot fired, for drawing the bullets
   sandals: [], // {x, z}
   grillAt: 0, grillRadius: 0, nextGrill: 0, // last grill burst

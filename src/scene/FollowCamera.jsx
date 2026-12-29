@@ -3,8 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA } from '../config.js';
 import { game } from '../game/state.js';
-import { mouse } from '../game/input.js';
-import { settings } from '../game/settings.js';
+import { aimsByHand, mouse } from '../game/input.js';
 import { isBlocked } from '../game/physics.js';
 import { isHidden } from '../game/occluders.js';
 import { NO_MIRROR_LAYER, shared } from './uniforms.js';
@@ -54,10 +53,11 @@ export function FollowCamera() {
     camera.updateMatrixWorld();
 
     // Aiming by hand: where the mouse meets the height of the gun, seen from the dad.
-    if (settings.manualAim && mouse.seen) {
+    if (aimsByHand() && mouse.seen) {
       projected.set(mouse.x, mouse.y, 0.5).unproject(camera).sub(camera.position);
       const k = (1.1 - camera.position.y) / projected.y;
-      game.mouseAngle = Math.atan2(camera.position.x + projected.x * k - position.x, camera.position.z + projected.z * k - position.z);
+      const x = camera.position.x + projected.x * k - position.x, z = camera.position.z + projected.z * k - position.z;
+      if (game.mouseAngle === null || Math.hypot(x, z) > 0.5) game.mouseAngle = Math.atan2(x, z); // right on top of him it would jump about
     } else game.mouseAngle = null;
 
     // If the character is behind a building, open the cutaway smoothly.

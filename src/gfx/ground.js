@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { gfx, LOOK, USE } from './look.js';
 import { SHORE_HALF } from './shore.js';
 import { groundMaps, LAYER } from './groundMaps.js';
+import { GROW, SAND } from './edges.js';
 
 const hsl = {};
 // Ground kind comes from the map colour: 0 wet hard ground, 1 grass, 2 sand, 3 dry hard ground.
@@ -48,7 +49,8 @@ const ripples = /* glsl */ `
   }`;
 
 // shape: 'plane' and 'disc' are the map's flat pieces, 'strip' a path (attribute aSide: metres from its middle, half width).
-export function wetGround(material, { kind, name, surface }, shape = 'plane') {
+// edge: how the piece ends, see edges.js.
+export function wetGround(material, { kind, name, surface }, shape = 'plane', edge = 'plain') {
   if (!USE.wet) return material;
   const hard = name === 'asphalt' || name === 'slab';
   material.onBeforeCompile = (shader) => {
@@ -63,6 +65,9 @@ export function wetGround(material, { kind, name, surface }, shape = 'plane') {
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', /* glsl */ `
         #define KIND ${kind}
+        #define SOFT ${edge === 'soft' ? 1 : 0}
+        #define WORN ${edge === 'worn' ? 1 : 0}
+        #define ICE ${edge === 'ice' ? 1 : 0}
         #define TEX ${surface ? 1 : 0}
         #define LEAVES ${surface && (hard || kind === 1) ? 1 : 0}
         precision highp sampler2DArray;
@@ -91,11 +96,47 @@ export function wetGround(material, { kind, name, surface }, shape = 'plane') {
           vec3 tint = mix(vec3(0.30, 0.10, 0.025), vec3(0.42, 0.25, 0.05), fract(h.x * 7.0)) * (0.55 + 0.6 * fract(h.y * 9.0));
           return vec4(tint * (0.65 + 0.35 * smoothstep(0.0, 0.1, abs(d.y))), cover);
         }
+        #if ICE
+          // Marks of skates in one direction: thin curved lines that start and stop.
+          float scratch(vec2 q, float angle) {
+            float c = cos(angle), s = sin(angle);
+            q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
+            q.y += sin(q.x * 0.21 + angle * 5.0) * 2.6;
+            float row = q.y * 1.5, id = floor(row);
+            float on = textureLod(uNoise, vec2(q.x / 34.0 + id * 0.317, id * 0.137 + angle), 0.0).g;
+            return smoothstep(0.045, 0.01, abs(fract(row) - 0.5)) * smoothstep(0.52, 0.66, on);
+          }
+        #endif
         void main() {
           vec2 gp = vGround.xz;
           vec4 wide = texture2D(uNoise, gp / 37.0), mid = texture2D(uNoise, gp / 9.0), fine = texture2D(uNoise, gp / 2.6);
           ${shape === 'strip' ? 'float inside = vHalf.y - abs(vSide.x);' : shape === 'disc' ? 'float inside = (1.0 - length(vSide / vHalf)) * min(vHalf.x, vHalf.y);' : 'vec2 rim = vHalf * 0.5 - abs(vSide); float inside = min(rim.x, rim.y);'}
-          #if ${shape === 'strip' ? 1 : 0} || KIND == 1 || (KIND == 2 && ${LOOK.surf < 1 ? 1 : 0})
+          float lip = 0.0, blades = 0.0; // lip: 1 right at an uneven edge
+          #if SOFT
+            // the piece is drawn ${GROW} m larger on every side; this is the line it really ends on (insideSoft in edges.js)
+            ${shape === 'disc' ? `vec2 half_ = vHalf - ${GROW.toFixed(1)};
+            inside = (1.0 - length(vSide / half_)) * min(half_.x, half_.y);` : `vec2 half_ = vHalf * 0.5 - ${GROW.toFixed(1)};
+            float round_ = min(half_.x, half_.y) * 0.7;
+            vec2 corner = abs(vSide) - half_ + round_;
+            inside = round_ - length(max(corner, 0.0)) - min(max(corner.x, corner.y), 0.0);`}
+            blades = 0.45 * texture2D(uNoise, gp / 1.7).g + 0.55 * fract(sin(dot(floor(gp * 18.0), vec2(12.9898, 78.233))) * 43758.5453); // clumps and single grains
+            float sway = min(1.0, min(half_.x, half_.y) / 7.0);
+            inside += ((texture2D(uNoise, gp / 47.0 + 0.21).r - 0.5) * 4.5 + (mid.g - 0.5) * 1.8) * sway;
+            if (inside < blades * 1.3 - 0.3) discard;
+            lip = smoothstep(1.8, 0.2, inside);
+          #elif ${edge === 'shore' ? 1 : 0}
+            blades = 0.45 * texture2D(uNoise, gp / 1.7).g + 0.55 * fract(sin(dot(floor(gp * 18.0), vec2(12.9898, 78.233))) * 43758.5453); // clumps and single grains
+            inside = ${SAND.toFixed(1)} - shoreAt(gp).x + (wide.a - 0.5) * 1.6 + (mid.g - 0.5) * 1.2;
+            if (inside < blades * 1.3 - 0.5) discard;
+            lip = smoothstep(1.8, 0.2, inside);
+          #elif ICE
+            vec2 corner = abs(vSide) - vHalf * 0.5 + 4.0;
+            inside = 4.0 - length(max(corner, 0.0)) - min(max(corner.x, corner.y), 0.0);
+            if (inside < fine.g * 0.9 - 0.6) discard;
+          #elif WORN
+            if (inside < fine.g * 0.35 - 0.1) discard;
+            lip = smoothstep(1.3, 0.0, inside + (mid.g - 0.5) * 2.2 + (fine.g - 0.5) * 0.9);
+          #elif ${shape === 'strip' ? 1 : 0} || KIND == 1 || (KIND == 2 && ${LOOK.surf < 1 ? 1 : 0})
             if (inside < mid.g * 0.8 + fine.g * 0.35 - 0.2) discard; // worn, uneven edge (Kits sand is laid in strips that must touch)
           #endif
           float puddle = 0.0, damp = 0.0;
@@ -176,6 +217,22 @@ export function wetGround(material, { kind, name, surface }, shape = 'plane') {
         #else
           diffuseColor.rgb *= 0.55 + 0.22 * mid.r + 0.16 * fine.b;
         #endif
+        #if SOFT || ${edge === 'shore' ? 1 : 0}
+          // thin at the edge: earth shows between the grains
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.052, 0.046, 0.030) * (0.6 + 0.8 * fine.b), lip * smoothstep(0.35, 0.65, blades) * ${kind === 1 ? '0.35' : '0.8'});
+        #elif WORN
+          // moss where it is damp, mud where people walk over it
+          vec3 creep = mix(vec3(0.050, 0.043, 0.032), vec3(0.040, 0.062, 0.018), smoothstep(0.42, 0.58, wide.r)) * (0.55 + 0.9 * fine.b);
+          diffuseColor.rgb = mix(diffuseColor.rgb, creep, lip * 0.85 * smoothstep(0.75, 0.35, fine.g * 0.6 + (1.0 - low) * 0.4 - lip * 0.45));
+        #elif ICE
+          float snow = smoothstep(1.5, 0.3, inside + (mid.g - 0.5) * 2.4);
+          float frost = 0.75 * smoothstep(0.46, 0.64, mid.a * 0.6 + wide.r * 0.4);
+          float cuts = clamp(scratch(gp, 0.3) + scratch(gp + 3.1, 1.4) + scratch(gp - 5.7, 2.2) + scratch(gp + 8.3, 2.9), 0.0, 1.0);
+          diffuseColor.rgb = mix(vec3(0.13, 0.22, 0.29), vec3(0.20, 0.32, 0.40), mid.r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.52, 0.58), max(frost * (0.6 + 0.5 * fine.g), cuts * 0.4));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.61, 0.68) * (0.75 + 0.4 * fine.g), snow);
+          damp = 0.75 * (1.0 - frost) * (1.0 - snow) * (1.0 - 0.6 * cuts);
+        #endif
         diffuseColor.rgb *= mix(1.0, 0.5, damp);
         diffuseColor.rgb *= mix(1.0, 0.55, puddle);`)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
@@ -186,6 +243,9 @@ export function wetGround(material, { kind, name, surface }, shape = 'plane') {
           roughnessFactor = mix(roughnessFactor, 0.42, leaf.a);
         #else
           roughnessFactor = mix(roughnessFactor, 0.34 + 0.2 * fine.g, damp);
+        #endif
+        #if ICE
+          roughnessFactor = mix(mix(mix(0.14, 0.62, frost), 0.55, cuts), 0.95, snow);
         #endif
         roughnessFactor = mix(roughnessFactor, 0.06, puddle);`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -206,6 +266,9 @@ export function wetGround(material, { kind, name, surface }, shape = 'plane') {
         #else
           slope *= (1.0 - puddle) * (1.0 - 0.6 * damp);
         #endif
+        #if ICE
+          slope *= mix(0.2, 1.6, snow);
+        #endif
         slope += (texture2D(uNoise, gp / 5.0 + uTime * 0.013).rg - texture2D(uNoise, gp / 4.0 - uTime * 0.011).rg) * 0.035 * puddle;
         slope += (ringsAt(gp * 1.1, uTime * 1.3) + ringsAt(gp * 1.9 + 7.3, uTime * 1.7)) * 0.10 * puddle;
         normal = normalize(normal - (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz);`)
@@ -222,6 +285,6 @@ export function wetGround(material, { kind, name, surface }, shape = 'plane') {
         }
         #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => `ground-${kind}-${name}-${shape}-${material.vertexColors}`;
+  material.customProgramCacheKey = () => `ground-${kind}-${name}-${shape}-${edge}-${material.vertexColors}`;
   return material;
 }

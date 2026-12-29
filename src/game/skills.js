@@ -40,8 +40,8 @@ export function updateDash({ skills, stats, input, self, body: { heading } }) {
   skills.nextDash = game.time + DASH.cooldown * stats.dash;
 }
 
-function blow({ skills, stats, ability, self: { target }, body }, px, pz) {
-  const angle = target ? Math.atan2(target.x - px, target.z - pz) : body.heading;
+function blow({ skills, stats, ability, self: { target }, input, body }, px, pz) {
+  const angle = target && input.angle === null ? Math.atan2(target.x - px, target.z - pz) : body.heading;
   const ahead = (x, z) => Math.cos(Math.atan2(x - px, z - pz) - angle) > Math.cos(ability.angle);
   skills.abilityAngle = angle;
   around(px, pz, ability.range, (e) => {

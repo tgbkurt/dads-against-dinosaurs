@@ -70,7 +70,22 @@ async function play() {
     for (let h = 0; h < q.length; h++) for (const d of [N, -N, 1, -1]) { const n = q[h] + d; if (free[n] && f[n] < 0) { f[n] = f[q[h]] + 1; q.push(n); } }
     return f;
   };
-  const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.spawn)[2] };
+  // Aims like a person with a mouse: picks somebody about three times a second, swings over in about a quarter of a
+// second and is a few degrees off. AUTO=1 lets the dad pick his own targets instead.
+const hand = { angle: 0, at: 0, off: 0, e: null };
+function pointGun(near, dir, dt) {
+  if (process.env.AUTO) return;
+  if (game.time >= hand.at || hand.at - game.time > 1 || !hand.e?.active || hand.e.state === 'die') {
+    hand.at = game.time + 0.3;
+    hand.off = (Math.random() - 0.5) * 0.2;
+    const sleeping = () => enemies.find((e) => e.active && e.state === 'wait' && Math.hypot(e.x - p.x, e.z - p.z) < stats.range);
+    hand.e = near.length && near[0].d < stats.range + 3 ? near[0].e : sleeping() ?? null;
+  }
+  const want = hand.e ? Math.atan2(hand.e.x - p.x, hand.e.z - p.z) + hand.off : dir.x || dir.z ? Math.atan2(dir.x, dir.z) : hand.angle;
+  hand.angle += Math.atan2(Math.sin(want - hand.angle), Math.cos(want - hand.angle)) * (1 - Math.exp(-dt / 0.09));
+  lead.input.angle = hand.angle;
+}
+const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.spawn)[2] };
   const paths = () => Object.fromEntries([...MAP.zones, van].map((z) => [z.id, path(z.x, z.z)]));
   let fields = paths(), toStash = {};
   const stashPath = (r) => (toStash[r.id] ??= path(r.x, r.z));
@@ -120,6 +135,7 @@ async function play() {
     if (game.time < fleeUntil && near.length && !free[cell(p.x + dir.x * 0.4, p.z + dir.z * 0.4)]) stuck++;
     if (near.filter((q) => q.d < 7).length >= 4) press('ability');
     game.player.velocity.set(dir.x * PLAYER.speed, 0, dir.z * PLAYER.speed);
+    pointGun(near, dir, dt);
     aimPlayer(dir, dt);
     if (partner) { // the same rules as in game/move.js, on the bot's own grid
       const { input, skills: s, self } = partner;

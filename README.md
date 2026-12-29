@@ -2,7 +2,7 @@
 
 A 3D auto-shooter that runs in the browser. Two dads take Vancouver back from the dinosaurs, one neighbourhood at a time.
 
-Pick one dad and the other fights beside you. Your dad aims and shoots by himself. You decide where he goes, when he dashes out of trouble and when he uses his special move.
+Pick one dad and the other fights beside you. You walk with the keys and point the gun with the mouse, and your dad fires by himself at dinosaurs inside his range and cone. You also decide when he dashes out of trouble and when he uses his special move. On touch screens the aiming is automatic.
 
 **Status:** early development. The game is playable, but the balance, models and maps are still changing.
 
@@ -27,7 +27,8 @@ Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
 | Move | WASD or the arrow keys | Drag anywhere |
 | Dash | Space or Shift | On-screen button |
 | Special move | E or Q | On-screen button |
-| Aim and shoot | Automatic; T switches to aiming with the mouse | Automatic |
+| Aim | Point with the mouse; T switches to automatic aim | Automatic |
+| Shoot | Automatic, at dinosaurs in range and inside the cone | Automatic |
 | Choose a dad | Click, or press 1 or 2 | Tap |
 | Choose a card | Click, or press 1, 2 or 3 | Tap |
 | Open the map | M, or click the minimap | Tap the minimap |
@@ -96,6 +97,8 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:mvp` | Camera, movement, collisions, touch |
 | `npm run test:maps` | Every flag can be reached and raised |
 | `npm run test:combat` | Dinosaurs, waves, bosses, upgrades |
+| `npm run test:aim` | Mouse aim and the firing cone (no browser) |
+| `npm run test:ai` | How dinosaurs and the second dad decide (no browser) |
 | `npm run test:partner` | The second dad |
 | `npm run test:meta` | Dad Points, The Garage and goals |
 | `npm run test:skills` | Dash, special moves, enemy types |

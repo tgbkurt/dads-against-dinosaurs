@@ -5,6 +5,8 @@ import { MAP } from '../level/maps/index.js';
 import { seeded } from '../level/random.js';
 import { gfx } from './look.js';
 import { kindOf } from './ground.js';
+import { edgeOf, insideSoft, SAND } from './edges.js';
+import { shoreDistance } from './shore.js';
 
 const HALF = 74, MAX = 26000, SQUARE = 18.5;
 
@@ -31,7 +33,11 @@ function lawn(map) {
   const solid = [...map.boxes.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d })), ...map.props.filter((p) => p.w).map((p) => ({ x: p.cx, z: p.cz, w: p.w, d: p.d }))];
   return (x, z) => {
     let grass = base;
-    for (const f of map.flats) if (inside(f, x, z, 0.15)) grass = kindOf(f.color).kind === 1;
+    for (const f of map.flats) {
+      const edge = edgeOf(f.color);
+      // tufts reach a little over an uneven edge
+      if (edge === 'soft' ? insideSoft(f, x, z) > 0.4 : inside(f, x, z, 0.15) && !(edge === 'shore' && shoreDistance(x, z) > SAND - 0.4)) grass = kindOf(f.color).kind === 1;
+    }
     if (!grass || map.waters.some((w) => inside(w, x, z, 0.6)) || solid.some((s) => inside(s, x, z, 0))) return false;
     for (const { points, width } of map.paths) {
       for (let i = 1; i < points.length; i++) {

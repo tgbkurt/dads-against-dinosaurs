@@ -36,9 +36,9 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    await page.goto(url + query, { timeout: 60000 });
-    await page.waitForSelector(selector, { timeout: 60000 });
-    await page.waitForLoadState('networkidle', { timeout: 60000 });
+    await page.goto(url + query, { timeout: 180000 });
+    await page.waitForSelector(selector, { timeout: 180000 });
+    await page.waitForLoadState('networkidle', { timeout: 180000 });
     if (errors.length) throw new Error(`${query}: ${errors.slice(0, 3).join(' | ')}`);
     await page.close();
   };

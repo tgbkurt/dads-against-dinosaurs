@@ -4,7 +4,7 @@ import { MAP } from '../level/maps/index.js';
 
 const v = (new URLSearchParams(window.location.search).get('v') ?? 'all').split(',');
 const on = (name) => v.includes('all') || v.includes(name);
-export const USE = { fog: on('fog'), wet: on('wet'), shadow: on('shadow'), lamps: on('lamps'), env: on('env'), sea: on('sea'), sparks: on('sparks'), rain: on('rain'), grime: on('grime'), rim: on('rim'), grade: on('grade'), safe: !v.includes('nosafe'), tex: on('tex'), tufts: on('tufts') };
+export const USE = { fog: on('fog'), wet: on('wet'), shadow: on('shadow'), lamps: on('lamps'), env: on('env'), sea: on('sea'), sparks: on('sparks'), rain: on('rain'), grime: on('grime'), rim: on('rim'), grade: on('grade'), safe: !v.includes('nosafe'), tex: on('tex'), tufts: on('tufts'), edges: on('edges') };
 
 // wetOn: ground colours that get wet (null = all hard ground). Grass and sand never puddle.
 const LOOKS = {

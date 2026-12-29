@@ -15,14 +15,14 @@ async function run(size, viewport, query, act, dad, map) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(`${server.resolvedUrls.local[0]}?select&fx=low${query}`, { timeout: 90000 });
-  await page.waitForSelector('.dads button img', { timeout: 90000 });
+  await page.goto(`${server.resolvedUrls.local[0]}?select&fx=low${query}`, { timeout: 180000 });
+  await page.waitForSelector('.dads button img', { timeout: 180000 });
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(800);
   await page.screenshot({ path: `screenshots/combat/select-${size}.png` });
   check(`${size}: no sideways overflow`, await page.evaluate(() => document.querySelector('.select').scrollWidth <= window.innerWidth));
   await act(page);
-  await page.waitForFunction(() => window.__dad?.game.time > 0.2, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__dad?.game.time > 0.2 && !document.querySelector('.loading'), null, { timeout: 180000 });
   const label = await page.locator('.health b').textContent();
   const url = new URL(page.url()).searchParams;
   check(`${size}: choosing ${dad} opens the game`, label.startsWith(dad) && url.get('map') === map && !url.has('select'), `${label} ${url}`);

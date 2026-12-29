@@ -15,7 +15,7 @@ function withCutaway(material) {
       .replace('void main() {', /* glsl */ `
         uniform float uCut; uniform vec2 uCutCenter; uniform float uCutDepth; uniform vec2 uResolution;
         void main() {
-          if (uCut > 0.001 && 1.0 / gl_FragCoord.w < uCutDepth - 1.0) {
+          if (uCut > 0.001 && 1.0 / gl_FragCoord.w < uCutDepth - 0.4) {
             vec2 cutD = (gl_FragCoord.xy / uResolution - uCutCenter) * vec2(uResolution.x / uResolution.y, 1.0);
             float cutMask = 1.0 - smoothstep(0.22, 0.36, length(cutD));
             float cutNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

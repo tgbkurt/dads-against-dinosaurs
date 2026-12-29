@@ -34,11 +34,11 @@ export function Settings({ onClose, onMap }) {
           <>
             <span>Aim</span>
             <div className="tools" role="group" aria-label="Aim">
-              {[[false, 'Automatic'], [true, 'Mouse']].map(([value, name]) => (
+              {[[true, 'Mouse'], [false, 'Automatic']].map(([value, name]) => (
                 <button type="button" key={name} className={settings.manualAim === value ? 'on' : ''} aria-pressed={settings.manualAim === value} onClick={() => set('manualAim', value)}>{name}</button>
               ))}
             </div>
-            <p>{settings.manualAim ? 'Your dad shoots at what you point at.' : 'Your dad picks his own targets.'} He always pulls the trigger himself.</p>
+            <p>{settings.manualAim ? 'You point the gun.' : 'Your dad points the gun himself.'} He fires by himself at dinosaurs inside his range and cone, the light patch on the ground.</p>
           </>
         )}
         {mouse && <dl>{KEYS.map(([key, name]) => <div key={key}><dt>{key}</dt><dd>{name}</dd></div>)}</dl>}

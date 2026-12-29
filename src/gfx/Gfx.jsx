@@ -10,6 +10,7 @@ import { groundNoise } from './noise.js';
 import { shoreTexture } from './shore.js';
 import { loadGroundMaps } from './groundMaps.js';
 import { Grass } from './Grass.jsx';
+import { EdgeProps } from './EdgeProps.jsx';
 import { installSoftShadows } from './softShadows.js';
 import { installSafeLight } from './safeLight.js';
 import { Mirror } from './Mirror.jsx';
@@ -74,6 +75,7 @@ export function Gfx() {
       {USE.rain && <MapRain />}
       {USE.rim && <Silhouettes />}
       {USE.tufts && !QUALITY.low && <Grass />}
+      {USE.edges && <EdgeProps />}
     </>
   );
 }

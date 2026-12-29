@@ -2,15 +2,17 @@
 // Most numbers to tune are here; those of the dinosaurs are in combat.js.
 import { DAD } from '../config.js';
 import { game } from './state.js';
+import { pickCard } from './ai/cards.js';
 import { applyTree, unlocked } from './meta.js';
 import { dads, lead, partner } from './dads.js';
 
-// Every gun aims by itself. angle: degrees to each side of the target that a shot also covers;
+// The player points the gun, and it fires by itself at dinosaurs inside its range and its cone.
+// range: metres; angle: the cone, in degrees to each side of where the dad points (dad.body.heading);
 // width: metres to each side of a piercing shot (line); targets: how many dinosaurs one shot can hit.
 // Alex sprays wide and short, Murat shoots far and pierces those in line.
 export const GUNS = {
   hank: { name: 'Double-Barrel', angle: 32, range: 10, interval: 0.46, damage: 16, targets: 4, push: 0.6, line: false },
-  jerry: { name: 'Blast-Pump', width: 0.4, range: 14, interval: 0.36, damage: 18, targets: 3, push: 0.35, line: true },
+  jerry: { name: 'Blast-Pump', angle: 14, width: 0.4, range: 14, interval: 0.36, damage: 18, targets: 3, push: 0.35, line: true },
 };
 
 export const stats = lead.stats; // of the dad the player picked; the partner has his own (dads.js)
@@ -27,7 +29,7 @@ export const UPGRADES = {
   shells: { name: 'Bigger Shells', text: '+25% damage', max: 5, apply: (s) => { s.damage *= 1.25; } },
   hands: { name: 'Quick Hands', text: 'Shoot 15% faster', max: 5, apply: (s) => { s.interval *= 0.87; } },
   barrel: { name: 'Long Barrel', text: '+15% range', max: 3, apply: (s) => { s.range *= 1.15; } },
-  vision: { name: 'Eyes in the Back', text: '+25% wider shots', max: 4, apply: (s) => { if (s.line) s.width *= 1.25; else s.angle = Math.min(170, s.angle * 1.25); } },
+  vision: { name: 'Eyes in the Back', text: '+25% wider shots', max: 4, apply: (s) => { if (s.line) s.width *= 1.25; s.angle = Math.min(170, s.angle * 1.25); } },
   birds: { name: 'Two Birds', text: 'Each shot hits one more dino', max: 4, apply: (s) => { s.targets += 1; } },
   sneakers: { name: 'White Sneakers', text: 'Run 8% faster', max: 3, apply: (s) => { s.speed *= 1.08; } },
   dadbod: { name: 'Dad Bod', text: '+25 max health, heals 25 now', max: 4, apply: (s) => { s.maxHp += 25; } },
@@ -135,11 +137,7 @@ export function autoPick(d) {
   const { owned, subclass } = d.build;
   const open = !subclass && progress.level >= SUBCLASS_LEVEL ? subclasses(d.kind) : Object.keys(UPGRADES).filter((id) => available(id, d) && !LEAD_ONLY.includes(id));
   if (!open.length) return;
-  const armed = Object.keys(owned).some((id) => UPGRADES[id].gear);
-  const leads = (id) => Object.values(UPGRADES).some((u) => u.evolution && (!u.dad || u.dad === d.kind) && u.needs[id] > (owned[id] ?? 0));
-  const weight = (id) => (UPGRADES[id].evolution ? 100 : (UPGRADES[id].gear && !armed ? 4 : 1) * (leads(id) ? 2 : 1));
-  let at = Math.random() * open.reduce((sum, id) => sum + weight(id), 0);
-  const id = open.find((q) => (at -= weight(q)) <= 0) ?? open.at(-1);
+  const id = pickCard(open, owned, d.kind);
   takeUpgrade(id, d);
   d.build.last = id;
 }

@@ -30,20 +30,12 @@ function start(id) {
   window.location.search = p;
 }
 
-// Small top view of where a shot lands (same scale for both dads): a wide cone or a long lane.
+// Small top view of the range and cone he fires in, same scale for both dads.
 function Fan({ gun }) {
-  const r = gun.range * 5;
-  let shape;
-  if (gun.line) {
-    const w = Math.max(3, gun.width * 5);
-    shape = `M${-w} 0V${-r}H${w}V0Z`;
-  } else {
-    const a = (gun.angle * Math.PI) / 180, x = Math.sin(a) * r, y = Math.cos(a) * r;
-    shape = `M0 0L${-x} ${-y}A${r} ${r} 0 0 1 ${x} ${-y}Z`;
-  }
+  const r = gun.range * 5, a = (gun.angle * Math.PI) / 180, x = Math.sin(a) * r, y = Math.cos(a) * r;
   return (
     <svg viewBox="-40 -78 80 84" aria-hidden="true">
-      <path d={shape} fill="#f0621b" />
+      <path d={`M0 0L${-x} ${-y}A${r} ${r} 0 0 1 ${x} ${-y}Z`} fill="#f0621b" />
       <circle r="4" fill="#160b08" />
     </svg>
   );

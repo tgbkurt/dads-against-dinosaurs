@@ -443,6 +443,24 @@
    "speaker": "Pops",
    "text": "I’m on the old channel. She can’t hear me.",
    "channel": "radio"
+  },
+  {
+   "id": "kevin_vote_1",
+   "trigger": "kevin_vote",
+   "speaker": "Kevin",
+   "text": "All in favour?"
+  },
+  {
+   "id": "kevin_vote_2",
+   "trigger": "kevin_vote",
+   "speaker": "Kevin",
+   "text": "All in favour? Show of claws!"
+  },
+  {
+   "id": "kevin_vote_3",
+   "trigger": "kevin_vote",
+   "speaker": "Kevin",
+   "text": "Motion to win. All in favour?"
   }
  ],
  "exchanges": [
