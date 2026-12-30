@@ -89,6 +89,11 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
   const paths = () => Object.fromEntries([...MAP.zones, van].map((z) => [z.id, path(z.x, z.z)]));
   let fields = paths(), toStash = {};
   const stashPath = (r) => (toStash[r.id] ??= path(r.x, r.z));
+  const onMark = (w, q) => {
+    if (w.r !== undefined) return Math.hypot(q.x - w.x, q.z - w.z) < w.r + 0.5;
+    const ox = q.x - w.x, oz = q.z - w.z, along = ox * Math.sin(w.angle) + oz * Math.cos(w.angle);
+    return along > -0.5 && along < w.len + 0.5 && Math.abs(ox * Math.cos(w.angle) - oz * Math.sin(w.angle)) < w.width + 0.5;
+  };
   const dir = { x: 0, z: 0, lengthSq() { return this.x ** 2 + this.z ** 2; } };
   const flagTimes = [];
   let fleeUntil = 0, low = 100, stuck = 0; // stuck: frames spent against a wall while fleeing
@@ -109,7 +114,15 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
     const boss = near.find((q) => q.e === combat.boss);
     const dodge = boss && boss.e.state === 'attack' && !boss.e.struck && boss.e.t > 0.25 && boss.d < DINOS[boss.e.type].range + 0.8; // 0.25 s human reaction
     if (close.length >= 3 && game.time > fleeUntil + 0.5) fleeUntil = game.time + 0.9;
-    if (dodge) { dir.x = p.x - boss.e.x; dir.z = p.z - boss.e.z; }
+    const mark = combat.warnings.find((w) => w.boss && game.time - w.from > 0.3 && w.kind !== 'together' && !(w.kind === 'apart' && w.on === lead) && onMark(w, p));
+    const meet = combat.warnings.find((w) => w.kind === 'together' && game.time - w.from > 0.3);
+    if (mark) {
+      if (mark.r !== undefined) { dir.x = p.x - mark.x || 0.1; dir.z = p.z - mark.z; }
+      else { const side = (p.x - mark.x) * Math.cos(mark.angle) - (p.z - mark.z) * Math.sin(mark.angle) >= 0 ? 1 : -1; dir.x = Math.cos(mark.angle) * side; dir.z = -Math.sin(mark.angle) * side; }
+      if (mark.at - game.time < 0.3 && mark.at > game.time) press('dash');
+    }
+    else if (meet && Math.hypot(meet.x - p.x, meet.z - p.z) > 1) { dir.x = meet.x - p.x; dir.z = meet.z - p.z; }
+    else if (dodge) { dir.x = p.x - boss.e.x; dir.z = p.z - boss.e.z; }
     else if (game.time < fleeUntil && near.length) {
       for (const q of near.slice(0, 8)) { dir.x += (p.x - q.e.x) / q.d ** 2; dir.z += (p.z - q.e.z) / q.d ** 2; }
       dir.x += (zone.x - p.x) * 0.02; dir.z += (zone.z - p.z) * 0.02;

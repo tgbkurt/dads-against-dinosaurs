@@ -227,6 +227,36 @@
  "open_bell": [
   "open_bell"
  ],
+ "warn_charge": [
+  "warn_charge"
+ ],
+ "warn_stomp": [
+  "warn_stomp"
+ ],
+ "warn_towels": [
+  "warn_towels_1",
+  "warn_towels_2"
+ ],
+ "warn_rope": [
+  "warn_rope"
+ ],
+ "warn_spill": [
+  "warn_spill_1",
+  "warn_spill_2"
+ ],
+ "warn_together": [
+  "warn_together"
+ ],
+ "warn_apart": [
+  "warn_apart"
+ ],
+ "boss_slam": [
+  "boss_slam_1",
+  "boss_slam_2"
+ ],
+ "patch": [
+  "patch"
+ ],
  "kill_pop": [
   "kill_pop_1",
   "kill_pop_2",

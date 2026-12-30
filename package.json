@@ -22,6 +22,7 @@
     "test:world": "node scripts/world-test.mjs",
     "test:skills": "node scripts/skills-test.mjs",
     "test:audio": "node scripts/audio-test.mjs",
+    "test:bosses": "node scripts/bosses-test.mjs",
     "test:combat": "node scripts/combat-test.mjs",
     "publish-game": "node scripts/publish.mjs",
     "test:select": "node scripts/select-test.mjs",

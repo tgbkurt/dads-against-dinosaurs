@@ -14,6 +14,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 - **Raise the flags.** Each flag is a stand of about 25 seconds in its ring, against three announced surges of dinosaurs from more sides at every later flag. A raised flag is a safe zone and lets you pick a reward. The last flag unlocks after the others and is taken from a boss.
 - **Choose your target.** Shoot a bomber and it takes its pack with it, hit a caller hard enough to cut off its call, and punish a salesman who has just missed a charge.
 - **Survive the way there.** Gangs wait in the streets, and a boss sleeps on the last flag.
+- **Beat the bosses.** Each boss changes phase as its health drops. Big attacks are marked on the ground first and leave an opening afterwards. Some of the final boss's attacks need both dads to split up or stick together.
 - **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
 - **Mix fire, ice and electricity.** Hit a chilled dinosaur with fire, for example, and it bursts into steam.
 - **Level up.** Collect bottle caps and choose one of three cards. Upgrades are few but big, about eight to ten in a run, and each card shows what it changes. Some are weapons, such as Flying Sandals, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
@@ -127,6 +128,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:cards` | Level-up cards and evolutions (no browser) |
 | `node scripts/coop-test.mjs` | Gamepads and two players, with made-up pads (no browser) |
 | `node scripts/pad-test.mjs` | The same in the running game, with made-up pads |
+| `npm run test:bosses` | Boss phases and attacks (no browser) |
 | `npm run test:gates` | Barricades and stashes (no browser) |
 | `npm run test:world` | Hazards, side jobs, settings |
 | `npm run test:audio` | Sound and music on every map |

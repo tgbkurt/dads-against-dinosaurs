@@ -64,6 +64,16 @@ export const SOUNDS = {
   // going down: a heavy blow for the big ones; a small dry pop for the rest, spaced out so a crowd stays clear
   kill_big: { gain: 0.75, most: 2, gap: 0.12, order: 7, vary: 0.05 },
   kill_pop: { gain: 0.22, most: 2, gap: 0.09, order: 1, vary: 0.18 },
+  // a boss's big moves: a cue for each while he winds up, the blow when it lands, a simmer while it stays
+  warn_charge: { gain: 0.75, most: 1, order: 8, vary: 0.04 },
+  warn_stomp: { gain: 0.7, most: 1, order: 8, vary: 0 },
+  warn_towels: { gain: 0.75, most: 1, order: 8, vary: 0.05 },
+  warn_rope: { gain: 0.7, most: 1, order: 8, vary: 0.04 },
+  warn_spill: { gain: 0.75, most: 1, order: 8, vary: 0.05 },
+  warn_together: { gain: 0.7, most: 1, order: 9, vary: 0 }, // warm and rising: come here
+  warn_apart: { gain: 0.45, most: 1, order: 9, vary: 0 }, // a shrill two-tone alarm: get away
+  boss_slam: { gain: 0.6, most: 2, gap: 0.12, order: 7, vary: 0.08 },
+  patch: { gain: 0.14 }, // a loop, see watchBoss
   boss_step: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
 
   // extra weapons and blasts

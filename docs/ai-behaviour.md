@@ -83,7 +83,9 @@ co-op, a second player fills `partner.input` instead.
 
 What he does, most important first:
 
-1. **Red marks.** He walks out of any red circle or lane, and dashes if walking is too slow. He never walks into one. He needs about a third of a second to notice, like a person.
+1. **Red marks.** He walks out of any red circle or lane, and dashes if walking is too slow. He never walks into one, also not one that stays on the ground after the strike. A line left lying between him and the other dad he crosses with a dash. He needs about a third of a second to notice, like a person.
+   - **Split up** (one circle each): each circle only hurts the other dad, so he ignores his own and gets away from the player.
+   - **Stand together** (one shared circle): when it is on the player he runs into it, when it is on him he stands still so the player can reach him.
 2. **The other dad is down.** He goes to him and stays next to him until he is up. Dinosaurs close to the fallen dad are shot first.
 3. **His place.** About 2.4 m beside the player, at a right angle to where the dinosaurs come from, so both have a free line. In a narrow street he walks behind. With little health he stays on the far side of the player.
 4. **Elbow room.** He steps away from dinosaurs that come too close, but never more than 5 m from the player.

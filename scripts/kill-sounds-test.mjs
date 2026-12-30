@@ -1,4 +1,4 @@
-// Kill and flag-stand sounds, checked in plain Node: the real watcher and player run against a stand-in for Web Audio.
+// Kill, flag-stand, aim-target and boss sounds, checked in plain Node: the real watcher and player run against a stand-in for Web Audio.
 // Usage: node scripts/kill-sounds-test.mjs
 import { createServer } from 'vite';
 
@@ -119,6 +119,33 @@ combat.blasts.push({ x: x + 3, z, r: 2.4, at: game.time, kind: 'fire' }); tick(0
 const small = count('boom_pack');
 combat.blasts.push({ x: x + 3, z, r: CHOICE.bomb.r, at: game.time, kind: 'fire' }); tick();
 check('only the pack blast is the heavy one', small === 0 && count('boom_pack') === 1);
+
+// a boss's big moves
+combat.blasts.length = 0; combat.warnings.length = 0; combat.pops.length = 0;
+const boss = { type: 'linda', active: true, state: 'chase', act: null, x: x + 6, z, speed: 0 };
+combat.boss = boss; tick(3); tick(0.5); // the arrival roar has ended
+let roars = count('linda_roar');
+boss.state = 'roar'; tick(); tick();
+check('a new phase roars once, in his own voice', count('linda_roar') - roars === 1);
+boss.state = 'move';
+for (const name of ['stomp', 'towels', 'rope', 'spill', 'charge', 'together', 'apart']) {
+  tick(2); const was = count(`warn_${name}`);
+  boss.act = { name }; tick(); tick();
+  check(`warning: ${name}`, count(`warn_${name}`) - was === 1);
+}
+let steps = count('boss_step'), charges = count('warn_charge');
+boss.act.name = 'rest'; tick(2);
+tick(2); steps = count('boss_step'); boss.act = { name: 'march' }; for (let i = 0; i < 60; i++) tick();
+check('march: a row of thuds', count('boss_step') - steps === 4, `${count('boss_step') - steps}`);
+check('resting is silent', count('warn_charge') === charges);
+tick(2);
+let slams = count('boss_slam'); const fires = count('explosion');
+combat.blasts.push({ x: x + 3, z, r: 2.4, at: game.time, kind: 'fire', boss: true }); tick();
+check('the strike has its own blow', count('boss_slam') - slams === 1 && count('explosion') === fires);
+combat.strikes = [{ tick: 7, done: true, w: { until: game.time + 2 } }]; tick(); await new Promise((r) => setTimeout(r, 50)); tick();
+check('a patch simmers while it stays', engine.audio.loops.patch === 'patch');
+tick(3);
+check('and stops with it', !engine.audio.loops.patch);
 
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');

@@ -130,11 +130,20 @@
 .boss.open .name span { padding: 0 9px; font: 400 21px/28px var(--title); text-shadow: none; background: var(--gold); color: var(--ink); transform: skewX(-8deg); animation: call .3s ease-in-out infinite alternate; }
 .boss.open .bar { border-color: var(--gold); box-shadow: 0 0 14px var(--gold); }
 .boss.open .bar i { background: linear-gradient(#fff0b0, var(--gold)); }
+.boss .bar s { position: absolute; top: -5px; bottom: -5px; width: 6px; margin-left: -3px; background: var(--cream); box-shadow: 0 0 0 2px var(--ink); }
+.boss .bar s.passed { opacity: .35; }
+.boss.roar .name span { padding: 0 9px; font: 400 21px/28px var(--title); text-shadow: none; background: #d9d4cc; color: var(--ink); transform: skewX(-8deg); }
+.boss.roar .bar { border-color: #d9d4cc; }
+.boss.roar .bar i { background: repeating-linear-gradient(115deg, #8d8780 0 10px, #5f5a55 10px 20px); }
 .boss .bar em { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #ff3a1c; box-shadow: 0 0 0 1px var(--ink); }
 .banner { position: relative; padding: 0 44px 0 40px; font: 400 44px/58px var(--title); letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; text-align: center; text-shadow: 0 3px 0 var(--brown); animation: slam .22s ease-out; }
 .banner::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--red); transform: skewX(-14deg); box-shadow: 0 4px 0 var(--brown); }
 .banner.good { color: var(--ink); text-shadow: none; }
 .banner.good::before { background: var(--gold); }
+.banner.order { font-size: 58px; line-height: 68px; color: var(--ink); text-shadow: none; animation: slam .22s ease-out, call .25s ease-in-out .22s infinite alternate; }
+.banner.order::before { background: var(--gold); box-shadow: 0 0 0 4px var(--ink), 0 0 26px 6px var(--gold); }
+.banner.order.apart { color: #fff; }
+.banner.order.apart::before { background: var(--red); box-shadow: 0 0 0 4px var(--cream), 0 0 26px 6px #ff3a1c; }
 .banner small { display: block; margin-top: -6px; padding-bottom: 6px; font: 800 20px/22px var(--text); letter-spacing: 0; text-transform: none; }
 @keyframes slam { from { transform: scale(1.35); opacity: 0; } }
 .raise { position: relative; display: flex; align-items: center; gap: 10px; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
@@ -427,6 +436,7 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
   .levelup .poster.prize .art { height: auto; }
   .levelup .won { width: 40px; height: 42px; }
   .banner.surge { font-size: 40px; }
+  .banner.order { font-size: 42px; line-height: 52px; }
   .join { right: 20px; top: 130px; font-size: 16px; }
   .levelup.one h2, .levelup.two h2 { font-size: min(40px, 10vw); }
   .tip { max-width: 92vw; font-size: 18px; line-height: 22px; }
@@ -457,4 +467,4 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
 @media (max-height: 640px) and (orientation: landscape) { .dads, .end { zoom: .68; } .levelup h2, .select h1 { font-size: 44px; line-height: 50px; } .levelup .cards { margin-top: 12px; } .select { gap: 12px; } }
 @media (max-height: 460px) and (orientation: landscape) { .loading { gap: 6px; padding-top: 9vh; } .loading h1 { font-size: 44px; line-height: 50px; } .loading .tip { max-width: 46vw; margin-top: 2px; } .select .both { display: none; } .end img { display: none; } .meta .purse { font-size: 17px; line-height: 22px; } .branches, .goals { zoom: .74; } .select .metalinks { right: 14px; top: 10px; gap: 6px; } .metalinks button { padding: 0 10px; font-size: 15px; line-height: 28px; } .meta h2 { font-size: 36px; line-height: 42px; } .select .logo { display: none; } .dads .view { height: 170px; } .dads .view img { object-fit: cover; object-position: top; } .settings { gap: 8px; } .settings h2 { font-size: 36px; line-height: 42px; } .settings p { margin-bottom: 8px; } .settings dl { grid-template-columns: repeat(6, auto); font-size: 15px; } .levelup .sub, .levelup .help { display: none; } .levelup h2 { font-size: 34px; line-height: 40px; } .levelup .cards { margin-top: 8px; } .reroll { position: absolute; right: 16px; top: 6px; margin: 0; padding: 0 24px; font-size: 20px; line-height: 36px; } .reroll kbd { display: none; } }
 @media (max-height: 640px) and (orientation: landscape) { .levelup .won { width: 34px; height: 36px; } .levelup .poster.prize { height: 320px; } .levelup .poster.prize .art { height: 160px; } }
-@media (prefers-reduced-motion: reduce) { .banner, .tip, .radio, .health.low .bar.hp, .edge.surge svg { animation: none; } .loading .bar.busy i, .loading .tip, .boss.open .name span, .call b, .partner.down::before, .edge.mate.down { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .banner, .banner.order, .tip, .radio, .health.low .bar.hp, .edge.surge svg { animation: none; } .loading .bar.busy i, .loading .tip, .boss.open .name span, .call b, .partner.down::before, .edge.mate.down { animation: none; } }

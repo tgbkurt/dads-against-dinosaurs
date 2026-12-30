@@ -12,7 +12,8 @@ import { CHOICE, DINOS, enemies } from '../game/combat.js';
 import { settings } from '../game/settings.js';
 import { ELITE } from '../game/world.js';
 
-const TYPES = ['bomber', 'caller', 'pachy'];
+const BOSS_TYPES = ['gary', 'linda', 'kevin', 'msrex'];
+const TYPES = ['bomber', 'caller', 'pachy', ...BOSS_TYPES];
 const KIND = { boom: 0, calling: 1, open: 2, broken: 3 };
 const BREAK = 0.5; // seconds the shattered call circle flies apart
 const INK = 'vec3(0.02, 0.012, 0.008)';
@@ -122,8 +123,8 @@ export function AimMarks() {
       const mesh = icons.current[n++];
       const high = tall[e.type] * (e.elite ? ELITE.scale : 1);
       const pop = 1 + 0.9 * Math.max(0, 1 - since / 0.25); // comes in large
-      const size = kind === 'boom' ? 0.9 * (1 + 0.3 * beat(game.time)) : kind === 'open' ? 0.8 : 1.6;
-      const lift = kind === 'boom' ? 0.75 : kind === 'open' ? 1 : 0.35;
+      const size = kind === 'boom' ? 0.9 * (1 + 0.3 * beat(game.time)) : kind === 'open' ? (DINOS[e.type].boss ? 1.4 : 0.8) : 1.6;
+      const lift = kind === 'boom' ? 0.75 : kind === 'open' ? (DINOS[e.type].boss ? 1.6 : 1) : 0.35;
       mesh.visible = true;
       mesh.position.set(e.x, high + lift, e.z);
       mesh.quaternion.copy(camera.quaternion);
@@ -151,7 +152,7 @@ export function AimMarks() {
         if (call.broke === undefined) calls.current.delete(e);
         else show(e, 'broken', (game.time - call.broke) / BREAK);
       }
-      if (up === 'open') show(e, 'open', Math.min(1, Math.max(0, e.openUntil - game.time) / CHOICE.miss.seconds), 0, game.time - e.markAt);
+      if (up === 'open') show(e, 'open', Math.min(1, Math.max(0, e.openUntil - game.time) / Math.max(0.1, e.openUntil - e.markAt)), 0, game.time - e.markAt);
       if (up === 'boom') {
         show(e, 'boom', 0, 0, game.time - e.markAt);
         if (ringN < SLOTS) {

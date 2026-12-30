@@ -1,6 +1,7 @@
 // How the second dad thinks while nobody plays him. The rules in words are in docs/ai-behaviour.md.
 // He only answers with what a player could press: a direction, dash and ability. A second player replaces this file's answer.
 import { PLAYER } from '../../config.js';
+import { DASH } from '../skills.js';
 import { game } from '../state.js';
 import { hazard, vents } from '../world.js';
 import { clear, combat, DINOS, enemies, guide, HITBOX, REACH, REVIVE, walk } from '../combat.js';
@@ -37,13 +38,15 @@ const inMark = (m, x, z, margin) => {
   return along > -margin && along < m.len + margin && Math.abs(ox * cos - oz * sin) < m.width + margin;
 };
 const marks = [];
-function findMarks() {
+function findMarks(me) {
   marks.length = 0;
-  for (const w of combat.warnings) if (game.time - w.from > BUDDY.react) marks.push(w);
+  // a shared circle is a place to go, and in a split-up move his own circle only hurts the other dad
+  for (const w of combat.warnings) if (game.time - w.from > BUDDY.react && w.kind !== 'together' && !(w.kind === 'apart' && w.on === me)) marks.push(w);
   const { boss } = combat;
   if (boss?.active && boss.state === 'attack' && !boss.struck && boss.t > BUDDY.react) {
     const spec = DINOS[boss.type];
-    marks.push({ x: boss.x, z: boss.z, r: spec.range + REACH, until: game.time + spec.hit - boss.t });
+    const at = game.time + spec.hit - boss.t;
+    marks.push({ x: boss.x, z: boss.z, r: spec.range + REACH, at, until: at });
   }
 }
 const marked = (x, z, margin = HITBOX + BUDDY.margin) => marks.some((m) => inMark(m, x, z, margin));
@@ -62,6 +65,25 @@ function wayOut(x, z) {
     if (best) return best;
   }
   return null;
+}
+
+// ---- the boss's shared circle ----
+/** Both dads have to be in it when it strikes. It follows the one it was aimed at, so he stands still and the other comes. */
+function meeting(self, meet) {
+  const { x, z } = self.position, d = Math.hypot(meet.x - x, meet.z - z), inner = meet.r - 1.2;
+  mind.movedAt = game.time;
+  mind.resting = false;
+  intent.why = 'hold';
+  if (meet.on !== self.who && d > inner) {
+    let to = [meet.x, meet.z];
+    if (!canWalk(x, z, ...to)) to = behindHim(x, z) ?? follow(guide, x, z) ?? to;
+    go(to[0] - x, to[1] - z);
+    intent.why = 'meet';
+    intent.dash = game.time >= self.nextDash && d - inner > self.speed * Math.max(0, meet.at - game.time - 0.15) && canWalk(x, z, meet.x, meet.z);
+    if (marked(x + intent.x * 0.7, z + intent.z * 0.7, HITBOX)) { go(0, 0); intent.dash = false; intent.why = 'wait'; }
+  }
+  mind.mx = intent.x; mind.mz = intent.z; mind.at = game.time;
+  return intent;
 }
 
 // ---- his place ----
@@ -137,7 +159,7 @@ function behindHim(x, z) {
 
 /**
  * What he would press now. self and lead: {position, velocity, heading, hp, maxHp, down};
- * self also {id: 'hank' | 'jerry', speed (m/s), nextDash, nextAbility}.
+ * self also {id: 'hank' | 'jerry', speed (m/s), nextDash, nextAbility, who (his entry in dads.js)}.
  */
 export function thinkBuddy(self, lead) {
   Object.assign(intent, { x: 0, z: 0, dash: false, ability: false, why: 'rest' });
@@ -149,16 +171,20 @@ export function thinkBuddy(self, lead) {
     const d = Math.hypot(e.x - x, e.z - z);
     if (d < 14) chasers.push({ e, d });
   }
-  findMarks();
+  findMarks(self.who);
+  const last = steps.at(-1);
+  if (!last || Math.hypot(last[0] - lx, last[1] - lz) > 0.6) { steps.push([lx, lz]); if (steps.length > 40) steps.shift(); }
   intent.ability = wantsAbility(self);
   const canDash = game.time >= self.nextDash;
 
   // 1. out of a red mark, whatever else is going on
   if (marked(x, z, HITBOX + 0.1)) {
     const exit = wayOut(x, z);
-    const until = Math.min(...marks.filter((m) => inMark(m, x, z, HITBOX + 0.1)).map((m) => m.until)) - game.time;
+    const on = marks.filter((m) => inMark(m, x, z, HITBOX + 0.1));
+    // time until it strikes; a mark that stays on the ground afterwards is only walked out of
+    const until = Math.min(...on.map((m) => (m.at ?? m.until) - game.time).filter((t) => t > 0));
     if (exit) go(exit.x - x, exit.z - z);
-    else go(x - marks[0].x, z - marks[0].z);
+    else go(x - on[0].x, z - on[0].z);
     intent.dash = canDash && (!exit || exit.r > self.speed * Math.max(0, until - 0.08));
     intent.why = 'dodge';
     mind.mx = intent.x; mind.mz = intent.z; mind.at = game.time;
@@ -166,9 +192,10 @@ export function thinkBuddy(self, lead) {
     return intent;
   }
 
+  const meet = !lead.down && combat.warnings.find((w) => w.kind === 'together' && game.time - w.from > BUDDY.react && game.time < w.at);
+  if (meet) return meeting(self, meet);
+
   // 2. the way to his place
-  const last = steps.at(-1);
-  if (!last || Math.hypot(last[0] - lx, last[1] - lz) > 0.6) { steps.push([lx, lz]); if (steps.length > 40) steps.shift(); }
   // his place is kept relative to the other dad and looked for again a few times a second
   if (game.time >= mind.thinkAt || lead.down || marked(lx + mind.ox, lz + mind.oz)) {
     mind.thinkAt = game.time + BUDDY.think;
@@ -221,7 +248,13 @@ export function thinkBuddy(self, lead) {
 
   // 4. never into a red mark: waits in front of it
   const len = Math.hypot(intent.x, intent.z);
-  if (len > 0 && marked(x + (intent.x / len) * 0.7, z + (intent.z / len) * 0.7, HITBOX)) { go(0, 0); intent.dash = false; intent.why = 'wait'; }
+  if (len > 0 && marked(x + (intent.x / len) * 0.7, z + (intent.z / len) * 0.7, HITBOX)) {
+    // a line left lying between him and the other dad: over it with a dash, if the far side is clear
+    const ux = intent.x / len, uz = intent.z / len, far = DASH.speed * DASH.time, tx = x + ux * far, tz = z + uz * far;
+    const lying = marks.some((m) => m.len !== undefined && m.at <= game.time && inMark(m, x + ux * 0.7, z + uz * 0.7, HITBOX));
+    if (lying && canDash && apart > 4 && !marked(tx, tz) && canWalk(x, z, tx, tz)) { intent.dash = true; intent.why = 'over'; }
+    else { go(0, 0); intent.dash = false; intent.why = 'wait'; mind.movedAt = game.time; }
+  }
   return intent;
 }
 
@@ -234,7 +267,7 @@ export function buddyTarget(lead, { down, target }, e) {
   return score;
 }
 
-const seen = (d) => ({ id: d.kind, position: d.body.position, velocity: d.body.velocity, heading: d.body.heading, hp: d.self.hp, maxHp: d.stats.maxHp, down: d.self.down,
+const seen = (d) => ({ who: d, id: d.kind, position: d.body.position, velocity: d.body.velocity, heading: d.body.heading, hp: d.self.hp, maxHp: d.stats.maxHp, down: d.self.down,
   speed: PLAYER.speed * d.stats.speed, nextDash: d.skills.nextDash, nextAbility: d.skills.nextAbility });
 
 /** Called every frame while nobody plays the second dad (move.js). Writes only to his input (dads.js). */
@@ -244,7 +277,7 @@ export function steerPartner(d, lead) {
   input.move.set(go?.x ?? 0, 0, go?.z ?? 0);
   if (!go) return;
   const away = Math.hypot(lead.body.position.x - d.body.position.x, lead.body.position.z - d.body.position.z);
-  input.rush = go.why === 'dodge' ? 1 : away > 6 ? BUDDY.rushFar : away > 3.5 ? BUDDY.rush : 1;
+  input.rush = go.why === 'dodge' || go.why === 'over' ? 1 : away > 6 ? BUDDY.rushFar : away > 3.5 ? BUDDY.rush : 1;
   input.prefer = (e) => buddyTarget(lead.body, lead.self, e);
   if (go.dash) input.press('dash');
   if (go.ability) input.press('ability');

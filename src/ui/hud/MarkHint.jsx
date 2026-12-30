@@ -25,12 +25,13 @@ const onScreen = (e) => {
 };
 
 // Drawn ten times a second with the rest of the fight HUD.
+// A boss is marked 'open' too, but the boss bar says so itself: that tip is only about the salesman (pachy).
 export function MarkHint() {
   const shown = useRef(null); // {mark, until}
   if (shown.current && game.time >= shown.current.until) shown.current = null;
   if (!shown.current) {
     follow();
-    const e = enemies.find((q) => q.active && HINTS[q.mark] && !seen.has(q.mark) && onScreen(q));
+    const e = enemies.find((q) => q.active && HINTS[q.mark] && (q.mark !== 'open' || q.type === 'pachy') && !seen.has(q.mark) && onScreen(q));
     if (e) { shown.current = { mark: e.mark, until: game.time + SECONDS }; remember(e.mark); }
   }
   if (!shown.current) return null;

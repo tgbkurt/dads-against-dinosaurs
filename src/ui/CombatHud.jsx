@@ -11,6 +11,7 @@ import { MAP } from '../level/maps/index.js';
 import { Earned, MetaButtons } from './Meta.jsx';
 import { changeDadLink } from './DadSelect.jsx';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
+import { BOSSES } from '../game/bosses.js';
 import { controls, press } from '../game/input.js';
 import { ability, DASH, skills } from '../game/skills.js';
 import { current } from '../game/dialogue/say.js';
@@ -100,9 +101,15 @@ function Skills() {
 }
 
 const CUT = /call cut off/i;
+// what is said while a boss is up; other news waits, the boss bar has the room then
+const WITH_BOSS = /call cut off|getting angry|is furious|spread out|stand together/i;
+// a boss's two orders for the dads, to be acted on at once (game/bosses.js)
+const ORDERS = { 'Spread out!': ['apart', 'Your circle only hurts the other dad'], 'Stand together!': ['together', 'Both get in one circle and share the hit'] };
 
 function Banner() {
   if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message)) return null; // DownCall says that
+  const order = ORDERS[combat.message];
+  if (order) return <div key={combat.message} role="alert" className={`banner order ${order[0]}`}>{combat.message}<small>{order[1]}</small></div>;
   const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
   const safe = /safe/i.test(main), win = CUT.test(main), good = safe || win || /done|found/i.test(main);
   return <div key={combat.message} className={`banner${win ? ' good win' : good ? ' good' : /^Surge/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{win ? <small>No help for them</small> : detail && <small>{detail}</small>}</div>;
@@ -125,12 +132,14 @@ function Zapper() {
 // during Kevin's vote a line on the bar shows how far he has to be shot down to lose it.
 function Boss({ boss }) {
   const { boss: name, hp: most } = DINOS[boss.type], voting = boss.state === 'vote', dazed = boss.stun > 0;
+  const roar = boss.state === 'roar', opened = boss.mark === 'open'; // between two phases; after a big move
+  const phases = BOSSES[boss.type]?.phases ?? [];
   const hp = percent(boss.hp, most);
   return (
-    <div className={`boss${voting || dazed ? ' open' : ''}`}>
+    <div className={`boss${roar ? ' roar' : voting || dazed || opened ? ' open' : ''}`}>
       <img src={face(name)} alt="" />
-      <div className="name"><b className="gold-text">{name}</b><span>{voting ? 'Vote him down!' : dazed ? 'Dazed! Shoot!' : JOB[boss.type]}</span></div>
-      <div className="bar" role="img" aria-label="Boss health"><u style={{ width: hp }} /><i style={{ width: hp }} />{voting && <em style={{ left: percent(boss.voteHp - most * VOTE.deny, most) }} />}</div>
+      <div className="name"><b className="gold-text">{name}</b><span>{roar ? 'No damage now' : voting ? 'Vote him down!' : opened ? 'Open! Double damage' : dazed ? 'Dazed! Shoot!' : JOB[boss.type]}</span></div>
+      <div className="bar" role="img" aria-label="Boss health"><u style={{ width: hp }} /><i style={{ width: hp }} />{phases.map((share) => <s key={share} className={boss.hp <= most * share + 0.5 ? 'passed' : ''} style={{ left: percent(share, 1) }} />)}{voting && <em style={{ left: percent(boss.voteHp - most * VOTE.deny, most) }} />}</div>
     </div>
   );
 }
@@ -224,7 +233,7 @@ export function CombatHud() {
         {boss ? (
           <>
             <Boss boss={boss} />
-            {CUT.test(combat.message) && <Banner />}
+            {WITH_BOSS.test(combat.message) && <Banner />}
           </>
         ) : (
           <>

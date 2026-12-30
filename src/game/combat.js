@@ -14,6 +14,7 @@ import { settings } from './settings.js';
 import { notices, pickPrey, steerDino } from './ai/dinos.js';
 import { coop, dads, distanceTo, freshSelf, lead, nearestPlayer, partner, players, viewCentre } from './dads.js';
 import { updateTalk } from './talk.js';
+import { bossDamage, clearBoss, setupBosses, updateBoss, updateStrikes, wakeBoss } from './bosses.js';
 
 const params = new URLSearchParams(window.location.search);
 export const COMBAT = !!MAP && params.get('dinos') !== '0';
@@ -28,10 +29,10 @@ export const DINOS = {
   dilo: { file: 'Dilo_Spitter', hp: 40, speed: 4.2, damage: 10.4, threat: 2, range: 9, radius: 0.6, scale: 1, run: 2.81, hit: 0.5, attack: 1, die: 1.2, pool: 5, xp: 4, keep: 6, wait: 2.8, splash: 1.5, flight: 0.95 },
   bomber: { file: 'Kevin_CoffeeBreak', hp: 34, speed: 6, damage: 18.2, threat: 3, range: 1.9, radius: 0.6, scale: 1, run: 3.18, hit: 0.9, attack: 0.95, die: 1.2, pool: 5, xp: 4, blast: 2.8 },
   caller: { file: 'Parasaur_Caller', hp: 170, speed: 4, damage: 0, threat: 2.5, range: 12, radius: 0.8, scale: 1.15, run: 3.03, hit: 3, attack: 3.6, die: 1.2, pool: 2, xp: 14, keep: 8, wait: 7 },
-  gary: { file: 'Boss_Gary', boss: 'Gary', hp: 1200, speed: 3.2, damage: 18.2, threat: 2.5, range: 3.8, radius: 1.6, scale: 1, run: 1.28, hit: 0.55, attack: 1.1, die: 1.5, pool: 1 },
-  linda: { file: 'Boss_Linda', boss: 'Linda', hp: 1100, speed: 4.6, damage: 13, threat: 2.5, range: 2.4, radius: 0.9, scale: 1.3, run: 6, hit: 0.715, attack: 1.3, die: 1.6, pool: 1 },
-  kevin: { file: 'Boss_Kevin', boss: 'Kevin', hp: 1600, speed: 4.4, damage: 14.3, threat: 2.5, range: 2.6, radius: 1.1, scale: 2, run: 3.18, hit: 0.308, attack: 0.73, die: 1.2, pool: 1 },
-  msrex: { file: 'Boss_MsRex', boss: 'Ms. Rex', hp: 1800, speed: 3.8, damage: 19.5, threat: 2.5, range: 4.2, radius: 1.8, scale: 0.8, run: 2.98, hit: 0.504, attack: 1.2, die: 1.7, pool: 1 },
+  gary: { file: 'Boss_Gary', boss: 'Gary', hp: 3000, speed: 3.2, damage: 18.2, threat: 2.5, range: 3.8, radius: 1.6, scale: 1, run: 1.28, hit: 0.55, attack: 1.1, die: 1.5, pool: 1 },
+  linda: { file: 'Boss_Linda', boss: 'Linda', hp: 3600, speed: 4.6, damage: 13, threat: 2.5, range: 2.4, radius: 0.9, scale: 1.3, run: 6, hit: 0.715, attack: 1.3, die: 1.6, pool: 1 },
+  kevin: { file: 'Boss_Kevin', boss: 'Kevin', hp: 5400, speed: 4.4, damage: 14.3, threat: 2.5, range: 2.6, radius: 1.1, scale: 2, run: 3.18, hit: 0.308, attack: 0.73, die: 1.2, pool: 1 },
+  msrex: { file: 'Boss_MsRex', boss: 'Ms. Rex', hp: 4600, speed: 3.8, damage: 19.5, threat: 2.5, range: 4.2, radius: 1.8, scale: 0.8, run: 2.98, hit: 0.504, attack: 1.2, die: 1.7, pool: 1 },
 };
 // A boss hit is in slow motion: you can walk out until the red circle on the ground fills up (Gear.jsx).
 export const BOSS_SLOW = 1.8;
@@ -46,7 +47,7 @@ export const CHARGE = { from: 3.5, to: 9, wind: 0.75, time: 0.7, speed: 13, dama
 // a dazed one takes more damage from everything.
 // Kevin puts it to the vote: he stands still and takes more damage meanwhile. Shoot off `deny` of his health and the
 // motion falls, which leaves him dazed; otherwise the interns come running.
-export const VOTE = { first: 4, every: 10, seconds: 2.8, near: 13, weak: 1.6, deny: 0.24, interns: 6, rage: 4, dazed: 4 };
+export const VOTE = { first: 4, every: 10, seconds: 2.8, near: 13, weak: 1.6, deny: 0.09, interns: 6, rage: 4, dazed: 4 };
 export const STATUS = { burn: 3, burnEvery: 0.5, burnDamage: 6, spread: 2.6, steam: 34, steamRadius: 2.8, dazed: 1.5, shatter: 22, shatterRadius: 2.4,
   conduct: 24, conductRadius: 4, conductMost: 5, overload: 30, overloadRadius: 2.4 }; // electricity on a chilled or a burning one
 // After the last flag the dad runs back to the minivan while the whole neighbourhood comes after him.
@@ -268,6 +269,7 @@ export const combat = Object.assign(lead.self, freshSelf(), {
   arcs: [], // jumps of the jumper cables to draw: {x0, z0, x, z, at}
   warnings: [], // marks on the ground before something hits: {x, z, r, from, until, by} or a lane {x, z, angle, len, width, ...}
   globs: [], // paint in the air: {x0, z0, x, z, at, land}
+  strikes: [], // the bosses' marks that are still to hit or still on the ground (bosses.js)
   blasts: [], // explosions to draw: {x, z, r, at, kind}
   stand: {}, standing: false, surge: null, // surges still to come per flag; the announced one: {at, zone, n, of, sides}
   rewardsDue: 0, reward: null, zapUntil: 0, zapAt: 0,
@@ -283,6 +285,7 @@ export function resetCombat() {
   resetProgress();
   resetSkills();
   if (partner) Object.assign(partner.self, freshSelf());
+  combat.strikes.length = 0;
   if (!MAP) return;
   buildGrid();
   if (!COMBAT) return;
@@ -542,7 +545,7 @@ function wake(gang) {
   for (const q of enemies) {
     if (!q.active || q.gang !== gang || q.state !== 'wait') continue;
     q.state = 'chase';
-    if (gang === 'boss') { combat.boss = q; q.voteAt = game.time + VOTE.first; say(`${DINOS[q.type].boss} guards the last flag!`, 3); } // from here on he has his health bar and music
+    if (gang === 'boss') { combat.boss = q; wakeBoss(q); q.voteAt = game.time + VOTE.first; say(`${DINOS[q.type].boss} guards the last flag!`, 3); } // from here on he has his health bar and music
   }
 }
 
@@ -552,7 +555,7 @@ const SLIDE = 9; // how fast a push dies down; pushes are speeds, so dinosaurs s
 
 /** Dazes a dinosaur and breaks off what it was doing. */
 export function stun(e, seconds) {
-  if (e.state === 'die' || asleep(e)) return;
+  if (e.state === 'die' || e.state === 'move' || e.state === 'roar' || asleep(e)) return; // a boss's big move is not broken off
   e.stun = Math.max(e.stun, seconds * (DINOS[e.type].boss ? 0.4 : 1));
   if (e.state === 'wait') wake(e.gang);
   if (e.state === 'attack' || e.state === 'charge') { e.state = 'chase'; e.t = 0; }
@@ -603,7 +606,8 @@ export function hit(e, damage, push = 0) {
   if (e.state === 'die' || !e.active || asleep(e)) return;
   const spec = DINOS[e.type], { stats, self } = by;
   const { x: px, z: pz } = by.body.position;
-  e.hp -= damage * (game.time < e.openUntil ? CHOICE.miss.weak : e.stun > 0 ? STATUS.dazed : 1) * (chilled(e) ? stats.frost : 1) * (e.state === 'vote' ? VOTE.weak : 1);
+  const amount = damage * (game.time < e.openUntil ? CHOICE.miss.weak : e.stun > 0 ? STATUS.dazed : 1) * (chilled(e) ? stats.frost : 1) * (e.state === 'vote' ? VOTE.weak : 1);
+  e.hp -= spec.boss ? bossDamage(e, amount) : amount;
   e.hitAt = game.time;
   if (e.state === 'wait') wake(e.gang);
   if (push && !spec.boss && !e.elite) {
@@ -620,6 +624,7 @@ export function hit(e, damage, push = 0) {
   }
   e.state = 'die';
   e.t = 0;
+  if (spec.boss) { e.mark = null; clearBoss(); }
   combat.kills++;
   count('kills');
   fell(e, spec, px, pz);
@@ -730,7 +735,7 @@ function vote(e) {
   if (!denied && e.t < VOTE.seconds) return;
   e.state = 'chase';
   e.t = 0;
-  e.voteAt = game.time + VOTE.every;
+  e.voteAt = game.time + VOTE.every - (e.phase - 1 || 0) * 1.5; // sooner in each phase
   if (denied) { stun(e, VOTE.dazed); say('Motion denied! He is dazed', 2.5); return; }
   say('Motion carried. Here come the interns!', 2.5);
   combat.blasts.push({ x: e.x, z: e.z, r: 9, at: game.time, kind: 'call' });
@@ -738,6 +743,10 @@ function vote(e) {
   for (let i = 0; i < VOTE.interns; i++) {
     const k = nearestOpen(e.x + (Math.random() - 0.5) * 6, e.z + (Math.random() - 0.5) * 6, (c) => field[c] >= 0);
     if (k >= 0) spawn('compy', ...centre(k));
+  }
+  if (e.phase > 1 && choosyOut() < CHOICE.most) { // from the second phase the motion also sends a coffee run
+    const k = nearestOpen(e.x + 3, e.z + 3, (c) => field[c] >= 0);
+    if (k >= 0) spawn('bomber', ...centre(k));
   }
 }
 
@@ -780,6 +789,7 @@ function updateEnemy(e, dt) {
     return;
   }
   const toPlayer = Math.atan2(px - e.x, pz - e.z);
+  if (spec.boss && updateBoss(e, dt, !combat.dead && !combat.won)) return;
   if (e.state === 'charge') { charge(e, dt); return; }
   if (e.state === 'vote') { e.speed = 0; turnTo(e, toPlayer, dt); vote(e); return; }
   if (e.state === 'attack') {
@@ -889,7 +899,7 @@ function markChoices() {
 }
 // The second dad does not take these from the player (a bomber at any time, the other two while they are marked),
 // unless one is right on him.
-const leftForPlayer = (d, e, far) => d !== lead && !coop.on && (e.type === 'bomber' || e.mark) && !lead.self.down && far > CHOICE.close
+const leftForPlayer = (d, e, far) => d !== lead && !coop.on && !DINOS[e.type].boss && (e.type === 'bomber' || e.mark) && !lead.self.down && far > CHOICE.close
   && game.time - Math.max(e.nearAt, e.coneAt, e.markAt) < CHOICE.leave;
 
 function shoot(d, dt) {
@@ -952,6 +962,8 @@ function shoot(d, dt) {
     hit(next, stats.damage * 0.6, stats.push);
   }
 }
+
+setupBosses({ combat, dads, DINOS, HITBOX, hurt, say, move, clearShot: (e, d) => clear(wall, 0, e.x, e.z, d.body.position.x, d.body.position.z) });
 
 const JOKES = [
   "You're not extinct. You're just past your bedtime.",
@@ -1103,6 +1115,7 @@ export function updateCombat(dt) {
     if (!combat.won) checkLevel();
   }
   for (const e of enemies) if (e.active) updateEnemy(e, dt);
+  updateStrikes();
   updateGlobs();
   updateTalk();
 }

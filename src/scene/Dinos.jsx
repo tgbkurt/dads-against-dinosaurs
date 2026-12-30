@@ -90,7 +90,7 @@ function Dino({ enemy, turn }) {
     const near = isNear(enemy);
     if (near !== rig.near) { rig.near = near; for (const { mesh } of rig.skins) mesh.castShadow = near; }
     const charging = enemy.state === 'charge' && enemy.speed > 0;
-    const want = charging ? 'Charge' : { die: 'Die', attack: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
+    const want = charging ? 'Charge' : enemy.state === 'move' || enemy.state === 'roar' ? enemy.anim : { die: 'Die', attack: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
     const action = rig.actions[want];
     // new attack or respawn: the clip starts over
     if (rig.playing !== want || (enemy.t < rig.last && (want === 'Attack' || want === 'Die'))) {

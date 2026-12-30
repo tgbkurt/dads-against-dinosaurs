@@ -9,6 +9,7 @@ import { dads } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { hazard, vents, world } from '../game/world.js';
 import { ZONE, zoneRing } from '../gfx/zoneRing.js';
+import { BossMarks } from './BossMarks.jsx';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
@@ -56,8 +57,8 @@ function Marks({ count, shader, list, place, order = 2 }) {
 }
 
 const share = (w) => Math.min(1, (game.time - w.from) / (w.full ?? w.until - w.from));
-const circles = () => combat.warnings.filter((w) => w.r);
-const lanes = () => combat.warnings.filter((w) => w.len);
+const circles = () => combat.warnings.filter((w) => w.r && !w.boss); // the bosses' are drawn in BossMarks.jsx
+const lanes = () => combat.warnings.filter((w) => w.len && !w.boss);
 function placeCircle(mesh, u, w) {
   mesh.position.set(w.x, 0.34, w.z);
   mesh.scale.setScalar(w.r);
@@ -75,7 +76,7 @@ function placeLane(mesh, u, w) {
 }
 
 const BLAST = { fire: [2.6, 0.8, 0.12, 0.45], ice: [0.12, 0.62, 1.25, 0.6], paint: [1.9, 0.25, 1.3, 0.45], call: [1.8, 1.3, 0.3, 0.9], steam: [0.9, 0.9, 0.95, 0.5], water: [0.25, 0.75, 1.15, 0.6] };
-const blasts = () => combat.blasts.filter((b) => game.time - b.at < BLAST[b.kind][3]);
+const blasts = () => combat.blasts.filter((b) => !b.boss && game.time - b.at < BLAST[b.kind][3]);
 function placeBlast(mesh, u, b) {
   const [red, green, blue, seconds] = BLAST[b.kind];
   mesh.position.set(b.x, 0.42, b.z);
@@ -321,6 +322,7 @@ export function SkillEffects() {
       <Marks count={16} shader={hazard?.kind === 'mud' ? mud : cover} list={hazards} place={placeHazard} order={1} />
       <Marks count={1} shader={zoneRing} list={jobs} place={placeJob} order={1} />
       <JobThing />
+      <BossMarks />
       <Arcs />
       <Thrown />
       {dads.map((d) => <DashTrail key={d.kind} d={d} />)}

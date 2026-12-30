@@ -196,6 +196,7 @@ function watchBlasts() {
   for (const b of combat.blasts) {
     if (seenBlasts.has(b)) continue;
     seenBlasts.add(b);
+    if (b.boss) { play('boss_slam', from(b.x, b.z)); continue; }
     if (!BLAST[b.kind]) continue;
     play(BLAST[b.kind], from(b.x, b.z));
     if (b.kind === 'fire' && b.r === CHOICE.bomb.r) { // shot down among its pack: much heavier
@@ -209,7 +210,7 @@ function watchBlasts() {
   for (const w of combat.warnings) {
     if (seenWarnings.has(w)) continue;
     seenWarnings.add(w);
-    if (hazard?.every && !w.by && w.r === hazard.r) play('rumble', from(w.x, w.z));
+    if (hazard?.every && !w.by && !w.boss && w.r === hazard.r) play('rumble', from(w.x, w.z));
   }
 }
 
@@ -280,6 +281,30 @@ function watchMarks() {
   if (calling && !now) hush('caller');
   calling = now;
   if (combat.message === 'Call cut off!' && combat.messageUntil !== cutAt) { cutAt = combat.messageUntil; play('call_cut'); }
+}
+
+// A boss's big moves (bosses.js): the roar between two phases, a cue as each attack winds up, and what stays behind.
+let bossState = null, bossAct = null;
+function watchBoss() {
+  const { boss } = combat, alive = boss?.active && boss.state !== 'die';
+  if (alive) {
+    if (boss.state === 'roar' && bossState !== 'roar') { // his own voice, lower and longer than when he arrived
+      play(`${boss.type}_roar`, { rate: 0.82 });
+      play('boss_slam', { rate: 0.7, level: 0.6 });
+    }
+    const { act } = boss;
+    if (act && act !== bossAct) {
+      const f = from(boss.x, boss.z), near = { ...f, level: Math.max(0.7, f.level) };
+      if (act.name === 'march') for (let i = 0; i < 4; i++) after(i * 0.22, 'boss_step', near);
+      else if (act.name === 'together' || act.name === 'apart') play(`warn_${act.name}`); // for both dads, so not placed
+      else if (act.name !== 'rest') play(`warn_${act.name === 'double' ? 'charge' : act.name}`, near);
+      if (act.name === 'charge') { after(0.4, 'boss_step', near); after(0.75, 'boss_step', near); } // pawing the ground
+    }
+  }
+  bossState = alive ? boss.state : null;
+  bossAct = alive ? boss.act : null;
+  const stays = combat.strikes?.some((s) => s.tick && s.done && game.time < s.w.until);
+  loop('patch', stays ? 'patch' : null, SOUNDS.patch.gain, 0.3);
 }
 
 function watchGates() {
@@ -356,6 +381,7 @@ export function watchGame() {
   watchDinos();
   watchKills();
   watchMarks();
+  watchBoss();
   watchFire();
   watchBlasts();
   if (MAP) watchFlags();

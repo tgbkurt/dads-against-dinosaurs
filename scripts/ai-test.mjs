@@ -205,6 +205,36 @@ try {
       g.run(0.6);
     }
     check('second dad walks out of red marks', hits === 0, `hit ${hits} of 12`);
+
+    // the boss moves that need both dads
+    const apart = () => Math.hypot(g.partner.body.position.x - g.lead.body.position.x, g.partner.body.position.z - g.lead.body.position.z);
+    const duo = (kind, on, r) => { // a mark that follows its dad until it strikes, like bosses.js makes it
+      g.putBoth(48, 18); g.run(1.5);
+      const w = { x: on.body.position.x, z: on.body.position.z, r, from: g.game.time, at: g.game.time + 2, until: g.game.time + 2, boss: true, by: null, kind, on };
+      g.combat.warnings.push(w);
+      const from = [g.partner.body.position.x, g.partner.body.position.z];
+      g.run(1.97, () => { w.x = on.body.position.x; w.z = on.body.position.z; });
+      return { far: Math.hypot(g.partner.body.position.x - w.x, g.partner.body.position.z - w.z), moved: Math.hypot(g.partner.body.position.x - from[0], g.partner.body.position.z - from[1]) };
+    };
+    g.put(g.partner, g.lead.body.position.x + 9, g.lead.body.position.z);
+    const come = duo('together', g.lead, 3.2);
+    check('second dad runs into the shared circle', come.far < 3.2, `${come.far.toFixed(1)} m from its middle`);
+    g.run(1);
+    const still = duo('together', g.partner, 3.2).moved;
+    check('second dad stands still when the shared circle is his', still < 0.2, `${still.toFixed(1)} m moved`);
+    g.run(1);
+    duo('apart', g.lead, 4);
+    check('second dad gets out of the other circle', apart() > 4 + g.HITBOX, `${apart().toFixed(1)} m apart`);
+    g.run(1);
+    // a line that stays on the ground between them: over it with a dash, without standing in it
+    g.putBoth(48, 18); g.put(g.partner, 48, 24); g.put(g.lead, 48, 17);
+    g.partner.skills.nextDash = 0;
+    const rope = { x: 40, z: 21, angle: Math.PI / 2, len: 16, width: 0.9, from: g.game.time - 1, at: g.game.time - 0.5, until: g.game.time + 6, boss: true, by: null };
+    g.combat.warnings.push(rope);
+    let stood = 0;
+    g.run(4, () => { g.heal(); const { x, z } = g.partner.body.position; if (Math.abs(z - rope.z) < 0.9 && g.partner.skills.dashLeft <= 0) stood++; });
+    check('second dad dashes over a line left between them', g.partner.body.position.z < 20 && stood === 0, `at z ${g.partner.body.position.z.toFixed(1)}, ${stood} frames in it`);
+    g.combat.warnings.length = 0;
     Object.assign(g.lead.self, { down: true, downAt: g.game.time, hp: 0 });
     g.put(g.partner, g.lead.body.position.x - 9, g.lead.body.position.z);
     check('second dad helps the other one up', g.run(8, () => !g.lead.self.down));
