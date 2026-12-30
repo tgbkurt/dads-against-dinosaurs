@@ -4,6 +4,11 @@ html, body, #root { margin: 0; height: 100%; background: #05080d; overflow: hidd
 body { font-family: Impact, 'Arial Narrow Bold', 'Haettenschweiler', sans-serif; color: #f3e3c0; user-select: none; -webkit-user-select: none; }
 /* the crosshair is only over the game itself: menus and cards lie on top with the normal cursor */
 .stage { position: fixed; inset: 0; touch-action: none; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round'%3E%3Cpath d='M16 2v9M16 21v9M2 16h9M21 16h9' stroke='%23160b08' stroke-width='5'/%3E%3Cpath d='M16 2v9M16 21v9M2 16h9M21 16h9' stroke='%23fff3df' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23f0621b' stroke='%23160b08'/%3E%3C/svg%3E") 16 16, crosshair; }
+:root { --two: rgb(199, 140, 255); } /* the second player, as in the world */
+/* the button chosen with a gamepad (game/padmenu.js) */
+.pad-focus { outline: 5px solid var(--gold) !important; outline-offset: 4px !important; box-shadow: 0 0 24px 4px var(--gold); }
+.levelup .poster.pad-focus, .select .poster.pad-focus { transform: scale(1.05); z-index: 1; }
+body:has(.pad-focus) :is(.levelup, .select) kbd { display: none; } /* no number keys on a gamepad */
 .stick { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .06); pointer-events: none; display: none; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 210, 140, .75); }
 

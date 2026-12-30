@@ -1,5 +1,6 @@
 // Raising flags: it fills while you stand in the zone and slowly drains when you leave.
 import { game } from './state.js';
+import { distanceTo, players } from './dads.js';
 import { combat, COMBAT, flow, STAND } from './combat.js';
 import { resetGates, updateGates } from './gates.js';
 
@@ -14,13 +15,12 @@ export function resetFlags(map) {
 export function updateFlags(map, dt) {
   if (game.paused) return;
   combat.slowed = null;
-  const { x, z } = game.player.position;
   const open = map.zones.every((q) => q.final || game.flags[q.id].raised);
   for (const zone of map.zones) {
     const state = game.flags[zone.id];
     state.locked = zone.final && !open;
     if (state.raised || state.locked) continue;
-    const inside = !combat.down && Math.hypot(x - zone.x, z - zone.z) < zone.r;
+    const inside = players().some((d) => !d.self.down && distanceTo(d, zone.x, zone.z) < zone.r);
     // Filling stops while a dinosaur is inside (only slows with a few small ones at a later flag). Away from the zone it drains slowly, but only back to the last third
     // that was reached, and never to nothing.
     const full = flagSeconds(zone), share = inside ? flow(zone) : 0, rate = inside ? dt * share : -dt * 0.5;

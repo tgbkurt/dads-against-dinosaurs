@@ -4,9 +4,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, DINOS, REACH } from '../game/combat.js';
-import { dads, lead } from '../game/dads.js';
+import { coop, dads, partner } from '../game/dads.js';
 import { settings } from '../game/settings.js';
-import { MAX_PICKUPS, pickups, stats } from '../game/progress.js';
+import { MAX_PICKUPS, pickups } from '../game/progress.js';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
@@ -15,9 +15,9 @@ const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const mark = (fragment) => new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
-  uniforms: { size: { value: 1 }, on: { value: 0 }, cone: { value: 0.5 }, circle: { value: 0 } },
+  uniforms: { size: { value: 1 }, on: { value: 0 }, cone: { value: 0.5 }, circle: { value: 0 }, tint: { value: new THREE.Color(1.0, 0.86, 0.6) } },
   vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float size, on, cone, circle; varying vec2 p; void main() { float r = length(p); ${fragment} }`,
+  fragmentShader: `uniform float size, on, cone, circle; uniform vec3 tint; varying vec2 p; void main() { float r = length(p); ${fragment} }`,
 });
 const targetMaterial = mark(`
   float band = smoothstep(0.16, 0.08, abs(1.0 - r - 0.16 / size) * size);
@@ -29,36 +29,52 @@ const reachMaterial = mark(`
   float inside = smoothstep(0.06, -0.06, side), near = smoothstep(0.8, 2.2, r * size); // open around his feet
   float rim = smoothstep(0.14, 0.0, (1.0 - r) * size), edge = smoothstep(0.12, 0.0, abs(side));
   float a = rim * mix(0.16 * circle, 0.5, inside) + near * (edge * 0.42 * (1.0 - r * 0.4) + inside * (0.08 + 0.09 * r));
-  gl_FragColor = vec4(1.0, 0.86, 0.6, on * min(a, 0.55));`);
+  gl_FragColor = vec4(tint, on * min(a, 0.55));`);
 
-function Aim() {
-  const target = useRef(), reach = useRef();
+// The colour of each player's cone and of the ring under his feet in co-op: he has to find himself in a crowd.
+const PLAYER_COLOURS = [new THREE.Color(1.0, 0.86, 0.6), new THREE.Color(0.78, 0.55, 1.0)];
+
+function Aim({ d, n }) {
+  const target = useRef(), reach = useRef(), ring = useRef();
+  const [targetMark, reachMark] = useMemo(() => {
+    const own = [targetMaterial.clone(), reachMaterial.clone()];
+    own[1].uniforms.tint.value.copy(PLAYER_COLOURS[n]);
+    return own;
+  }, [n]);
   useFrame((_, dt) => {
-    const e = combat.target, over = combat.down || combat.won;
-    target.current.visible = !!e && !over;
+    const { self, stats, body, input } = d;
+    const shown = n === 0 || coop.on; // the computer's dad shows no marks
+    const e = self.target, over = self.down || combat.won;
+    target.current.visible = shown && !!e && !over;
     if (target.current.visible) {
-      const snap = Math.max(0, 1 - (game.time - combat.targetAt) / 0.16); // closes in on a new target
-      const size = DINOS[e.type].radius * 1.35 + 0.4 + snap * 0.9;
+      const snap = Math.max(0, 1 - (game.time - self.targetAt) / 0.16); // closes in on a new target
+      const size = DINOS[e.type].radius * 1.35 + 0.4 + snap * 0.9 + n * 0.25; // a little wider, so both show on one dinosaur
       target.current.position.set(e.x, 0.33, e.z);
-      target.current.rotation.y = game.time * 1.6;
+      target.current.rotation.y = game.time * (n ? -1.6 : 1.6);
       target.current.scale.setScalar(size);
-      targetMaterial.uniforms.size.value = size;
-      targetMaterial.uniforms.on.value = 1 - snap * 0.5;
+      targetMark.uniforms.size.value = size;
+      targetMark.uniforms.on.value = 1 - snap * 0.5;
     }
-    const { position } = game.player;
-    reach.current.visible = !over;
+    const { position, heading } = body;
+    reach.current.visible = shown && !over;
     reach.current.position.set(position.x, 0.3, position.z);
     reach.current.scale.set(stats.range, 1, stats.range);
-    reach.current.rotation.y = game.player.heading; // the sheet's z axis is his aim
-    reachMaterial.uniforms.size.value = stats.range;
-    reachMaterial.uniforms.cone.value = (stats.angle * Math.PI) / 180;
-    reachMaterial.uniforms.circle.value = lead.input.angle === null ? 1 : 0;
-    reachMaterial.uniforms.on.value += ((e ? 1 : 0.6) - reachMaterial.uniforms.on.value) * Math.min(1, dt * 6);
+    reach.current.rotation.y = heading; // the sheet's z axis is his aim
+    reachMark.uniforms.size.value = stats.range;
+    reachMark.uniforms.cone.value = (stats.angle * Math.PI) / 180;
+    reachMark.uniforms.circle.value = input.angle === null ? 1 : 0;
+    reachMark.uniforms.on.value += ((e ? 1 : 0.6) - reachMark.uniforms.on.value) * Math.min(1, dt * 6);
+    ring.current.visible = coop.on && !self.down;
+    ring.current.position.set(position.x, 0.36, position.z);
   }, -8.2);
   return (
     <>
-      <mesh ref={target} geometry={square} material={targetMaterial} frustumCulled={false} renderOrder={3} visible={false} />
-      <mesh ref={reach} geometry={square} material={reachMaterial} frustumCulled={false} renderOrder={2} />
+      <mesh ref={target} geometry={square} material={targetMark} frustumCulled={false} renderOrder={3} visible={false} />
+      <mesh ref={reach} geometry={square} material={reachMark} frustumCulled={false} renderOrder={2} />
+      <mesh ref={ring} rotation-x={-Math.PI / 2} renderOrder={3} visible={false}>
+        <ringGeometry args={[0.62, 0.8, 32]} />
+        <meshBasicMaterial color={PLAYER_COLOURS[n]} transparent opacity={0.9} depthWrite={false} />
+      </mesh>
     </>
   );
 }
@@ -164,7 +180,8 @@ function BossWarning() {
 export function Gear() {
   return (
     <>
-      <Aim />
+      <Aim d={dads[0]} n={0} />
+      {partner && <Aim d={partner} n={1} />}
       <Pickups />
       <BossWarning />
       {dads.map((d) => (

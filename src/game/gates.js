@@ -2,6 +2,7 @@
 // The map lists them (map.gates and map.rewards in builder.js); scene/Gates.jsx draws them and keeps the physics in step.
 import { MAP } from '../level/maps/index.js';
 import { game } from './state.js';
+import { nearestPlayer } from './dads.js';
 import { drop, pickups, progress } from './progress.js';
 import { count } from './meta.js';
 import { combat, enemies, refreshGrid, say } from './combat.js';
@@ -38,17 +39,18 @@ export function updateGates() {
 }
 
 /** Dead-end rewards: beat the guards, then stand at the crate for a moment. */
-export function updateRewards(dt, px, pz) {
+export function updateRewards(dt) {
   for (const r of rewards) {
     if (r.taken) continue;
     r.guarded = r.gang !== null && enemies.some((e) => e.active && e.state !== 'die' && e.gang === r.gang);
-    const near = Math.hypot(px - r.x, pz - r.z) < TAKE.radius;
+    const who = nearestPlayer(r.x, r.z);
+    const near = !who.self.down && Math.hypot(who.body.position.x - r.x, who.body.position.z - r.z) < TAKE.radius;
     r.progress = near && !r.guarded ? r.progress + dt / TAKE.seconds : 0;
     if (r.progress < 1) continue;
     r.taken = true;
     count('stashes');
-    progress.rerolls++;
-    progress.banishes++;
+    who.build.rerolls++; // to whoever opened it
+    who.build.banishes++;
     for (let i = 0; i < 6; i++) drop('cap', r.x, r.z, 4 + progress.level);
     drop('sandwich', r.x, r.z, 40);
     for (const p of pickups.slice(-7)) p.pull = 1;

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { aimsByHand, input, pointer } from '../game/input.js';
+import { aimsByHand, controls, input, pointer } from '../game/input.js';
 import { INPUT } from '../config.js';
 import { game } from '../game/state.js';
 import { ability, skills } from '../game/skills.js';
@@ -15,11 +15,14 @@ export function Hud() {
   const [step, setStep] = useState(0); // 0: how to move, 1: dash and ability, 2: nothing
   const [manual, setManual] = useState(aimsByHand); // in state, so the hint follows the T key, the settings screen and a finger on the screen
 
+  const [pad, setPad] = useState(controls.device === 'pad');
+
   useLayoutEffect(() => {
     let raf, movedAt = null;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       setManual(aimsByHand());
+      setPad(controls.device === 'pad');
       if (input.moved) {
         movedAt ??= game.time;
         const tried = skills.dashAt > 0 && skills.abilityAt > 0;
@@ -44,10 +47,10 @@ export function Hud() {
       <div className={`hud hint${step === 2 ? ' gone' : ''}`}>
         {step === 0 ? (
           <>
-            {!touch && <span className="keys" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>}
-            {touch ? 'Drag anywhere to move.' : manual ? 'WASD to move, mouse to aim.' : 'WASD to move.'} {manual ? 'Your dad fires by himself.' : 'Your dad aims and fires by himself.'}
+            {!touch && !pad && <span className="keys" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>}
+            {pad ? (manual ? 'Left stick to move, right stick to aim.' : 'Left stick to move.') : touch ? 'Drag anywhere to move.' : manual ? 'WASD to move, mouse to aim.' : 'WASD to move.'} {manual ? 'Your dad fires by himself.' : 'Your dad aims and fires by himself.'}
           </>
-        ) : touch ? `Tap Dash to dodge, ${special} for your ${ability.name}.` : `Space to dash out of trouble, E for your ${ability.name}.`}
+        ) : pad ? `A to dash, X for your ${ability.name}.` : touch ? `Tap Dash to dodge, ${special} for your ${ability.name}.` : `Space to dash out of trouble, E for your ${ability.name}.`}
       </div>
       <div className="stick" ref={stick}><i /></div>
     </>

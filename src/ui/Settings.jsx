@@ -1,10 +1,13 @@
 // Settings screen: volumes, effect opacity, graphics, aim, the controls. The game waits while it is open (see MapHud.jsx).
 import { useState } from 'react';
 import { setSetting, settings } from '../game/settings.js';
+import { controls } from '../game/input.js';
+import { coop } from '../game/dads.js';
 import { play } from '../audio/engine.js';
 import { levelName, LEVELS } from '../gfx/quality.js';
 import { changeDadLink } from './DadSelect.jsx';
 
+const PAD = [['Left stick', 'Move'], ['Right stick', 'Aim'], ['A / LB', 'Dash'], ['X / RB', 'Special'], ['Start', 'Settings'], ['View', 'Map']];
 const query = new URLSearchParams(window.location.search);
 const pinned = LEVELS.includes(query.get('level') ?? query.get('fx')); // the address decides for this visit (quality.js)
 const GRAPHICS = [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
@@ -27,6 +30,7 @@ function Slider({ name, label, min = 0, onSet, onDone }) {
 export function Settings({ onClose, onMap }) {
   const [, redraw] = useState(0); // also redrawn ten times a second by MapHud, so the T key shows here at once
   const set = (name, value) => { setSetting(name, value); redraw((n) => n + 1); };
+  const pad = controls.device === 'pad';
   return (
     <div className="settings" role="dialog" aria-label="Settings">
       <h2 className="gold-text">Settings</h2>
@@ -45,18 +49,19 @@ export function Settings({ onClose, onMap }) {
           {pinned ? `The address fixes this visit at ${label(levelName())}.` : settings.graphics === 'auto' ? `Auto is using ${label(levelName())} now.` : ''}
           {' '}Lamp lights and some shadows change after a reload.
         </p>
-        {mouse && (
+        {(mouse || pad) && (
           <>
             <span>Aim</span>
             <div className="tools" role="group" aria-label="Aim">
-              {[[true, 'Mouse'], [false, 'Automatic']].map(([value, name]) => (
+              {[[true, pad ? 'By hand' : 'Mouse'], [false, 'Automatic']].map(([value, name]) => (
                 <button type="button" key={name} className={settings.manualAim === value ? 'on' : ''} aria-pressed={settings.manualAim === value} onClick={() => set('manualAim', value)}>{name}</button>
               ))}
             </div>
             <p>{settings.manualAim ? 'You point the gun.' : 'Your dad points the gun himself.'} He fires by himself at dinosaurs inside his range and cone, the light patch on the ground.</p>
           </>
         )}
-        {mouse && <dl>{KEYS.map(([key, name]) => <div key={key}><dt>{key}</dt><dd>{name}</dd></div>)}</dl>}
+        {(mouse || pad) && <dl>{(pad ? PAD : KEYS).map(([key, name]) => <div key={key}><dt>{key}</dt><dd>{name}</dd></div>)}</dl>}
+        {coop.on && <p className="two">Two players: player 2 can hold Y to leave.</p>}
       </div>
       <button type="button" className="ribbon" onClick={onClose}>Back to the game</button>
       <div className="links">{onMap && <button type="button" onClick={onMap}>Map</button>}<a href={changeDadLink()}>Change dad</a></div>

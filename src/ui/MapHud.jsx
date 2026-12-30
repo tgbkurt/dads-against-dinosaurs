@@ -1,5 +1,6 @@
 // The screens that pause the game: the map (M, with the map picker) and the settings (Esc).
 import { useEffect, useState } from 'react';
+import { controls } from '../game/input.js';
 import { game } from '../game/state.js';
 import { MAP, MAPS } from '../level/maps/index.js';
 import { HALF } from '../level/maps/builder.js';
@@ -125,7 +126,7 @@ export function MapHud() {
               </p>
             )}
             <div className="places" onClick={(e) => e.stopPropagation()}>{places}</div>
-            <p><a className="change-dad" href={changeDadLink()}>Change dad</a> · M or Esc closes the map</p>
+            <p><a className="change-dad" href={changeDadLink()}>Change dad</a> · {controls.device === 'pad' ? 'View or Start' : 'M or Esc'} closes the map</p>
             <p><small>Icons by Lorc and Delapouite, game-icons.net, CC BY 3.0</small></p>
           </aside>
         </div>

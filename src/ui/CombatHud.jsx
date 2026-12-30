@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
 import { combat, contested, DINOS, VOTE, ZAPPER } from '../game/combat.js';
-import { dads } from '../game/dads.js';
+import { coop, dads } from '../game/dads.js';
+import { padStatus } from '../game/pad.js';
 import { rewards } from '../game/gates.js';
 import { flagSeconds } from '../game/flags.js';
 import { MAP } from '../level/maps/index.js';
 import { Earned, MetaButtons } from './Meta.jsx';
 import { changeDadLink } from './DadSelect.jsx';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
-import { press } from '../game/input.js';
+import { controls, press } from '../game/input.js';
 import { ability, DASH, skills } from '../game/skills.js';
 import { current } from '../game/dialogue/say.js';
 import { settings } from '../game/settings.js';
@@ -89,10 +90,11 @@ function Skill({ action, icon, name, tag, next, wait }) {
 }
 
 function Skills() {
+  const pad = controls.device === 'pad';
   return (
     <div className={`hud skills${touch ? ' touch' : ''}`}>
-      <Skill action="dash" icon="dash" name="Dash" tag={touch ? 'Dash' : 'Space'} next={skills.nextDash} wait={DASH.cooldown * stats.dash} />
-      <Skill action="ability" icon={ability.id} name={`${ability.name}: ${ability.text}`} tag={touch ? ability.name.split(' ').pop() : 'E'} next={skills.nextAbility} wait={ability.cooldown * stats.haste} />
+      <Skill action="dash" icon="dash" name="Dash" tag={pad ? 'A' : touch ? 'Dash' : 'Space'} next={skills.nextDash} wait={DASH.cooldown * stats.dash} />
+      <Skill action="ability" icon={ability.id} name={`${ability.name}: ${ability.text}`} tag={pad ? 'X' : touch ? ability.name.split(' ').pop() : 'E'} next={skills.nextAbility} wait={ability.cooldown * stats.haste} />
     </div>
   );
 }
@@ -138,7 +140,21 @@ function AimNote() {
   const last = useRef({ manual: settings.manualAim, until: 0 });
   if (last.current.manual !== settings.manualAim) last.current = { manual: settings.manualAim, until: game.time + 2.5 };
   if (game.time >= last.current.until) return null;
-  return <div className="hud aim">{settings.manualAim ? 'You aim with the mouse' : 'Your dad aims by himself'}<kbd>T</kbd></div>;
+  return <div className="hud aim">{settings.manualAim ? `You aim with the ${controls.device === 'pad' ? 'right stick' : 'mouse'}` : 'Your dad aims by himself'}{controls.device !== 'pad' && <kbd>T</kbd>}</div>;
+}
+
+// With a second gamepad at hand: how player 2 gets in (and, while Y is held, how far it has got).
+function Join() {
+  const { count, one, joining } = padStatus;
+  if (!dads[1] || !count) return null;
+  const onlyOnesOwn = count === 1 && one !== null && controls.device === 'pad'; // player one's pad cannot join
+  if (coop.on ? !joining : onlyOnesOwn) return null;
+  return (
+    <div className="hud join" role="status">
+      <span>{coop.on ? 'Player 2: keep holding Y to leave' : <>Player 2: hold <kbd>Y</kbd> to join</>}</span>
+      {joining > 0 && <div className="bar"><i style={{ width: percent(joining, 1) }} /></div>}
+    </div>
+  );
 }
 
 const clock = () => `${Math.floor(game.time / 60)}:${String(Math.floor(game.time % 60)).padStart(2, '0')}`;
@@ -198,10 +214,11 @@ export function CombatHud() {
       {game.time - combat.hurtAt < 0.25 && <div className="hurt" />}
       <EdgeArrows target={target} job={job} partner={dads[1]} />
       <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} slowed={slowed} boss={boss} />
-      <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} partner={dads[1]} onOpen={() => window.dispatchEvent(new Event('dad:map'))} />
+      <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} partner={dads[1]} onOpen={() => window.dispatchEvent(new Event('dad:map'))} tag={controls.device === 'pad' ? 'View' : 'M'} />
 
       <button type="button" className="hud cog" aria-label="Settings" title="Settings (Esc)" onClick={(e) => { e.currentTarget.blur(); window.dispatchEvent(new Event('dad:settings')); }}><Icon name="cog" /></button>
       <AimNote />
+      <Join />
 
       <div className="hud top">
         {boss ? (

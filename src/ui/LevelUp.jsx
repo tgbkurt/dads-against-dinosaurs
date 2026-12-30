@@ -1,15 +1,15 @@
 // On a new level the game pauses and one of up to three little film posters is picked (click or 1-2-3).
 // At some levels the cards are roles, which cannot be steered. The others can: reroll (R), lock one for later, banish one for the whole run.
 import { useEffect, useState } from 'react';
-import { banish, choose, lock, progress, reroll, stats, UPGRADES } from '../game/progress.js';
-import { DAD } from '../config.js';
+import { banish, choose, chooser, lock, progress, reroll, UPGRADES } from '../game/progress.js';
+import { coop, lead } from '../game/dads.js';
 import { Icon } from './hud/Icon.jsx';
 
 /** The evolution this card brings closer, the one with the fewest levels still missing; `ready`: this card completes it. */
-function leadsTo(id) {
-  const missing = (evo) => Object.entries(evo.needs).reduce((sum, [q, level]) => sum + Math.max(0, level - (progress.owned[q] ?? 0)), 0);
+function leadsTo(id, { kind, build }) {
+  const missing = (evo) => Object.entries(evo.needs).reduce((sum, [q, level]) => sum + Math.max(0, level - (build.owned[q] ?? 0)), 0);
   const evo = Object.entries(UPGRADES)
-    .filter(([key, u]) => u.evolution && u.needs?.[id] > (progress.owned[id] ?? 0) && (!u.dad || u.dad === DAD) && !progress.banished.includes(key))
+    .filter(([key, u]) => u.evolution && u.needs?.[id] > (build.owned[id] ?? 0) && (!u.dad || u.dad === kind) && !build.banished.includes(key))
     .map(([, u]) => u).sort((a, b) => missing(a) - missing(b))[0];
   return evo && { name: evo.name, ready: missing(evo) === 1 };
 }
@@ -24,7 +24,7 @@ const NUMBERS = [
   ['sandals', 'Sandals', tidy], ['armor', 'Damage taken', share], ['caps', 'Cap value', share], ['luck', 'Triple hits', share],
   ['burst', 'Burst damage', share], ['leech', 'Health per knockout', tidy],
 ];
-function changes(u) {
+function changes(u, stats) {
   if (u.evolution || u.subclass) return [];
   const after = { ...stats };
   u.apply(after, { hp: 0, down: true }); // on copies: nothing happens to the dad
@@ -48,14 +48,16 @@ export function LevelUp() {
   if (!choices) return null;
   const steer = (done) => { if (done) { setChoices(progress.choices); redraw((n) => n + 1); } };
   const roles = !!UPGRADES[choices[0]].subclass, flagUp = !!UPGRADES[choices[0]].reward, fixed = roles || flagUp;
+  const d = chooser(), { build } = d; // in co-op the second player has his own turn, with his own numbers
+  const turn = coop.on && !flagUp ? `Player ${d === lead ? 1 : 2} · ${d.name}` : null;
   return (
-    <div className={`levelup${roles ? ' roles' : flagUp ? ' reward' : ''}`}>
+    <div className={`levelup${roles ? ' roles' : flagUp ? ' reward' : ''}${turn ? (d === lead ? ' one' : ' two') : ''}`}>
       {flagUp && <svg className="won" viewBox="0 0 28 30" aria-hidden="true"><path d="M4 2h3v26H4zM8 4c6-3 10 3 18 0v14c-8 3-12-3-18 0z" /></svg>}
-      <h2 className="gold-text">{roles ? 'Choose your role' : flagUp ? 'Flag up!' : `Level ${progress.level}`}</h2>
-      <div className="sub">{roles ? `Level ${progress.level}: your role stays for the whole run` : flagUp ? 'The kids are safe. Pick your reward' : 'Now showing: pick one'}</div>
+      <h2 className="gold-text">{turn ?? (roles ? 'Choose your role' : flagUp ? 'Flag up!' : `Level ${progress.level}`)}</h2>
+      <div className="sub">{roles ? `${turn ? 'Choose your role. ' : ''}Level ${progress.level}: your role stays for the whole run` : flagUp ? 'The kids are safe. Pick your reward' : turn ? `Level ${progress.level}: pick one` : 'Now showing: pick one'}</div>
       <div className="cards">
         {choices.map((id, i) => {
-          const u = UPGRADES[id], n = progress.owned[id] ?? 0, locked = progress.locked === id, next = leadsTo(id), numbers = changes(u);
+          const u = UPGRADES[id], n = build.owned[id] ?? 0, locked = build.locked === id, next = leadsTo(id, d), numbers = changes(u, d.stats);
           return (
             <div className={`slot${locked ? ' locked' : ''}`} key={id}>
               <button type="button" className={`poster${roles ? ' role' : flagUp ? ' prize' : u.evolution ? ' evolution' : u.gear ? ' gear' : ''}`} onClick={() => { if (choose(id)) setChoices(null); }}>
@@ -69,13 +71,13 @@ export function LevelUp() {
               </button>
               {!fixed && <div className="tools">
                 <button type="button" className={locked ? 'on' : ''} aria-pressed={locked} onClick={() => steer(lock(id))}><Icon name="lock" />{locked ? 'Locked' : 'Lock'}</button>
-                <button type="button" disabled={progress.banishes < 1 || choices.length < 2} onClick={() => steer(banish(id))}>Banish · {progress.banishes}</button>
+                <button type="button" disabled={build.banishes < 1 || choices.length < 2} onClick={() => steer(banish(id))}>Banish · {build.banishes}</button>
               </div>}
             </div>
           );
         })}
       </div>
-      {!fixed && <button type="button" className="ribbon reroll" disabled={progress.rerolls < 1} onClick={() => steer(reroll())}>Reroll · {progress.rerolls}<kbd>R</kbd></button>}
+      {!fixed && <button type="button" className="ribbon reroll" disabled={build.rerolls < 1} onClick={() => steer(reroll())}>Reroll · {build.rerolls}<kbd>R</kbd></button>}
       {!fixed && <p className="help">A locked card stays until you take it. A banished one is gone for this run. Every raised flag adds a reroll.</p>}
     </div>
   );

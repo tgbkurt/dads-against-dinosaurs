@@ -12,7 +12,7 @@ import { checkLevel, drop, offerBonus, offerRewards, progress, pullAll, resetPro
 import { CAMERA } from '../config.js';
 import { settings } from './settings.js';
 import { notices, pickPrey, steerDino } from './ai/dinos.js';
-import { dads, distanceTo, freshSelf, lead, partner } from './dads.js';
+import { coop, dads, distanceTo, freshSelf, lead, nearestPlayer, partner, players, viewCentre } from './dads.js';
 import { updateTalk } from './talk.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -326,7 +326,7 @@ const shuffled = (list) => list.map((s) => [Math.random(), s]).sort((a, b) => a[
 const PITCH = (CAMERA.pitchDeg * Math.PI) / 180, YAW = (CAMERA.yawDeg * Math.PI) / 180, TAN = Math.tan((CAMERA.fov * Math.PI) / 360);
 /** True if the camera, which follows the player, shows this spot (worked out for a 16:9 screen, with a margin). */
 export function inView(x, z, margin = 1.06) {
-  const { x: px, z: pz } = game.player.position;
+  const { x: px, z: pz } = viewCentre();
   const back = [Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH)];
   const v = [x - px - back[0] * CAMERA.distance, 0.8 - back[1] * CAMERA.distance, z - pz - back[2] * CAMERA.distance];
   const depth = -(v[0] * back[0] + v[1] * back[1] + v[2] * back[2]);
@@ -889,7 +889,7 @@ function markChoices() {
 }
 // The second dad does not take these from the player (a bomber at any time, the other two while they are marked),
 // unless one is right on him.
-const leftForPlayer = (d, e, far) => d !== lead && (e.type === 'bomber' || e.mark) && !lead.self.down && far > CHOICE.close
+const leftForPlayer = (d, e, far) => d !== lead && !coop.on && (e.type === 'bomber' || e.mark) && !lead.self.down && far > CHOICE.close
   && game.time - Math.max(e.nearAt, e.coneAt, e.markAt) < CHOICE.leave;
 
 function shoot(d, dt) {
@@ -1017,15 +1017,15 @@ function gear({ stats, self, body: { position: { x: px, z: pz } } }) {
   }
 }
 
-function collect(kind, value) {
-  if (kind === 'cap') progress.xp += value * stats.caps;
+function collect(kind, value, who) {
+  if (kind === 'cap') progress.xp += value * who.stats.caps; // one level for both, whoever picks it up
   else for (const { self, stats } of dads) if (!self.down) self.hp = Math.min(stats.maxHp, self.hp + value); // a sandwich is shared
 }
 
 export function updateCombat(dt) {
   if (combat.hold > 0) { combat.hold -= dt; return; }
   if (!COMBAT || game.paused) return;
-  const { x: px, z: pz } = game.player.position;
+  const { x: px, z: pz } = viewCentre(); // where the fight is seen from: packs come in around it
   fieldAge -= dt;
   if (fieldAge <= 0) { fieldAge = 0.3; buildField(dads.filter((d) => !d.self.down || combat.dead).map((d) => d.body.position), field); }
 
@@ -1036,7 +1036,7 @@ export function updateCombat(dt) {
     updateDown(dt);
     const raised = MAP.zones.filter((q) => game.flags[q.id].raised).length;
     if (raised > combat.raised) { // new flag: all caps on the ground fly to the dad
-      progress.rerolls += raised - combat.raised;
+      for (const d of players()) d.build.rerolls += raised - combat.raised;
       combat.raised = raised;
       pullAll();
       for (const d of dads) if (d.self.down) getUp(d);
@@ -1046,7 +1046,7 @@ export function updateCombat(dt) {
     combat.standing = false;
     for (const zone of MAP.zones) {
       const s = game.flags[zone.id];
-      const inside = !s.raised && !s.locked && !combat.down && Math.hypot(px - zone.x, pz - zone.z) < zone.r;
+      const inside = !s.raised && !s.locked && players().some((d) => !d.self.down && distanceTo(d, zone.x, zone.z) < zone.r);
       if (inside && !combat.started.has(zone.id)) startWave(zone);
       if (inside) combat.standing = true;
       const stand = combat.stand[zone.id];
@@ -1068,7 +1068,7 @@ export function updateCombat(dt) {
     }
     const { escape } = combat;
     if (escape && !combat.won) {
-      const inside = !combat.down && Math.hypot(px - escape.x, pz - escape.z) < escape.r;
+      const inside = players().some((d) => !d.self.down && distanceTo(d, escape.x, escape.z) < escape.r);
       escape.progress = Math.max(0, Math.min(1, escape.progress + (inside ? dt : -dt) / ESCAPE.seconds));
       if (escape.progress >= 1) {
         combat.won = true;
@@ -1096,9 +1096,9 @@ export function updateCombat(dt) {
       self.hp = Math.min(stats.maxHp, self.hp + heal * dt);
     }
     updateWorld(dt, px, pz);
-    if (!combat.down) {
-      updateRewards(dt, px, pz);
-      updatePickups(dt, px, pz, collect);
+    if (players().some((d) => !d.self.down)) {
+      updateRewards(dt);
+      updatePickups(dt, collect);
     }
     if (!combat.won) checkLevel();
   }

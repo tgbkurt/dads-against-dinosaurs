@@ -33,7 +33,7 @@ const Drawing = memo(function Drawing({ raised, vanX, vanZ }) {
   );
 });
 
-export function MiniMap({ raised, van, job, partner, onOpen }) {
+export function MiniMap({ raised, van, job, partner, onOpen, tag = 'M' }) {
   const board = useRef(), you = useRef(), mate = useRef();
   useLayoutEffect(() => {
     let raf;
@@ -56,7 +56,7 @@ export function MiniMap({ raised, van, job, partner, onOpen }) {
     <button type="button" className="hud mini" aria-label="Open the map" onClick={(e) => { e.currentTarget.blur(); onOpen(); }}>
       <span className="disc"><span ref={board} style={{ position: 'absolute', inset: 0 }}><Drawing raised={raised} vanX={van?.x} vanZ={van?.z} /><svg viewBox={VIEW}><MapMarks turn={turn} size={1.3} /></svg>{job && <i className="job" style={{ transform: `translate(${turn(job.x, job.z).map((v) => `${v * SCALE}px`).join(', ')}) rotate(45deg)` }} />}{partner && <i ref={mate} className={`mate${partner.self.down ? ' down' : ''}`} />}</span></span>
       <svg ref={you} className="you" viewBox="0 0 18 20"><path d="M9 1L17 19L9 15L1 19Z" /></svg>
-      <kbd>M</kbd>
+      <kbd>{tag}</kbd>
     </button>
   );
 }

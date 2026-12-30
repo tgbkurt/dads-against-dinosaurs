@@ -1,6 +1,6 @@
 // What the map itself does: hazards along the route and side jobs away from it.
 import { count } from './meta.js';
-import { dads, distanceTo } from './dads.js';
+import { dads, distanceTo, nearestPlayer, players } from './dads.js';
 import { MAP } from '../level/maps/index.js';
 import { game } from './state.js';
 import { drop, pickups, progress } from './progress.js';
@@ -78,7 +78,7 @@ function updateVents(px, pz) {
 function reward({ x, z }) {
   world.done++;
   count('jobs');
-  progress.rerolls++;
+  for (const d of players()) d.build.rerolls++;
   for (let i = 0; i < 5; i++) drop('cap', x, z, 3 + progress.level);
   drop('sandwich', x, z, 30);
   for (const p of pickups.slice(-6)) p.pull = 1;
@@ -124,7 +124,8 @@ function updateJob(dt, px, pz) {
     if (e.state === 'die' || !e.active) { reward(job); over(); }
     return; // he follows the dad, so he has no time limit
   }
-  if (!combat.down && Math.hypot(px - job.x, pz - job.z) < job.r) job.progress += dt / job.seconds;
+  const who = nearestPlayer(job.x, job.z);
+  if (!who.self.down && distanceTo(who, job.x, job.z) < job.r) job.progress += dt / job.seconds;
   if (job.pack && game.time >= job.packAt) { job.packAt = game.time + 12; spawnPack(px, pz, job.pack); }
   if (job.progress >= 1) { reward(job); over(); } else if (game.time > job.until) { say('Too late for that job', 2); over(); }
 }

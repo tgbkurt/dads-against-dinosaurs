@@ -62,3 +62,23 @@ export const partner = MAP && new URLSearchParams(window.location.search).get('p
 export const dads = partner ? [lead, partner] : [lead];
 
 export const distanceTo = (d, x, z) => Math.hypot(d.body.position.x - x, d.body.position.z - z);
+
+/** Two players on one screen: the second one has the partner (pad.js sets this through coop.js). */
+export const coop = { on: false };
+/** The dads a person is playing. */
+export const players = () => (coop.on && partner ? dads : [lead]);
+/** Where the closest player's dad who is up stands: he is the one who raises the flag, opens the stash and so on. */
+export function nearestPlayer(x, z) {
+  let best = lead, near = Infinity;
+  for (const d of players()) {
+    const far = distanceTo(d, x, z);
+    if (!d.self.down && far < near) { near = far; best = d; }
+  }
+  return best;
+}
+/** The middle of what the camera shows: the lead, or between the two players. */
+export function viewCentre() {
+  if (!coop.on || !partner) return lead.body.position;
+  return middle.lerpVectors(lead.body.position, partner.body.position, 0.5);
+}
+const middle = new THREE.Vector3();

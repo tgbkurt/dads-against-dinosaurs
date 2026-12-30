@@ -9,6 +9,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 ## How it plays
 
 - **Pick a dad.** Alex fires wide, short blasts that suit a crowd. Murat fires narrow, long shots that go through a whole line of dinosaurs.
+- **Play together.** A second player with a gamepad can take over the other dad, on the same screen.
 - **Look after each other.** The other dad moves, shoots and picks his own upgrades. When one of you goes down, the other can help him up. The run ends when both are down.
 - **Raise the flags.** Each flag is a stand of about 25 seconds in its ring, against three announced surges of dinosaurs from more sides at every later flag. A raised flag is a safe zone and lets you pick a reward. The last flag unlocks after the others and is taken from a boss.
 - **Choose your target.** Shoot a bomber and it takes its pack with it, hit a caller hard enough to cut off its call, and punish a salesman who has just missed a charge.
@@ -34,6 +35,24 @@ Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
 | Choose a card | Click, or press 1, 2 or 3 | Tap |
 | Open the map | M, or click the minimap | Tap the minimap |
 | Settings | Esc | On-screen button |
+
+### Gamepad
+
+Made for Xbox-style controllers (the browser's standard gamepad layout). It has not been tried with a real controller yet.
+
+| Action | Controller |
+|---|---|
+| Move | Left stick |
+| Aim | Right stick (the gun fires by itself) |
+| Dash | A, LB or LT |
+| Special move | X, RB or RT |
+| Settings / pause | Start |
+| Map | View |
+| Menus and cards | D-pad or left stick to choose, A to press, B to go back |
+
+### Two players on one screen
+
+Player one can use the keyboard and mouse or a controller. Player two needs their own controller and holds Y for about a second to join, and again to leave. Player two takes over the dad the computer was playing and picks their own level-up cards. The camera looks between the two dads, so they cannot walk further apart than the screen holds.
 
 ## Run it
 
@@ -106,6 +125,8 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:stand` | The flag stands, surges and rewards (no browser) |
 | `npm run test:choices` | Bombers, callers and salesmen as aiming choices (no browser) |
 | `npm run test:cards` | Level-up cards and evolutions (no browser) |
+| `node scripts/coop-test.mjs` | Gamepads and two players, with made-up pads (no browser) |
+| `node scripts/pad-test.mjs` | The same in the running game, with made-up pads |
 | `npm run test:gates` | Barricades and stashes (no browser) |
 | `npm run test:world` | Hazards, side jobs, settings |
 | `npm run test:audio` | Sound and music on every map |

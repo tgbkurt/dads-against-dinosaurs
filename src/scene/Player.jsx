@@ -7,7 +7,7 @@ import { START } from '../gfx/quality.js';
 import { game } from '../game/state.js';
 import { turn, wrap } from '../game/aim.js';
 import { dads, lead } from '../game/dads.js';
-import { aimsByHand, readMoveDirection } from '../game/input.js';
+import { readMoveDirection, wantedAngle } from '../game/input.js';
 import { moveDads, placeDads } from '../game/move.js';
 import { STEP } from '../game/physics.js';
 import { gfx } from '../gfx/look.js';
@@ -140,8 +140,7 @@ export function Player() {
     const dt = Math.min(delta, 0.1);
     game.time += dt;
     readMoveDirection(lead.input.move);
-    const { move } = lead.input; // until the mouse has moved for the first time he points where he walks
-    lead.input.angle = aimsByHand() ? game.mouseAngle ?? (move.lengthSq() > 0 ? Math.atan2(move.x, move.z) : lead.body.heading) : null;
+    lead.input.angle = wantedAngle(lead.input.move, lead.body.heading);
     moveDads(dt);
   }, -10);
   return dads.map((d) => <Dad key={d.kind} d={d} />);

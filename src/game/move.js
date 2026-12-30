@@ -2,7 +2,8 @@
 import { PLAYER } from '../config.js';
 import { aimDad } from './aim.js';
 import { combat, openSpot } from './combat.js';
-import { dads, distanceTo, lead, partner } from './dads.js';
+import { coop, dads, distanceTo, lead, partner } from './dads.js';
+import { tether } from './coop.js';
 import { steerPartner } from './partner.js';
 import { placeWalker, readFeet, STEP, stepWalker, stepWorld } from './physics.js';
 import { DASH, updateDash } from './skills.js';
@@ -13,9 +14,10 @@ let behind = 0, accumulator = 0;
 
 /** The dads never lose each other: a spot next to the lead if the partner is too far away or stuck, else null. */
 export function leash(dt) {
-  if (!partner || partner.self.down || lead.self.down) { behind = 0; return null; }
-  const { warp } = partner.input; // whoever drives him may ask for it
-  if (warp) { partner.input.warp = null; return openSpot(warp.x, warp.z); }
+  if (!partner) return null;
+  const { warp } = partner.input; // whoever drives him may ask for it, and a joining player does
+  if (warp) { partner.input.warp = null; behind = 0; return openSpot(warp.x, warp.z); }
+  if (coop.on || partner.self.down || lead.self.down) { behind = 0; return null; } // two players are kept together by the screen (coop.js)
   const { x, z } = partner.body.position, away = distanceTo(lead, x, z);
   behind = away > LEASH.lag ? behind + dt : 0;
   if (away < LEASH.far && behind < LEASH.patience) return null;
@@ -48,7 +50,7 @@ function push(d) {
 /** One frame. The lead's input has been read already. */
 export function moveDads(dt) {
   if (partner) {
-    steerPartner(partner, lead, dt);
+    if (!coop.on) steerPartner(partner, lead, dt);
     const spot = leash(dt);
     if (spot) { placeWalker(1, ...spot); readFeet(partner.walk.current, 1); partner.walk.previous.copy(partner.walk.current); }
   }
@@ -60,6 +62,7 @@ export function moveDads(dt) {
   while (accumulator >= STEP) {
     dads.forEach((d, i) => {
       push(d);
+      if (coop.on) tether(d, dads[1 - i]);
       d.walk.previous.copy(d.walk.current);
       stepWalker(i, d.body.velocity);
     });

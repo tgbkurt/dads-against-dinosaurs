@@ -4,7 +4,7 @@ import { DAD } from '../config.js';
 import { game } from './state.js';
 import { pickCard } from './ai/cards.js';
 import { applyTree, unlocked } from './meta.js';
-import { dads, lead, partner } from './dads.js';
+import { coop, dads, distanceTo, lead, nearestPlayer, partner, players } from './dads.js';
 
 // The player points the gun, and it fires by itself at dinosaurs inside its range and its cone.
 // range: metres; angle: the cone, in degrees to each side of where the dad points (dad.body.heading);
@@ -78,8 +78,9 @@ export function resetProgress() {
     fire: 0, back: 0, chain: 0, freeze: 0, storm: 0, embers: 0, punchline: 0, // evolutions
     heat: 1, frost: 1, shock: 0, tackle: 0, // subclasses: burn damage, damage to chilled ones, bolts that set off fire and ice, dash that hits
   });
-  Object.assign(progress, { level: 1, xp: 0, owned: {}, choices: null, ...START, banished: [], locked: null, subclass: null, last: null });
-  if (partner) Object.assign(partner.build, { owned: {}, banished: [], subclass: null, last: null });
+  Object.assign(progress, { level: 1, xp: 0, owned: {}, choices: null, turn: null, ...START, banished: [], locked: null, subclass: null, last: null });
+  waiting.length = 0;
+  if (partner) Object.assign(partner.build, { owned: {}, ...START, banished: [], locked: null, subclass: null, last: null });
   for (const d of dads) applyTree(d.stats, d.build);
   pickups.length = 0;
 }
@@ -90,10 +91,16 @@ const available = (id, { kind, build } = lead) => {
     && Object.entries(needs).every(([q, level]) => (build.owned[q] ?? 0) >= level);
 };
 
+// In co-op the two pick their cards one after the other: `progress.turn` is the second dad while the open cards are
+// his, and everything that steers the cards (reroll, lock, banish) then works on his own numbers.
+const waiting = []; // {dad, bonus}: whose cards come after the open ones
+/** Whose cards are open: the second player's in his turn, otherwise player one's. */
+export const chooser = () => progress.turn ?? lead;
+
 /** Three cards. The locked one keeps its place; `not` are cards that should not come back at once. */
-function offer(not = []) {
-  const { locked, choices } = progress;
-  let open = Object.keys(UPGRADES).filter((id) => available(id) && id !== locked);
+function offer(not = [], d = chooser()) {
+  const { locked, owned } = d.build, { choices } = progress;
+  let open = Object.keys(UPGRADES).filter((id) => available(id, d) && id !== locked);
   const fresh = open.filter((id) => !not.includes(id));
   if (fresh.length >= 3) open = fresh;
   for (let i = open.length - 1; i > 0; i--) {
@@ -103,14 +110,14 @@ function offer(not = []) {
   const pick = open.slice(0, locked ? 2 : 3);
   if (locked) pick.splice(Math.max(0, choices?.indexOf(locked) ?? 0), 0, locked);
   // without any extra weapon yet, one of the three cards is always one
-  if (!Object.keys(progress.owned).some((id) => UPGRADES[id].gear) && !pick.some((id) => UPGRADES[id].gear)) {
+  if (!Object.keys(owned).some((id) => UPGRADES[id].gear) && !pick.some((id) => UPGRADES[id].gear)) {
     const gear = open.find((id) => UPGRADES[id].gear), last = pick[2] === locked ? 1 : 2;
     if (gear && pick.length === 3) pick[last] = gear;
   }
   // once half of an evolution is in hand, one of the three is a missing half (not on a reroll)
-  const has = (id) => progress.owned[id] ?? 0;
+  const has = (id) => owned[id] ?? 0;
   const halves = Object.values(UPGRADES)
-    .filter((u) => u.evolution && (!u.dad || u.dad === lead.kind) && Object.keys(u.needs).some(has))
+    .filter((u) => u.evolution && (!u.dad || u.dad === d.kind) && Object.keys(u.needs).some(has))
     .flatMap((u) => Object.entries(u.needs).filter(([q, level]) => has(q) < level).map(([q]) => q))
     .filter((q) => open.includes(q));
   if (!not.length && halves.length && pick.length === 3 && !pick.some((id) => halves.includes(id))) {
@@ -128,17 +135,40 @@ export const choosingSubclass = () => !!progress.choices && !!UPGRADES[progress.
 /** True while the cards cannot be rerolled, locked or banished: the roles and the flag rewards. */
 export const fixedChoices = () => choosingSubclass() || (!!progress.choices && !!UPGRADES[progress.choices[0]].reward);
 
+/** Opens the next pick that is waiting; with none left the fight goes on. */
+function nextTurn() {
+  progress.choices = null;
+  progress.turn = null;
+  game.choosing = false;
+  while (waiting.length) {
+    const { dad, bonus } = waiting.shift();
+    progress.turn = dad === lead ? null : dad;
+    const role = !bonus && !dad.build.subclass && progress.level >= SUBCLASS_LEVEL;
+    const choices = role ? subclasses(dad.kind) : offer([], dad);
+    if (!choices.length) continue;
+    progress.choices = choices;
+    game.choosing = true;
+    return;
+  }
+  progress.turn = null;
+}
+
+/** The second player left: what was waiting for him is picked by the computer. */
+export function autoPickTurn() {
+  if (!partner) return;
+  for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].dad === partner) { waiting.splice(i, 1); autoPick(partner); }
+  if (progress.turn === partner) { autoPick(partner); nextTurn(); }
+}
+
 export function offerRewards() {
   progress.choices = ['aidkit', 'zapper', 'bonus'];
   game.choosing = true;
 }
 /** One more card outside the level-ups; the partner gets one too. */
 export function offerBonus() {
-  if (partner) autoPick(partner);
-  const choices = offer();
-  if (!choices.length) return;
-  progress.choices = choices;
-  game.choosing = true;
+  if (partner && !coop.on) autoPick(partner);
+  for (const dad of players()) waiting.push({ dad, bonus: true });
+  if (!progress.choices) nextTurn();
 }
 
 /** Pauses the game and opens three cards once enough caps are collected. */
@@ -146,11 +176,9 @@ export function checkLevel() {
   if (progress.choices || progress.xp < xpNeed(progress.level)) return;
   progress.xp -= xpNeed(progress.level);
   progress.level++;
-  if (partner) autoPick(partner);
-  const choices = !progress.subclass && progress.level >= SUBCLASS_LEVEL ? subclasses() : offer();
-  if (!choices.length) return;
-  progress.choices = choices;
-  game.choosing = true;
+  if (partner && !coop.on) autoPick(partner);
+  for (const dad of players()) waiting.push({ dad, bonus: false });
+  nextTurn();
 }
 
 export function takeUpgrade(id, d = lead) {
@@ -160,10 +188,11 @@ export function takeUpgrade(id, d = lead) {
   if (subclass) build.subclass = id;
   if (gives && (build.owned[gives] ?? 0) < UPGRADES[gives].max) takeUpgrade(gives, d);
   // a locked card that a role has just filled up is let go
-  if (d === lead && build.locked && (build.owned[build.locked] ?? 0) >= UPGRADES[build.locked].max) build.locked = null;
+  if (build.locked && (build.owned[build.locked] ?? 0) >= UPGRADES[build.locked].max) build.locked = null;
 }
 
-// The partner levels up together with the lead and takes a card by himself. Only the lead picks things up.
+// The partner levels up together with the lead and takes a card by himself. Only the lead picks things up,
+// unless a second player has him.
 const LEAD_ONLY = ['grabber', 'coupons'];
 export function autoPick(d) {
   const { owned, subclass } = d.build;
@@ -176,38 +205,41 @@ export function autoPick(d) {
 
 // The three ways to steer the cards. Each returns true if it did something.
 export function reroll() {
-  if (!progress.choices || fixedChoices() || progress.rerolls < 1) return false;
-  progress.rerolls--;
+  const { build } = chooser();
+  if (!progress.choices || fixedChoices() || build.rerolls < 1) return false;
+  build.rerolls--;
   progress.choices = offer(progress.choices);
   return true;
 }
 
 /** Removes a card for the rest of the run and puts another in its place. */
 export function banish(id) {
-  if (!progress.choices?.includes(id) || fixedChoices() || progress.banishes < 1) return false;
+  const d = chooser(), { build } = d;
+  if (!progress.choices?.includes(id) || fixedChoices() || build.banishes < 1) return false;
   const rest = progress.choices.filter((q) => q !== id);
-  const next = Object.keys(UPGRADES).filter((q) => q !== id && available(q) && !rest.includes(q));
+  const next = Object.keys(UPGRADES).filter((q) => q !== id && available(q, d) && !rest.includes(q));
   if (!next.length && !rest.length) return false; // the last card has to be taken
-  progress.banishes--;
-  progress.banished.push(id);
-  if (progress.locked === id) progress.locked = null;
+  build.banishes--;
+  build.banished.push(id);
+  if (build.locked === id) build.locked = null;
   progress.choices = next.length ? progress.choices.map((q) => (q === id ? next[Math.floor(Math.random() * next.length)] : q)) : rest;
   return true;
 }
 
 /** Keeps one card for the next level-up and through rerolls; the same card again lets it go. */
 export function lock(id) {
+  const { build } = chooser();
   if (!progress.choices?.includes(id) || fixedChoices()) return false;
-  progress.locked = progress.locked === id ? null : id;
+  build.locked = build.locked === id ? null : id;
   return true;
 }
 
 export function choose(id) {
   if (!progress.choices?.includes(id)) return false;
-  if (progress.locked === id) progress.locked = null;
-  takeUpgrade(id);
-  progress.choices = null;
-  game.choosing = false;
+  const d = chooser();
+  if (d.build.locked === id) d.build.locked = null;
+  takeUpgrade(id, d);
+  nextTurn();
   return true;
 }
 
@@ -227,16 +259,17 @@ export function drop(kind, x, z, value) {
 
 export const pullAll = () => { for (const p of pickups) p.pull = Math.max(p.pull, 1); };
 
-/** Pulls nearby ones to the dad; reports those collected with `collect(kind, value)`. */
-export function updatePickups(dt, px, pz, collect) {
+/** Pulls nearby ones to the closest player's dad; reports those collected with `collect(kind, value, dad)`. */
+export function updatePickups(dt, collect) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
+    const who = nearestPlayer(p.x, p.z), { x: px, z: pz } = who.body.position;
     const dx = px - p.x, dz = pz - p.z, d = Math.hypot(dx, dz);
-    if (!p.pull && d < stats.magnet && game.time - p.born > 0.25) p.pull = 1;
+    if (!p.pull && distanceTo(who, p.x, p.z) < who.stats.magnet && game.time - p.born > 0.25) p.pull = 1;
     if (!p.pull) continue;
     p.pull += dt * 30; // faster and faster
     const step = (6 + p.pull) * dt;
-    if (d <= step + 0.4) { pickups.splice(i, 1); collect(p.kind, p.value); continue; }
+    if (d <= step + 0.4) { pickups.splice(i, 1); collect(p.kind, p.value, who); continue; }
     p.x += (dx / d) * step;
     p.z += (dz / d) * step;
   }

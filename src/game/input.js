@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { CAMERA, INPUT } from '../config.js';
 import { setSetting, settings } from './settings.js';
+import { game } from './state.js';
 
 // The player walks and points the gun; it fires by itself (combat.js).
+//  - Gamepad (pad.js): left stick walks, right stick points the gun. Whatever was touched last counts.
 //  - Keyboard: WASD or arrow keys, aligned to the screen (W = up on screen).
 //  - Space or Shift dashes, E or Q uses the dad's ability (skills.js).
 //  - Mouse: the dad points the gun at it, whichever way he walks. There is no click to shoot.
@@ -12,6 +14,17 @@ export const mouse = { x: 0, y: 0, seen: false }; // -1 to 1 across the screen
 let fingers = globalThis.window?.matchMedia?.('(pointer: coarse)').matches ?? false; // played by touch: there is no mouse to aim with
 /** True if the player points the gun, false if the dad picks his own targets. */
 export const aimsByHand = () => settings.manualAim && !fingers;
+
+/** What player one is playing with, and where his sticks are (written by pad.js): x right, y up, -1 to 1. */
+export const controls = { device: 'keys', stick: { x: 0, y: 0, aim: null, aimAt: -10 } };
+export const AIM_KEEP = 0.5; // seconds the gun stays put after the right stick is let go
+export function useDevice(device) {
+  if (device === 'pad') fingers = false;
+  if (controls.device === device) return;
+  controls.device = device;
+  if (device === 'keys') Object.assign(controls.stick, { x: 0, y: 0, aim: null, aimAt: -10 });
+  globalThis.window?.dispatchEvent?.(new Event('dad:device'));
+}
 export const input = { moved: false }; // the player has moved at least once: the hint can go
 
 // By key position, not by letter, so that it works on every keyboard layout.
@@ -58,6 +71,7 @@ export function attachPointer(el) {
   };
   const point = (e) => {
     fingers = e.pointerType === 'touch';
+    if (e.pointerType === 'mouse' && Math.hypot(e.movementX ?? 9, e.movementY ?? 9) > 2) useDevice('keys'); // a nudged desk does not count
     if (e.pointerType === 'mouse') Object.assign(mouse, { x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2, seen: true });
   };
   const move = (e) => {
@@ -70,6 +84,7 @@ export function attachPointer(el) {
   };
   const block = (e) => e.preventDefault();
   const keyDown = (e) => {
+    if (e.isTrusted && (ACTIONS[e.code] || KEYS[e.code])) useDevice('keys'); // not the keys the pad stands in for
     if (ACTIONS[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('button, a, input')) {
       e.preventDefault(); // Space would scroll the page
       if (!e.repeat) press(ACTIONS[e.code]);
@@ -122,7 +137,32 @@ export function readMoveDirection(out) {
     if (Math.hypot(dx, dy) < INPUT.stickDeadZone) dx = dy = 0;
   }
   out.set(0, 0, 0);
-  if (!dx && !dy) return out;
+  if (dx || dy) {
+    input.moved = true;
+    return toWorld(dx, dy, out).normalize();
+  }
+  const { x, y } = controls.stick;
+  if (!x && !y) return out;
   input.moved = true;
-  return out.addScaledVector(screenRight, dx).addScaledVector(screenUp, dy).normalize();
+  return toWorld(x, y, out); // a little tilt walks slowly
+}
+
+/** A direction on screen (x right, y up) as a direction on the ground. */
+export const toWorld = (x, y, out) => out.set(0, 0, 0).addScaledVector(screenRight, x).addScaledVector(screenUp, y);
+const facing = new THREE.Vector3();
+export function screenAngle(x, y) {
+  toWorld(x, y, facing);
+  return Math.atan2(facing.x, facing.z);
+}
+
+/** Where player one points the gun: null if the dad aims by himself. `move`: the way he walks. */
+export function wantedAngle(move, heading) {
+  if (!aimsByHand()) return null;
+  const walking = move.lengthSq() > 0 ? Math.atan2(move.x, move.z) : null;
+  if (controls.device === 'pad') {
+    const { aim, aimAt } = controls.stick;
+    if (aim !== null && game.time - aimAt < AIM_KEEP) return aim;
+    return walking ?? aim ?? heading;
+  }
+  return game.mouseAngle ?? walking ?? heading; // until the mouse has moved for the first time he points where he walks
 }

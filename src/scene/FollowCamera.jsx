@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA } from '../config.js';
 import { game } from '../game/state.js';
+import { dads, players, viewCentre } from '../game/dads.js';
 import { aimsByHand, mouse } from '../game/input.js';
 import { isBlocked } from '../game/physics.js';
 import { isHidden } from '../game/occluders.js';
@@ -15,7 +16,7 @@ const OFFSET = new THREE.Vector3(
 ).multiplyScalar(CAMERA.distance);
 
 const velocity = new THREE.Vector2();
-const chest = new THREE.Vector3(), shoulder = new THREE.Vector3();
+const chest = new THREE.Vector3(), shoulder = new THREE.Vector3(), probe = new THREE.Vector3();
 const projected = new THREE.Vector3();
 
 // Critically damped spring: smooth follow without overshoot.
@@ -45,9 +46,9 @@ export function FollowCamera() {
   useFrame(({ gl }, delta) => {
     const dt = Math.min(delta, 0.1);
     const { position } = game.player;
-    const focus = game.cameraFocus;
-    focus.x = smoothDamp(focus.x, position.x, 'x', dt);
-    focus.z = smoothDamp(focus.z, position.z, 'y', dt);
+    const centre = viewCentre(), focus = game.cameraFocus; // between the two in co-op; the camera never turns or zooms
+    focus.x = smoothDamp(focus.x, centre.x, 'x', dt);
+    focus.z = smoothDamp(focus.z, centre.z, 'y', dt);
     camera.position.x = focus.x + OFFSET.x;
     camera.position.z = focus.z + OFFSET.z;
     camera.updateMatrixWorld();
@@ -63,12 +64,18 @@ export function FollowCamera() {
     // If the character is behind a building, open the cutaway smoothly.
     // Both sides of his body are checked too: at a corner the line from his chest can just miss the building.
     // A side that lies inside a wall next to him does not count.
-    chest.copy(position).setY(position.y + 1.1);
-    let want = isBlocked(chest, camera.position) || isHidden(chest, camera.position) ? 1 : 0;
-    for (const side of [-0.6, 0.6]) {
-      if (want) break;
-      shoulder.set(chest.x + side * Math.cos(yaw), chest.y, chest.z - side * Math.sin(yaw));
-      if (!isBlocked(chest, shoulder) && isHidden(shoulder, camera.position)) want = 1;
+    // There is one hole: in co-op it opens for whichever of the two is hidden, player one first.
+    let want = 0;
+    for (const d of players()) {
+      probe.copy(d.body.position).setY(d.body.position.y + 1.1);
+      let hidden = isBlocked(probe, camera.position) || isHidden(probe, camera.position);
+      for (const side of [-0.6, 0.6]) {
+        if (hidden) break;
+        shoulder.set(probe.x + side * Math.cos(yaw), probe.y, probe.z - side * Math.sin(yaw));
+        hidden = !isBlocked(probe, shoulder) && isHidden(shoulder, camera.position);
+      }
+      if (d === dads[0] || hidden) chest.copy(probe);
+      if (hidden) { want = 1; break; }
     }
     shared.uCut.value += (want - shared.uCut.value) * (1 - Math.exp(-dt * 9));
     projected.copy(chest).project(camera);
