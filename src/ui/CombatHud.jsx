@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
 import { combat, contested, DINOS, VOTE, ZAPPER } from '../game/combat.js';
-import { coop, dads } from '../game/dads.js';
+import { coop, dads, distanceTo, players } from '../game/dads.js';
 import { padStatus } from '../game/pad.js';
 import { rewards } from '../game/gates.js';
 import { flagSeconds } from '../game/flags.js';
@@ -30,10 +30,12 @@ const percent = (value, max) => `${Math.max(0, Math.min(100, (value / max) * 100
 const FLAG = 'M4 2h3v26H4zM8 4c6-3 10 3 18 0v14c-8 3-12-3-18 0z';
 
 /** The flag the player should care about: the one he stands in, otherwise the next one on the route. */
+// Is one of the dads a person plays (both in co-op) standing within `r` of the spot?
+const playerAt = ({ x, z, r }, by = r) => players().some((d) => !d.self.down && distanceTo(d, x, z) < by);
+
 function currentZone() {
-  const { x, z } = game.player.position;
   const open = MAP.zones.filter((q) => !game.flags[q.id].raised && !game.flags[q.id].locked);
-  return open.find((q) => Math.hypot(x - q.x, z - q.z) < q.r) ?? open[0] ?? null;
+  return open.find((q) => playerAt(q)) ?? open[0] ?? null;
 }
 
 function Goal({ zone, van, job, inside, stuck, slowed, boss }) {
@@ -168,10 +170,20 @@ function Join() {
 
 const clock = () => `${Math.floor(game.time / 60)}:${String(Math.floor(game.time % 60)).padStart(2, '0')}`;
 
+const AGAIN_WAIT = 800; // ms
+
 function End() {
   const { won } = combat;
   const [open, setOpen] = useState(null); // The Garage or the goals, on top of this screen
   const [time] = useState(clock); // the game's clock keeps running behind this screen
+  // Space is also the dash, and it is being hammered at the moment of death: "Try again" takes the focus and keys
+  // only after a moment, so that this screen is not skipped unseen.
+  const again = useRef(null), opened = useRef(performance.now());
+  useEffect(() => {
+    const timer = setTimeout(() => again.current?.focus(), AGAIN_WAIT);
+    return () => clearTimeout(timer);
+  }, []);
+  const reload = (e) => { if (e.detail || performance.now() - opened.current > AGAIN_WAIT) window.location.reload(); }; // detail 0: not a mouse click
   return (
     <div className="end">
       <img src={face(DAD_NAME)} alt="" />
@@ -184,7 +196,7 @@ function End() {
         <span><b>{MAP.zones.filter((z) => game.flags[z.id].raised).length}/{MAP.zones.length}</b>flags</span>
       </div>
       <Earned />
-      <button type="button" className="ribbon" autoFocus onClick={() => window.location.reload()}>{won ? 'Play again' : 'Try again'}</button>
+      <button type="button" className="ribbon" ref={again} onClick={reload} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>{won ? 'Play again' : 'Try again'}</button>
       <MetaButtons open={open} setOpen={setOpen} />
       <a href={changeDadLink()}>Change dad</a>
     </div>
@@ -210,10 +222,10 @@ export function CombatHud() {
   const { job } = world; // optional, away from the route
   const van = zone ? null : combat.escape; // all flags are up: back to the minivan
   const target = zone ?? van;
-  const inside = target && Math.hypot(game.player.position.x - target.x, game.player.position.z - target.z) < target.r;
+  const inside = target && playerAt(target);
   const stuck = zone && inside && contested(zone);
   const slowed = zone && inside && !stuck && combat.slowed === zone.id; // one or two small ones in the circle
-  const stash = rewards.find((r) => !r.taken && Math.hypot(game.player.position.x - r.x, game.player.position.z - r.z) < 3);
+  const stash = rewards.find((r) => !r.taken && playerAt(r, 3));
   const filled = van ? van.progress : (flag ? flag.progress / flagSeconds(zone) : 0);
   const hp = percent(combat.hp, stats.maxHp), xp = percent(progress.xp, xpNeed(progress.level));
   const spoken = current() ?? newestJoke();

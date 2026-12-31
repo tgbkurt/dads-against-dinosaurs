@@ -19,6 +19,31 @@ async function page() {
 }
 const run = { won: true, map: 'downtown', kills: 305, flags: 5, jobs: 2, stashes: 1 };
 
+// Safari can drop the cookie after a week: the copy in localStorage stands in; the newer of the two wins.
+{
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const load = async () => { const q = await page(); const points = q.m.meta.points; await q.close(); return points; };
+  const cookie = (save) => { jar = `dad_save=${encodeURIComponent(JSON.stringify(save))}`; };
+  cookie({ points: 40 });
+  check('an old save, cookie only, still loads', (await load()) === 40);
+  const q = await page();
+  q.m.finish(run);
+  const { points } = q.m.meta;
+  await q.close();
+  check('a save goes to both', JSON.parse(store.get('dad_save')).points === points && jar.includes(`${points}`));
+  jar = '';
+  check('without the cookie the copy loads', (await load()) === points);
+  cookie({ points: 7, at: Date.now() + 1000 });
+  check('a newer cookie beats an older copy', (await load()) === 7);
+  cookie({ points: 7 });
+  check('a newer copy beats an older cookie', (await load()) === points);
+  jar = 'dad_save=%7Bbroken';
+  check('a damaged cookie falls back to the copy', (await load()) === points);
+  delete globalThis.localStorage;
+  jar = '';
+}
+
 let { m, p, close } = await page();
 p.resetProgress();
 const plain = { ...p.stats }, start = { rerolls: p.progress.rerolls, banishes: p.progress.banishes };

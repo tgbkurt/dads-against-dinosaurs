@@ -1,5 +1,6 @@
 // What stays between runs: Dad Points, The Garage (permanent upgrades) and the goals that unlock cards.
-// Saved in a cookie, not in localStorage: the start script may pick another port, and cookies ignore the port.
+// Saved in a cookie, because the start script may pick another port and cookies ignore the port, and copied to
+// localStorage, because Safari can delete a cookie set by a script after seven days.
 const KEY = 'dad_save';
 
 export const meta = {
@@ -36,27 +37,31 @@ export const GOALS = {
   chores: { name: 'Honey-Do List', text: 'Finish 5 side jobs', of: 'jobs', count: 5, unlocks: 'coupons' },
   treasure: { name: 'Yard Sale', text: 'Open 3 guarded stashes', of: 'stashes', count: 3, unlocks: 'socks' },
   chemistry: { name: 'Garage Chemistry', text: 'Set off 25 steam, ice or electric bursts', of: 'bursts', count: 25, unlocks: 'weather' },
-  tour: { name: 'Family Road Trip', text: 'Escape from all four maps', of: 'tour', count: 4, unlocks: 'moustache' },
+  tour: { name: 'Family Road Trip', text: 'Escape from Trout Lake, Kitsilano, Chinatown and Downtown', of: 'tour', count: 4, unlocks: 'moustache' },
 };
 const TOUR = ['trout-lake', 'kitsilano', 'chinatown', 'downtown']; // the maps the road trip is about
 const lockedBy = Object.fromEntries(Object.entries(GOALS).map(([id, g]) => [g.unlocks, id]));
 
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
+const read = (get) => { try { return JSON.parse(get()) ?? null; } catch { return null; } }; // none, or damaged
 function load() {
   try {
-    const text = document.cookie.split('; ').find((c) => c.startsWith(`${KEY}=`));
-    if (!text) return;
-    const saved = JSON.parse(decodeURIComponent(text.slice(KEY.length + 1)));
+    const cookie = read(() => decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith(`${KEY}=`)).slice(KEY.length + 1)));
+    const copy = read(() => localStorage.getItem(KEY));
+    const saved = copy && (!cookie || (copy.at ?? 0) > (cookie.at ?? 0)) ? copy : cookie; // the newer one
+    if (!saved) return;
     meta.points = whole(saved.points);
     for (const id in TREE) if (whole(saved.tree?.[id])) meta.tree[id] = Math.min(TREE[id].max, whole(saved.tree[id]));
     for (const id in meta.counts) meta.counts[id] = whole(saved.counts?.[id]);
     if (Array.isArray(saved.maps)) meta.maps = saved.maps.filter((m) => typeof m === 'string');
     if (Array.isArray(saved.done)) meta.done = saved.done.filter((id) => GOALS[id]);
-  } catch { /* no cookies (Node) or a damaged save: start fresh */ }
+  } catch { /* a damaged save: start fresh */ }
 }
 function save() {
   const { points, tree, counts, maps, done } = meta;
-  try { document.cookie = `${KEY}=${encodeURIComponent(JSON.stringify({ points, tree, counts, maps, done }))}; max-age=34560000; path=/; samesite=strict`; } catch { /* it still counts for this page */ }
+  const text = JSON.stringify({ points, tree, counts, maps, done, at: Date.now() });
+  try { document.cookie = `${KEY}=${encodeURIComponent(text)}; max-age=34560000; path=/; samesite=strict`; } catch { /* it still counts for this page */ }
+  try { localStorage.setItem(KEY, text); } catch { /* the cookie has it */ }
 }
 load();
 

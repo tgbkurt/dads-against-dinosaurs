@@ -44,6 +44,10 @@ const was = {
 const later = []; // sounds waiting for their moment in game time: {at, name, options}
 const after = (seconds, name, options) => later.push({ at: game.time + seconds, name, options });
 
+// A loop that belongs to the fight. Once it is lost or won, the game stops updating what set it off (a car alarm,
+// say), so the loop has to end here or it would go on over the game-over screen.
+const fightLoop = (slot, stem, level, fade) => loop(slot, combat.dead || combat.won ? null : stem, level, fade);
+
 function watchDinos() {
   let woke = null;
   for (const e of enemies) {
@@ -188,7 +192,7 @@ function watchFire() {
     if (!alight.has(e)) { alight.add(e); play('ignite', here); }
   }
   // one crackle for all of them, louder the more are on fire; in steps, so the volume is not set every frame
-  loop('fire', heat > 0.05 ? 'burning' : null, SOUNDS.burning.gain * Math.ceil(Math.min(1, heat / 4) * 5) / 5, 0.4);
+  fightLoop('fire', heat > 0.05 ? 'burning' : null, SOUNDS.burning.gain * Math.ceil(Math.min(1, heat / 4) * 5) / 5, 0.4);
 }
 
 // The blows that are not just a slam; the move he is in says which one landed. A crash into a wall leaves him resting.
@@ -307,7 +311,7 @@ function watchBoss() {
   bossState = alive ? boss.state : null;
   bossAct = alive ? boss.act : null;
   const stays = combat.strikes?.some((s) => s.tick && s.done && game.time < s.w.until);
-  loop('patch', stays ? 'patch' : null, SOUNDS.patch.gain, 0.3);
+  fightLoop('patch', stays ? 'patch' : null, SOUNDS.patch.gain, 0.3);
 }
 
 function watchGates() {
@@ -328,7 +332,7 @@ function watchJobs() {
   else if (was.job && !job && !combat.escape && !combat.won) play('ui_locked', { rate: 0.7 });
   was.job = job; was.done = world.done;
   const at = job?.kind === 'alarm' ? from(job.x, job.z) : null;
-  loop('alarm', at ? 'car_alarm_1' : null, at ? Math.round(2 + at.level * 10) / 40 : 0, 0.2);
+  fightLoop('alarm', at ? 'car_alarm_1' : null, at ? Math.round(2 + at.level * 10) / 40 : 0, 0.2);
 }
 
 function watchPickups() {

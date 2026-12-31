@@ -270,7 +270,7 @@ export const enemies = [];
 // What the whole fight shares, plus the lead's own part (freshSelf in dads.js), so combat.hp is his health.
 export const combat = Object.assign(lead.self, freshSelf(), {
   dead: false, won: false, kills: 0, goals: 0, // dead: every dad is down; goals: how many of meta.fresh were announced
-  message: '', messageUntil: 0, started: new Set(), queue: [], boss: null,
+  message: '', messageUntil: 0, started: new Set(), woken: new Set(), queue: [], boss: null,
   trickleAt: TRICKLE.first, moreAt: 0, packAt: 0, raised: 0, // packAt: when the last small pack came
   escape: null, // the run to the minivan: {x, z, r, name, progress 0-1, since}
   arcs: [], // jumps of the jumper cables to draw: {x0, z0, x, z, at}
@@ -429,6 +429,7 @@ const choosyOut = () => enemies.filter((e) => e.active && CHOOSY.has(e.type) && 
 function spawnFromRaid(item) {
   const { zone, type } = item;
   if (CHOOSY.has(type) && choosyOut() >= CHOICE.most) { combat.waiting.push(item); return true; }
+  if (!enemies.some((q) => !q.active && q.type === type)) return null; // none free: no need to look for a spot
   const side = item.side ?? SIDES[Math.floor(Math.random() * SIDES.length)];
   let at = spotFrom(zone.x, zone.z, side, item.from, item.from ? 3 : 5);
   const others = at ? [] : [...SIDES, ...COMPASS];
@@ -548,12 +549,15 @@ function move(e, dx, dz) {
   }
 }
 
-function wake(gang) {
+function wake(gang) { // true: one of the map's gangs, woken for the first time
+  const first = gang >= 0 && !combat.woken.has(gang);
+  combat.woken.add(gang);
   for (const q of enemies) {
     if (!q.active || q.gang !== gang || q.state !== 'wait') continue;
     q.state = 'chase';
     if (gang === 'boss') { combat.boss = q; wakeBoss(q); q.voteAt = game.time + VOTE.first; say(`${DINOS[q.type].boss} guards the last flag!`, 3); } // from here on he has his health bar and music
   }
+  return first;
 }
 
 const UNSEEN = 30; // further than this from both dads nothing is on the screen
@@ -668,8 +672,9 @@ function rewards_(d) {
   if (combat.reward === 'bonus') offerBonus();
   combat.reward = null;
   if (combat.rewardsDue > 0 && !progress.choices) { combat.rewardsDue--; offerRewards(); }
-  if (game.time >= combat.zapUntil || game.time < combat.zapAt || d.self.down) return;
-  const { x, z } = d.body.position;
+  const from = d.self.down ? dads.find((q) => !q.self.down) : d; // it goes on with the other dad
+  if (game.time >= combat.zapUntil || game.time < combat.zapAt || !from) return;
+  const { x, z } = from.body.position;
   let next = null, near = ZAPPER.reach;
   for (const e of enemies) {
     const far = Math.hypot(e.x - x, e.z - z);
@@ -677,8 +682,8 @@ function rewards_(d) {
   }
   if (!next) return;
   combat.zapAt = game.time + ZAPPER.every;
-  combat.arcs.push({ x0: x, z0: z, x: next.x, z: next.z, at: game.time, porch: d.kind });
-  as(d, () => hit(next, ZAPPER.damage, 0.4));
+  combat.arcs.push({ x0: x, z0: z, x: next.x, z: next.z, at: game.time, porch: from.kind });
+  as(from, () => hit(next, ZAPPER.damage, 0.4));
 }
 
 // The bomber goes off: next to a dad it hurts him, and in any case the dinosaurs around it.
@@ -792,7 +797,7 @@ function updateEnemy(e, dt) {
     const steps = field[index(e.x, e.z)]; // a closed barricade keeps them asleep
     if (e.gang === 'boss') {
       if (!asleep(e) && dist < GUARD && steps >= 0 && steps < GUARD * 1.5) wake(e.gang);
-    } else if (notices(dist, steps, dist < WAKE && clear(wall, 0, e.x, e.z, px, pz))) { wake(e.gang); say('The gang is awake!'); }
+    } else if (notices(dist, steps, dist < WAKE && clear(wall, 0, e.x, e.z, px, pz))) { if (wake(e.gang)) say('The gang is awake!'); }
     return;
   }
   const toPlayer = Math.atan2(px - e.x, pz - e.z);

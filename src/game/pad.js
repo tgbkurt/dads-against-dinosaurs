@@ -21,7 +21,8 @@ export const padStatus = { count: 0, one: null, two: null, joining: 0 };
 
 const before = new Map(); // pad index -> buttons held last frame
 const heldY = new Map(); // pad index -> seconds
-let last = null, two = null, wanted = null; // two: the second player's pad id; // wanted: id of the pad that was player two before a reload or an unplug
+// two: the second player's pad, {id, index, one: player one's index}; wanted: the same, kept from before a reload or an unplug
+let last = null, two = null, wanted = null;
 
 /** A stick with its dead zone taken out: {x, y, size 0..1}; y is up. */
 export function stick(x = 0, y = 0, dead = DEAD) {
@@ -51,15 +52,16 @@ export function updatePads(list, dt) {
   const find = (i) => pads.find((p) => p.index === i) ?? null;
 
   // unplugged
-  if (padStatus.two !== null && !find(padStatus.two)) { padStatus.two = null; wanted = two; leaveCoop(); }
+  if (padStatus.two !== null && !find(padStatus.two)) { padStatus.two = null; wanted = two; leaveCoop(); remember({ ...wanted, one: padStatus.one }); }
   if (padStatus.one !== null && !find(padStatus.one)) {
     padStatus.one = null;
     if (controls.device === 'pad') { useDevice('keys'); if (!menuOpen()) key('Escape'); } // the game waits for him
   }
   // a second player who was here before comes back with the same pad
   if (wanted && !coop.on) {
-    const back = pads.find((p) => p.id === wanted && p.index !== padStatus.one && touched(p));
-    if (back && join(back)) wanted = null;
+    const back = comingBack(pads);
+    if (back === false) { wanted = null; remember(null); } // no telling which one it was: hold Y again
+    else if (back && back.index !== padStatus.one && touched(back) && join(back)) wanted = null;
   }
 
   // player one is whoever touches a pad that is not player two's
@@ -105,19 +107,32 @@ export function updatePads(list, dt) {
     if (other) second(other, pressed(other));
   }
   for (const p of pads) before.set(p.index, p.held);
+  if (padStatus.two !== null && padStatus.one !== null && two.one !== padStatus.one) { two.one = padStatus.one; remember(two); }
+}
+
+/**
+ * The pad that was player two, among those there now. Controllers of one model share an id, so the place it
+ * had counts first. null: not there yet. false: several could be it.
+ */
+function comingBack(pads) {
+  const same = pads.filter((p) => p.id === wanted.id && p.index !== padStatus.one);
+  const there = same.find((p) => p.index === wanted.index);
+  if (there) return there;
+  if (same.length > 1) return false;
+  return same[0] && same[0].index !== wanted.one ? same[0] : null;
 }
 
 function join(p) {
   if (!joinCoop()) return false;
   padStatus.two = p.index;
-  two = p.id;
   if (padStatus.one === p.index) padStatus.one = null;
-  remember(p.id);
+  two = { id: p.id, index: p.index, one: padStatus.one };
+  remember(two);
   return true;
 }
 
-function remember(id) {
-  try { if (id) sessionStorage.setItem(KEPT, id); else sessionStorage.removeItem(KEPT); } catch { /* only for this run then */ }
+function remember(pad) {
+  try { if (pad) sessionStorage.setItem(KEPT, JSON.stringify(pad)); else sessionStorage.removeItem(KEPT); } catch { /* only for this run then */ }
 }
 
 /** The keys the pad stands in for: the screens already listen to them. */
@@ -154,7 +169,7 @@ function second(p, hit) {
 /** Looks at the pads every frame, also while a menu has the game stopped. */
 export function startPads() {
   if (!globalThis.navigator?.getGamepads) return;
-  try { wanted = sessionStorage.getItem(KEPT); } catch { /* nothing to come back to */ }
+  try { wanted = JSON.parse(sessionStorage.getItem(KEPT)); } catch { /* nothing to come back to */ }
   const tick = (now) => {
     requestAnimationFrame(tick);
     const dt = Math.min(0.1, last === null ? 0 : (now - last) / 1000);

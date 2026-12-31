@@ -25,11 +25,24 @@ function outside(x, z, margin) {
   return heading(x - game.player.position.x, z - game.player.position.z);
 }
 
+// An arrow's width changes only with what is written on it and with the window, so it is measured once for each:
+// reading offsetWidth makes the browser lay the page out again, for every arrow in every frame.
+const widths = new Map();
+document.fonts?.ready.then(() => widths.clear()); // measured before the letters arrived
+function widthOf(el, w, h) {
+  const key = `${el.className}|${el.textContent}|${w}x${h}`;
+  let wide = widths.get(key);
+  if (wide === undefined) { wide = el.offsetWidth; if (wide) widths.set(key, wide); }
+  return wide;
+}
+/** Writes on an arrow only when it says something new. */
+const label = (el, text) => { if (el.lastChild.textContent !== String(text)) el.lastChild.textContent = text; };
+
 // Where a ray from the middle leaves the free part of the screen (panels sit in the corners).
 function place(el, angle, w, h) {
   const phone = w < 700 && h > w, short = h < 460;
   el.style.display = 'flex';
-  const left = 26, side = el.offsetWidth + (phone ? 74 : 14), // the label stays inside; phones have the weapons on this side
+  const left = 26, side = widthOf(el, w, h) + (phone ? 74 : 14), // the label stays inside; phones have the weapons on this side
     top = phone ? 215 : short ? 100 : 170, bottom = phone ? 260 : short ? 100 : 170;
   const c = Math.cos(angle), s = Math.sin(angle), cx = w / 2, cy = h / 2;
   const t = Math.min(c > 0 ? (w - side - cx) / c : c < 0 ? (left - cx) / c : Infinity, s > 0 ? (h - bottom - cy) / s : s < 0 ? (Math.min(top, cy - 40) - cy) / s : Infinity);
@@ -88,20 +101,20 @@ export function EdgeArrows({ target, job, partner }) {
         const el = dinos.current[i];
         const a = Math.atan2(side.y, side.x);
         if (!side.n || near(a, coming, 0.5)) { el.style.display = 'none'; return; } // the surge arrow says it already
+        label(el, side.n);
         place(el, a, w, h);
-        el.lastChild.textContent = side.n;
       });
 
       for (const [{ current: el }, z] of goals.current) {
         const a = z ? outside(z.x, z.z, 0.9) : null;
         if (a === null) { el.style.display = 'none'; continue; }
-        el.lastChild.textContent = `${Math.round(Math.hypot(z.x - px, z.z - pz))} m`;
+        label(el, `${Math.round(Math.hypot(z.x - px, z.z - pz))} m`);
         place(el, a, w, h);
       }
       if (partner?.self.down && mate.current.style.display === 'none') { // on the screen: point down at him
         const el = mate.current, [x, y] = pixels(partner.body.position.x, 2.6, partner.body.position.z);
         el.style.display = 'flex';
-        el.lastChild.textContent = 'Help!';
+        label(el, 'Help!');
         el.style.transform = `translate(${x}px, ${y}px) translate(-18px, -100%)`;
         el.firstChild.style.transform = 'rotate(90deg)';
       }

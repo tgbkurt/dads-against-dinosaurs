@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, REVIVE, wayToVan } from '../game/combat.js';
-import { dads, lead } from '../game/dads.js';
+import { dads, distanceTo, lead, players } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { hazard, vents, world } from '../game/world.js';
 import { ZONE, zoneRing } from '../gfx/zoneRing.js';
@@ -94,11 +94,10 @@ const chevron = `
 const van = () => (combat.escape && !combat.won ? [combat.escape] : []);
 // the same circle as a flag zone (gfx/zoneRing.js)
 function zone(u, r, k, color, at) {
-  const { x, z } = game.player.position;
   u.time.value = game.time;
   u.r.value = r;
   u.k.value = k;
-  u.filling.value = Math.hypot(x - at.x, z - at.z) < r ? 1 : 0;
+  u.filling.value = players().some((d) => !d.self.down && distanceTo(d, at.x, at.z) < r) ? 1 : 0;
   u.color.value.copy(color);
 }
 function placeVan(mesh, u, v) {

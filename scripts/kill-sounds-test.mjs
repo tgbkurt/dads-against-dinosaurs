@@ -186,6 +186,24 @@ const crashes = count('boss_crash'); combat.blasts.push({ x: x + 6, z, r: 3, at:
 check('Spino crashes into the wall', count('boss_crash') - crashes === 1);
 check('nothing of theirs is borrowed', ['spino', 'theri'].every((t) => ['roar', 'attack', 'die'].every((k) => !SOUNDS[`${t}_${k}`].file)));
 
+// a lost or won fight takes its loops with it: the game no longer updates what set them off
+const { world } = await load('/src/game/world.js');
+combat.boss = null;
+const fighting = () => {
+  combat.dead = combat.won = false;
+  world.job = { kind: 'alarm', x: x + 3, z };
+  enemies.push({ active: true, state: 'chase', type: 'raptor', x: x + 3, z, burnUntil: game.time + 60, smackAt: 0 });
+  combat.strikes = [{ tick: 4, done: true, w: { until: game.time + 60 } }];
+  tick(); tick();
+};
+for (const end of ['dead', 'won']) {
+  fighting();
+  const { alarm, fire, patch } = engine.audio.loops;
+  check(`alarm, fire and patch loop during the fight (${end})`, !!(alarm && fire && patch), `${alarm} ${fire} ${patch}`);
+  combat[end] = true; tick(); tick();
+  check(`none of them goes on once ${end}`, ['alarm', 'fire', 'patch'].every((slot) => !engine.audio.loops[slot]));
+}
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

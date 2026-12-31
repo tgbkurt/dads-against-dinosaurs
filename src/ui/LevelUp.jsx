@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { banish, choose, chooser, lock, progress, reroll, UPGRADES } from '../game/progress.js';
 import { coop, lead } from '../game/dads.js';
+import { game } from '../game/state.js';
 import { Icon } from './hud/Icon.jsx';
 
 /** The evolution this card brings closer, the one with the fewest levels still missing; `ready`: this card completes it. */
@@ -37,10 +38,11 @@ export function LevelUp() {
   useEffect(() => {
     const timer = setInterval(() => setChoices(progress.choices), 50);
     const key = (e) => {
+      if (game.menu || e.repeat) return; // the settings or the map lie on top; a held key takes one card only
       const n = /^(?:Digit|Numpad)([123])$/.exec(e.code)?.[1];
       const id = n && progress.choices?.[n - 1];
       if (id && choose(id)) setChoices(null);
-      if (e.code === 'KeyR' && !e.repeat && reroll()) setChoices(progress.choices);
+      if (e.code === 'KeyR' && reroll()) setChoices(progress.choices);
     };
     window.addEventListener('keydown', key);
     return () => { clearInterval(timer); window.removeEventListener('keydown', key); };
