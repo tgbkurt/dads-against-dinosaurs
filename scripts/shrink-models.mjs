@@ -38,6 +38,9 @@ function dropFlatNormals(doc) {
   }
 }
 
+// The game reads the normals of these itself (bake() in src/scene/Gear.jsx), so they keep them.
+const READ_BY_CODE = new Set(['DAD_PRP_BottleCap.glb', 'DAD_PRP_Sandwich.glb', 'DAD_WPN_BBQTongs.glb']);
+
 const sum = {};
 for (const dir of ['dad-models', 'dads', 'dinos']) {
   for (const file of fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.glb'))) {
@@ -47,7 +50,7 @@ for (const dir of ['dad-models', 'dads', 'dinos']) {
     const head = before.subarray(20, 20 + before.readUInt32LE(12)).toString();
     if (!head.includes('EXT_meshopt_compression')) {
       const doc = await io.readBinary(before);
-      dropFlatNormals(doc);
+      if (!READ_BY_CODE.has(file)) dropFlatNormals(doc);
       await doc.transform(
         dedup({ keepUniqueNames: true }),
         prune({ keepLeaves: true }),
