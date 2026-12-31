@@ -3,7 +3,7 @@
 // The simple melee swing and Kevin's vote stay in combat.js.
 import { game } from './state.js';
 
-let api = null; // {combat, dads, DINOS, HITBOX, hurt, say, move, turnTo, clearShot}
+let api = null; // {combat, dads, DINOS, HITBOX, hurt, say, move, openGround, clearShot, bowl}
 export const setupBosses = (parts) => { api = parts; };
 
 // `phases`: share of health at which the next phase starts. Per phase: the moves, taken in this order, and the
@@ -147,7 +147,7 @@ function startCharge(e, more) {
   // right up against a wall there is no run to make, only a free opening: the tail instead
   if (m.full && len < m.short) { BEGIN.sides(e); return; }
   e.rate = null;
-  Object.assign(e, { state: 'move', t: 0, anim: 'Idle', act: { name: 'charge', len, hit: false, wall: m.full && len < m.len, ...more } });
+  Object.assign(e, { state: 'move', t: 0, anim: 'Idle', act: { name: 'charge', len, hit: false, swept: new Set(), wall: m.full && len < m.len, ...more } });
   warn({ x: e.x, z: e.z, angle: e.facing, len, width: m.width }, m.wind, (len / m.speed) * 0.6);
 }
 
@@ -290,6 +290,7 @@ function runCharge(e, dt) {
   e.speed = m.speed; e.anim = e.type === 'gary' || e.type === 'spino' ? 'Charge' : 'Run'; // the two with a charge clip
   e.rate = m.rate ?? null;
   api.move(e, Math.sin(e.facing) * m.speed * dt, Math.cos(e.facing) * m.speed * dt);
+  api.bowl(e, m.width, act.swept);
   for (const d of standing()) {
     if (act.hit || Math.hypot(pos(d).x - e.x, pos(d).z - e.z) >= m.width + api.HITBOX) continue;
     act.hit = true;

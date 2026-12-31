@@ -1,7 +1,7 @@
 // Circles on the ground that mean "stand here": flag zones, the way home and side jobs share this look.
 // The rim is a gauge that fills clockwise from the top of the screen; the inside stays nearly empty so red attack
 // warnings are never hidden. Dashes: free. Solid with waves: filling. Marching stripes: blocked. Thin and calm: safe.
-// Bone teeth around the rim: a boss guards it.
+// Bone teeth around the rim: a boss guards it. Rings closing inwards from the rim: hold here (Overtime).
 import * as THREE from 'three';
 
 // Gold is waiting, green is safe, blue is a side job (same colours as the HUD). Red belongs to attacks only.
@@ -9,18 +9,18 @@ export const ZONE = { open: new THREE.Color('#ffc53d'), safe: new THREE.Color('#
 
 export const zonePlane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
-/** Uniforms: r radius in metres, k filled 0-1, color, and weights 0-1: filling, blocked, safe, locked, guarded. */
+/** Uniforms: r radius in metres, k filled 0-1, color, and weights 0-1: filling, blocked, safe, locked, guarded, hold, away. */
 export function zoneRing() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
       time: { value: 0 }, r: { value: 1 }, k: { value: 0 }, color: { value: ZONE.open.clone() },
-      filling: { value: 0 }, blocked: { value: 0 }, safe: { value: 0 }, locked: { value: 0 }, guarded: { value: 0 },
+      filling: { value: 0 }, blocked: { value: 0 }, safe: { value: 0 }, locked: { value: 0 }, guarded: { value: 0 }, hold: { value: 0 }, away: { value: 0 },
     },
     vertexShader: 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
-      uniform float time, r, k, filling, blocked, safe, locked, guarded; uniform vec3 color; varying vec2 p;
+      uniform float time, r, k, filling, blocked, safe, locked, guarded, hold, away; uniform vec3 color; varying vec2 p;
       float band(float d, float from, float to) { float w = fwidth(d); return smoothstep(from - w, from + w, d) * (1.0 - smoothstep(to - w, to + w, d)); }
       void main() {
         float q = length(p); if (q > 1.0) discard;
@@ -69,6 +69,12 @@ export function zoneRing() {
         float shade = smoothstep(-w, w, bite) * smoothstep(-w, w, tip - bite + 0.10) * guarded;
         col = mix(col, ink, shade); a = max(a, shade * 0.6);
         col = mix(col, vec3(0.86, 0.68, 0.42) * mix(1.0, 0.6, locked), tooth); a = max(a, tooth * 0.92);
+        // hold here: rings closing inwards from the rim; with nobody in it they come faster and the rim blinks
+        float step1 = fract(time * 0.9), step2 = fract(time * 0.9 + 0.5);
+        float beckon = max(band(edge - step1 * 1.5, 0.56, 0.74) * (1.0 - step1), band(edge - step2 * 1.5, 0.56, 0.74) * (1.0 - step2)) * hold;
+        float blink = away * step(0.5, fract(time * 3.5));
+        col = mix(col, color * (1.5 + away), beckon); a = max(a, beckon * 0.9);
+        col = mix(col, color * 2.0, blink * outline); a = max(a, blink * outline * 0.95);
         gl_FragColor = vec4(col, a);
       }`,
   });

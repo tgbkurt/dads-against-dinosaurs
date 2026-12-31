@@ -2,13 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { game } from '../game/state.js';
 import { DAD_NAME } from '../config.js';
-import { combat, contested, DINOS, VOTE, ZAPPER } from '../game/combat.js';
+import { combat, contested, DINOS, VOTE, ZAPPER, OVERTIME } from '../game/combat.js';
 import { coop, dads, distanceTo, players } from '../game/dads.js';
 import { padStatus } from '../game/pad.js';
 import { rewards } from '../game/gates.js';
 import { flagSeconds } from '../game/flags.js';
 import { MAP } from '../level/maps/index.js';
 import { Earned, MetaButtons } from './Meta.jsx';
+import { EndNotes, HowClose } from './EndNotes.jsx';
+import { OvertimeClock } from './hud/Overtime.jsx';
 import { changeDadLink } from './DadSelect.jsx';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
 import { BOSSES } from '../game/bosses.js';
@@ -38,10 +40,11 @@ function currentZone() {
   return open.find((q) => playerAt(q)) ?? open[0] ?? null;
 }
 
-function Goal({ zone, van, job, inside, stuck, slowed, boss }) {
+function Goal({ zone, van, job, inside, stuck, slowed, boss, over }) {
   const next = MAP.zones.indexOf(zone);
   let task = 'Get to the flag';
-  if (boss) task = `Beat ${DINOS[boss.type].boss} to raise the last flag`;
+  if (over) task = inside ? 'Overtime: stay in the circle' : 'Overtime: get back to the circle';
+  else if (boss) task = `Beat ${DINOS[boss.type].boss} to raise the last flag`;
   else if (van) task = inside ? 'Stay by the door' : 'Run for it! Everyone is awake';
   else if (inside) task = stuck ? 'Clear the circle, the flag has stopped' : slowed ? 'Slowed: a dino or two in the circle' : 'Stay in the circle';
   return (
@@ -112,9 +115,18 @@ function Banner() {
   if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message)) return null; // DownCall says that
   const order = ORDERS[combat.message];
   if (order) return <div key={combat.message} role="alert" className={`banner order ${order[0]}`}>{combat.message}<small>{order[1]}</small></div>;
+  if (/^Overtime/.test(combat.message)) return <Overtime />;
   const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
   const safe = /safe/i.test(main), win = CUT.test(main), good = safe || win || /done|found/i.test(main);
   return <div key={combat.message} className={`banner${win ? ' good win' : good ? ' good' : /^Surge/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{win ? <small>No help for them</small> : detail && <small>{detail}</small>}</div>;
+}
+
+// Overtime's start, win and loss, with what each means.
+function Overtime() {
+  const result = combat.overtimeResult;
+  const [main, more] = combat.message.split(/! |\. /);
+  const detail = !result ? `Hold the ring ${OVERTIME.seconds} s to pick two rewards` : result.won ? more : `${result.why === 'down' ? 'A dad went down' : 'You left the ring'}. No reward, the flag stays up`;
+  return <div key={combat.message} role="alert" className={`banner overtime-news${result?.won ? ' good win' : result ? ' lost' : ' surge'}`}>{main}<small>{detail}</small></div>;
 }
 
 // How long the Porch Bug Zapper still runs.
@@ -168,14 +180,17 @@ function Join() {
   );
 }
 
-const clock = () => `${Math.floor(game.time / 60)}:${String(Math.floor(game.time % 60)).padStart(2, '0')}`;
+const clock = () => {
+  const at = combat.endedAt ?? game.time;
+  return `${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, '0')}`;
+};
 
 const AGAIN_WAIT = 800; // ms
 
 function End() {
   const { won } = combat;
   const [open, setOpen] = useState(null); // The Garage or the goals, on top of this screen
-  const [time] = useState(clock); // the game's clock keeps running behind this screen
+  const time = clock();
   // Space is also the dash, and it is being hammered at the moment of death: "Try again" takes the focus and keys
   // only after a moment, so that this screen is not skipped unseen.
   const again = useRef(null), opened = useRef(performance.now());
@@ -189,12 +204,14 @@ function End() {
       <img src={face(DAD_NAME)} alt="" />
       <h2 className="gold-text">{won ? 'Milk acquired' : 'Five more minutes'}</h2>
       <p>{won ? 'In the minivan, milk and all. Nobody will ever know.' : '“Dad. Get up.”'}</p>
+      <HowClose />
       <div className="score">
         <span><b>{combat.kills}</b>dinos</span>
         <span><b>{progress.level}</b>level</span>
         <span><b>{time}</b>minutes</span>
         <span><b>{MAP.zones.filter((z) => game.flags[z.id].raised).length}/{MAP.zones.length}</b>flags</span>
       </div>
+      <EndNotes record={combat.record} />
       <Earned />
       <button type="button" className="ribbon" ref={again} onClick={reload} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>{won ? 'Play again' : 'Try again'}</button>
       <MetaButtons open={open} setOpen={setOpen} />
@@ -217,16 +234,17 @@ export function CombatHud() {
   if (combat.dead || combat.won) return <End />;
 
   const boss = combat.boss?.active && combat.boss.state !== 'die' ? combat.boss : null;
-  const zone = currentZone();
+  const over = combat.overtime; // a raised flag being fought for once more
+  const zone = over ? MAP.zones.find((q) => q.id === over.zone) : currentZone();
   const flag = zone && game.flags[zone.id];
   const { job } = world; // optional, away from the route
   const van = zone ? null : combat.escape; // all flags are up: back to the minivan
   const target = zone ?? van;
   const inside = target && playerAt(target);
-  const stuck = zone && inside && contested(zone);
-  const slowed = zone && inside && !stuck && combat.slowed === zone.id; // one or two small ones in the circle
+  const stuck = zone && inside && (over ? over.share === 0 : contested(zone));
+  const slowed = zone && inside && !stuck && (over ? over.share < 1 : combat.slowed === zone.id); // one or two small ones in the circle
   const stash = rewards.find((r) => !r.taken && playerAt(r, 3));
-  const filled = van ? van.progress : (flag ? flag.progress / flagSeconds(zone) : 0);
+  const filled = over ? 0 : van ? van.progress : (flag ? flag.progress / flagSeconds(zone) : 0);
   const hp = percent(combat.hp, stats.maxHp), xp = percent(progress.xp, xpNeed(progress.level));
   const spoken = current() ?? newestJoke();
   const talk = current('radio') ?? (spoken && lost.current === spoken.text && !spoken.joke ? { who: spoken.speaker, text: spoken.text } : line.current);
@@ -234,7 +252,7 @@ export function CombatHud() {
     <>
       {game.time - combat.hurtAt < 0.25 && <div className="hurt" />}
       <EdgeArrows target={target} job={job} partner={dads[1]} />
-      <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} slowed={slowed} boss={boss} />
+      <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} slowed={slowed} boss={boss} over={over} />
       <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} partner={dads[1]} onOpen={() => window.dispatchEvent(new Event('dad:map'))} tag={controls.device === 'pad' ? 'View' : 'M'} />
 
       <button type="button" className="hud cog" aria-label="Settings" title="Settings (Esc)" onClick={(e) => { e.currentTarget.blur(); window.dispatchEvent(new Event('dad:settings')); }}><Icon name="cog" /></button>
@@ -250,6 +268,7 @@ export function CombatHud() {
         ) : (
           <>
             <Banner />
+            {over && <OvertimeClock run={over} inside={inside} />}
             {job?.progress > 0 && (
               <div className="raise job"><div className="bar" role="img" aria-label="Side job progress"><i style={{ width: percent(job.progress, 1) }} /></div>{job.name}</div>
             )}

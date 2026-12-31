@@ -29,7 +29,7 @@ export function updateFlags(map, dt) {
     const floor = Math.max(Math.min(state.best, 2), Math.floor(state.best / (full / 3)) * (full / 3));
     state.progress = Math.min(full, Math.max(Math.min(floor, state.progress), state.progress + rate));
     state.raised = state.progress >= full;
-    if (state.raised && COMBAT && !zone.final) combat.rewardsDue++;
+    if (state.raised && COMBAT && !zone.final) { combat.rewardsDue++; combat.rewardZones.push(zone); }
   }
   updateGates();
 }

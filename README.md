@@ -12,14 +12,15 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 - **Play together.** A second player with a gamepad can take over the other dad, on the same screen.
 - **Look after each other.** The other dad moves, shoots and picks his own upgrades. When one of you goes down, the other can help him up. The run ends when both are down.
 - **Raise the flags.** Each flag is a stand of about 25 seconds in its ring, against three announced surges of dinosaurs from more sides at every later flag. A raised flag is a safe zone and lets you pick a reward. The last flag unlocks after the others and is taken from a boss.
+- **Risk overtime.** After any flag but the last, you can trade your reward for one more surge and 15 seconds in the ring. Win and you get two rewards; let a dad go down or stay out of the ring too long and you get none.
 - **Choose your target.** Shoot a bomber and it takes its pack with it, hit a caller hard enough to cut off its call, and punish a salesman who has just missed a charge.
-- **Survive the way there.** Gangs wait in the streets, and a boss sleeps on the last flag.
+- **Survive the way there.** Gangs wait in the streets, and a boss sleeps on the last flag. Charging enemies knock over dinosaurs in their way too.
 - **Beat the bosses.** Each boss changes phase as its health drops. Big attacks are marked on the ground first and leave an opening afterwards. Some of the final boss's attacks need both dads to split up or stick together.
 - **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
 - **Mix fire, ice and electricity.** Hit a chilled dinosaur with fire, for example, and it bursts into steam.
 - **Level up.** Collect bottle caps and choose one of three cards. Upgrades are few but big, about eight to ten in a run, and each card shows what it changes. Some are weapons, such as BBQ Tongs, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
 - **Get out alive.** After the last flag, run back to the minivan to win the map.
-- **Come back stronger.** Every run earns Dad Points for permanent upgrades in The Garage, and goals unlock new cards. Your progress is saved in your browser.
+- **Come back stronger.** Every run earns Dad Points for permanent upgrades in The Garage, and goals unlock new cards. Your progress is saved in your browser. The end screen shows how close you came, what hurt you most, and your time against your best.
 
 Maps: Trout Lake, Kitsilano, Downtown, Chinatown, Gastown, Granville Island and Stanley Park.
 
@@ -124,6 +125,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:meta` | Dad Points, The Garage and goals |
 | `npm run test:skills` | Dash, special moves, enemy types |
 | `npm run test:stand` | The flag stands, surges and rewards (no browser) |
+| `npm run test:overtime` | Overtime at the flags and what it pays (no browser) |
 | `npm run test:choices` | Bombers, callers and salesmen as aiming choices (no browser) |
 | `npm run test:cards` | Level-up cards and evolutions (no browser) |
 | `node scripts/coop-test.mjs` | Gamepads and two players, with made-up pads (no browser) |

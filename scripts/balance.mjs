@@ -1,5 +1,6 @@
 // Difficulty check: a simple bot plays every map at high speed and prints the results.
 // Usage: npm run balance -- [runs=10]. The bot is not a person; use the numbers for comparison only.
+// SOLO=1 plays without the second dad; OVERTIME=1 takes Overtime every time it is offered (otherwise never).
 // Runs the game's logic files directly in Node, without a browser; each dad+map is its own process.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -29,8 +30,8 @@ async function play() {
   const load = (name) => server.ssrLoadModule(`/src/${name}.js`);
   const { game } = await load('game/state');
   const { MAP } = await load('level/maps/index');
-  const { combat, DINOS, enemies, resetCombat, updateCombat } = await load('game/combat');
-  const { stats, progress, pickups, takeUpgrade, UPGRADES } = await load('game/progress');
+  const { combat, DINOS, enemies, resetCombat, updateCombat, startOvertime } = await load('game/combat');
+  const { stats, progress, pickups, choose, UPGRADES } = await load('game/progress');
   const { world, footing } = await load('game/world');
   const { gates, rewards } = await load('game/gates');
   const { resetFlags, updateFlags } = await load('game/flags');
@@ -96,19 +97,20 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
   };
   const dir = { x: 0, z: 0, lengthSq() { return this.x ** 2 + this.z ** 2; } };
   const flagTimes = [];
+  const overtime = { tried: 0, won: 0, last: null };
   let fleeUntil = 0, low = 100, stuck = 0; // stuck: frames spent against a wall while fleeing
   while (!combat.dead && !combat.won && game.time < 900) {
     if (progress.choices) {
-      takeUpgrade(progress.choices[Math.floor(Math.random() * progress.choices.length)]);
-      progress.choices = null;
-      game.choosing = false;
+      if (process.env.OVERTIME && startOvertime()) overtime.tried++;
+      else choose(progress.choices[Math.floor(Math.random() * progress.choices.length)]);
     }
     game.time += dt;
     if (gates.filter((g) => g.open).length !== opened) { opened = block(); fields = paths(); toStash = {}; }
     const near = enemies.filter((e) => e.active && e.state !== 'die' && e.state !== 'wait').map((e) => ({ e, d: Math.hypot(e.x - p.x, e.z - p.z) })).sort((a, b) => a.d - b.d);
     const safe = combat.hp < stats.maxHp * 0.5 && !near.length && MAP.zones.find((z) => game.flags[z.id].raised); // rests in a safe zone when low on health
     const stash = rewards.find((r) => !r.taken && !near.length && stashPath(r)[cell(p.x, p.z)] >= 0 && Math.hypot(r.x - p.x, r.z - p.z) < 26);
-    const zone = (partner?.self.down && { id: 'partner', x: b.x, z: b.z }) || safe || stash || (combat.escape && van) || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && fields[z.id][cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => z.final));
+    const held = combat.overtime && MAP.zones.find((z) => z.id === combat.overtime.zone);
+    const zone = held || (partner?.self.down && { id: 'partner', x: b.x, z: b.z }) || safe || stash || (combat.escape && van) || (MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && fields[z.id][cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => z.final));
     dir.x = 0; dir.z = 0;
     const close = near.filter((q) => q.d < 2.6);
     const boss = near.find((q) => q.e === combat.boss);
@@ -123,6 +125,7 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
     }
     else if (meet && Math.hypot(meet.x - p.x, meet.z - p.z) > 1) { dir.x = meet.x - p.x; dir.z = meet.z - p.z; }
     else if (dodge) { dir.x = p.x - boss.e.x; dir.z = p.z - boss.e.z; }
+    else if (held && Math.hypot(held.x - p.x, held.z - p.z) > held.r - 0.6) { dir.x = held.x - p.x; dir.z = held.z - p.z; } // stays in the ring
     else if (game.time < fleeUntil && near.length) {
       for (const q of near.slice(0, 8)) { dir.x += (p.x - q.e.x) / q.d ** 2; dir.z += (p.z - q.e.z) / q.d ** 2; }
       dir.x += (zone.x - p.x) * 0.02; dir.z += (zone.z - p.z) * 0.02;
@@ -171,11 +174,12 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
     }
     updateCombat(dt);
     updateFlags(MAP, dt);
+    if (combat.overtimeResult && combat.overtimeResult !== overtime.last) { overtime.last = combat.overtimeResult; if (overtime.last.won) overtime.won++; }
     low = Math.min(low, (combat.hp / stats.maxHp) * 100);
     if (combat.raised > flagTimes.length) flagTimes.push(Math.round(game.time));
   }
   await server.close();
-  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), escape: combat.escape ? Math.round(game.time - combat.escape.since) : '-', ...(partner && { partnerDowns: duo.downs, leadDowns: duo.leadDowns, warps: duo.warps, farPct: Math.round((duo.far / duo.frames) * 100), partnerCards: Object.values(partner.build.owned).reduce((a, c) => a + c, 0), partnerRole: partner.build.subclass }), jobs: world.done, stashes: rewards.filter((r) => r.taken).length, evolved: Object.keys(progress.owned).filter((q) => UPGRADES[q].evolution).join(' '), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
+  return { result: combat.won ? 'WON' : combat.dead ? 'died' : 'time up', minutes: +(game.time / 60).toFixed(1), escape: combat.escape ? Math.round(game.time - combat.escape.since) : '-', ...(partner && { partnerDowns: duo.downs, leadDowns: duo.leadDowns, warps: duo.warps, farPct: Math.round((duo.far / duo.frames) * 100), partnerCards: Object.values(partner.build.owned).reduce((a, c) => a + c, 0), partnerRole: partner.build.subclass }), overtime: `${overtime.won}/${overtime.tried}`, jobs: world.done, stashes: rewards.filter((r) => r.taken).length, evolved: Object.keys(progress.owned).filter((q) => UPGRADES[q].evolution).join(' '), level: progress.level, dinos: combat.kills, lowestHp: Math.round(low), flags: flagTimes.join(' '), stuckPct: Math.round((stuck / game.time / 30) * 100), hurtBy: combat.hurtBy, bossHp: combat.boss ? Math.max(0, Math.round(combat.boss.hp)) : '-' };
 }
 
 const list = [];

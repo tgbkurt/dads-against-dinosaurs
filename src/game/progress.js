@@ -78,6 +78,7 @@ export function resetProgress() {
     fire: 0, back: 0, chain: 0, freeze: 0, storm: 0, embers: 0, punchline: 0, // evolutions
     heat: 1, frost: 1, shock: 0, tackle: 0, // subclasses: burn damage, damage to chilled ones, bolts that set off fire and ice, dash that hits
   });
+  Object.assign(progress, { picks: 1, pick: 1, golden: null, second: null });
   Object.assign(progress, { level: 1, xp: 0, owned: {}, choices: null, turn: null, ...START, banished: [], locked: null, subclass: null, last: null });
   waiting.length = 0;
   if (partner) Object.assign(partner.build, { owned: {}, ...START, banished: [], locked: null, subclass: null, last: null });
@@ -160,10 +161,18 @@ export function autoPickTurn() {
   if (progress.turn === partner) { autoPick(partner); nextTurn(); }
 }
 
-export function offerRewards() {
-  progress.choices = ['aidkit', 'zapper', 'bonus'];
+// pick, picks: a won Overtime pays twice (pick 1 of 2, then 2 of 2). golden: the evolution card among the rewards.
+export function offerRewards({ cards = ['aidkit', 'zapper', 'bonus'], golden = null, pick = 1, picks = 1 } = {}) {
+  Object.assign(progress, { choices: [...cards], golden, pick, picks, second: null });
   game.choosing = true;
 }
+/** Closes the reward screen without taking anything (Overtime). */
+export const closeRewards = () => nextTurn();
+/** The evolutions this dad does not have yet, whether or not their two halves are in hand. */
+export const goldenCards = (d = lead) => Object.keys(UPGRADES).filter((id) => {
+  const { evolution, dad, max } = UPGRADES[id];
+  return evolution && (!dad || dad === d.kind) && (d.build.owned[id] ?? 0) < max && !d.build.banished.includes(id) && unlocked(id);
+});
 /** One more card outside the level-ups; the partner gets one too. */
 export function offerBonus() {
   if (partner && !coop.on) autoPick(partner);
@@ -238,6 +247,8 @@ export function choose(id) {
   if (!progress.choices?.includes(id)) return false;
   const d = chooser();
   if (d.build.locked === id) d.build.locked = null;
+  // the first of two rewards: the rest come back once this one has taken effect (combat.js)
+  if (UPGRADES[progress.choices[0]].reward && progress.pick < progress.picks) progress.second = progress.choices.filter((q) => q !== id);
   takeUpgrade(id, d);
   nextTurn();
   return true;

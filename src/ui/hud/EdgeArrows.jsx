@@ -65,7 +65,7 @@ export function EdgeArrows({ target, job, partner }) {
       const { x: px, z: pz } = game.player.position;
 
       const { surge } = combat;
-      const coming = surge && game.time < surge.at + LINGER && !game.flags[surge.zone]?.raised ? surge.sides.map((q) => heading(q.x, q.z)) : [];
+      const coming = surge && game.time < surge.at + LINGER && (surge.overtime || !game.flags[surge.zone]?.raised) ? surge.sides.map((q) => heading(q.x, q.z)) : [];
       surges.current.forEach((el, i) => {
         if (i < coming.length) place(el, coming[i], w, h);
         else el.style.display = 'none';

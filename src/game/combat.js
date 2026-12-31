@@ -8,7 +8,7 @@ import { resetSkills, untouchable, updateAbility } from './skills.js';
 import { ELITE, footing, resetWorld, updateWorld, world } from './world.js';
 import { gates, rewards, updateRewards } from './gates.js';
 import { count, finish, GOALS, meta } from './meta.js';
-import { checkLevel, drop, offerBonus, offerRewards, progress, pullAll, resetProgress, stats, updatePickups } from './progress.js';
+import { checkLevel, closeRewards, drop, goldenCards, offerBonus, offerRewards, progress, pullAll, resetProgress, stats, UPGRADES, updatePickups } from './progress.js';
 import { CAMERA } from '../config.js';
 import { settings } from './settings.js';
 import { notices, pickPrey, steerDino } from './ai/dinos.js';
@@ -75,6 +75,12 @@ export const SURGE = { warn: 2.5, gap: 0.16, grow: 1.45, rush: 9, clear: 12, sid
 export const FIRST = { from: 12, gap: 0.42 };
 // From the second flag on, one or two small dinosaurs in the ring only slow the flag instead of stopping it; in a
 // stand that has dragged on for `long` seconds, up to four.
+// Charging dinosaurs run over their own side too: each one in the lane once per charge. Never a boss; golden ones are not thrown.
+export const BOWL = { damage: 40, daze: 1, fling: 11 };
+// One more surge at a raised flag (not the last) for two rewards instead of one. The flag's safe zone waits until it is over.
+// leave: seconds with no player in the ring that lose it; more: size against the stand's last surge; golden: how often a
+// won one offers an evolution; bite: how much harder ordinary dinosaurs hit while it runs.
+export const OVERTIME = { seconds: 15, leave: 2, more: 2, bite: 2, golden: 0.1 };
 export const DRAG = { few: 2, many: 4, long: 35, rate: 0.5, small: 60 * DUO.hp }; // small: health below this; a partner scales it like the dinosaurs'
 // Aiming as a choice: three dinosaurs that pay off when the player points at them at the right moment.
 export const CHOICE = {
@@ -280,12 +286,15 @@ export const combat = Object.assign(lead.self, freshSelf(), {
   blasts: [], // explosions to draw: {x, z, r, at, kind}
   stand: {}, standing: false, surge: null, // surges still to come per flag; the announced one: {at, zone, n, of, sides}
   rewardsDue: 0, reward: null, zapUntil: 0, zapAt: 0,
+  rewardZones: [], rewardZone: null, prize: null, // the flags still to pay, the one being paid, a won Overtime's cards
+  overtime: null, overtimeResult: null, // {zone, name, at, progress, seconds, away}; {won, zone, name, why, at}
+  flagAt: {}, endedAt: null, record: null, coopUsed: false, // when each flag went up and when the run ended, in game.time
   waiting: [], waitingAt: 0, slowed: null, // dinosaurs held back by CHOICE.most; the flag a few are slowing
   pops: [], // dust where a dinosaur went down: {x, z, at, size}
   bigKill: null, hold: 0, heldAt: -1, // the last big one: {at, x, z, type, elite}; seconds the dinosaurs still hold
 });
 
-export const isSafe = (x, z) => MAP.zones.some((q) => game.flags[q.id].raised && Math.hypot(x - q.x, z - q.z) < q.r + SAFE.margin);
+export const isSafe = (x, z) => MAP.zones.some((q) => game.flags[q.id].raised && combat.overtime?.zone !== q.id && Math.hypot(x - q.x, z - q.z) < q.r + SAFE.margin);
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export function resetCombat() {
@@ -418,9 +427,71 @@ function surge(zone) {
   const first = stand.n === 1;
   const sides = first ? nearestSide(zone.x, zone.z) : pickSides(zone.x, zone.z, SURGE.sides[Math.min(stand.n, SURGE.sides.length) - 1][i]);
   const at = game.time + SURGE.warn;
+  stand.lastSides = sides.length;
   combat.surge = { at, zone: zone.id, n: i + 1, of: stand.chunks.length, sides: sides.map(([x, z]) => ({ x, z })) };
   stand.chunks[i].forEach((type, k) => combat.queue.push({ type, zone, side: sides[k % sides.length], at: at + k * (first ? FIRST.gap : SURGE.gap), from: first ? FIRST.from : undefined }));
   say(`Surge ${i + 1} of ${stand.chunks.length}: ${zone.name}`, SURGE.warn);
+}
+
+// ---- Overtime ----
+const inRing = (zone) => players().some((d) => !d.self.down && distanceTo(d, zone.x, zone.z) < zone.r);
+
+/** The flag whose reward screen is open, if it can be traded for Overtime right now; else null. */
+export function overtimeOffered() {
+  const zone = combat.rewardZone;
+  if (!zone || !progress.choices || !UPGRADES[progress.choices[0]].reward || progress.picks > 1) return null;
+  if (combat.overtime || combat.won || combat.dead || dads.some((d) => d.self.down) || !inRing(zone)) return null;
+  return zone;
+}
+
+/** Gives up the reward on the screen for one more surge. True if it started. */
+export function startOvertime() {
+  const zone = overtimeOffered();
+  if (!zone) return false;
+  combat.rewardZone = null;
+  combat.overtime = { zone: zone.id, name: zone.name, at: game.time, progress: 0, seconds: OVERTIME.seconds, away: 0 };
+  combat.overtimeResult = null;
+  closeRewards();
+  const stand = (combat.stand[zone.id] ??= { n: 1, next: 0, chunks: [['compy', 'compy', 'compy', 'compy', 'compy', 'raptor']] });
+  stand.since = game.time; // the few that only slow the flag are counted from here again
+  const last = stand.chunks.at(-1), first = stand.n === 1;
+  const sides = first ? nearestSide(zone.x, zone.z) : pickSides(zone.x, zone.z, stand.lastSides ?? SURGE.sides.at(-1)[0]);
+  const at = game.time + SURGE.warn;
+  combat.surge = { at, zone: zone.id, n: 1, of: 1, sides: sides.map(([x, z]) => ({ x, z })), overtime: true };
+  for (let k = 0; k < Math.round(last.length * OVERTIME.more); k++) {
+    combat.queue.push({ type: last[k % last.length], zone, side: sides[k % sides.length], at: at + k * (first ? FIRST.gap : SURGE.gap), from: first ? FIRST.from : undefined, overtime: true });
+  }
+  say(`Overtime at ${zone.name}!`, SURGE.warn);
+  return true;
+}
+
+function endOvertime(won, why = null) {
+  const { zone, name } = combat.overtime;
+  combat.overtime = null;
+  combat.overtimeResult = { won, zone, name, why, at: game.time };
+  if (won) {
+    const gold = Math.random() < OVERTIME.golden ? goldenCards() : [];
+    const golden = gold.length ? gold[Math.floor(Math.random() * gold.length)] : null;
+    combat.prize = { cards: ['aidkit', 'zapper', golden ?? 'bonus'], golden, picks: 2 }; // the golden card takes the extra card's place
+    say('Overtime won! Pick two rewards', 3);
+    return;
+  }
+  combat.queue = combat.queue.filter((q) => !q.overtime);
+  combat.waiting = combat.waiting.filter((q) => !q.overtime);
+  if (combat.surge?.overtime) combat.surge = null;
+  say('Overtime lost. The flag stays up', 3);
+}
+
+function updateOvertime(dt) {
+  const run = combat.overtime;
+  if (!run) return;
+  const zone = MAP.zones.find((q) => q.id === run.zone), inside = inRing(zone);
+  run.away = inside ? 0 : run.away + dt;
+  if (dads.some((d) => d.self.down)) { endOvertime(false, 'down'); return; }
+  if (run.away >= OVERTIME.leave) { endOvertime(false, 'left'); return; }
+  run.share = flow(zone); // 1, DRAG.rate or 0: the clock stops and slows like the flag
+  if (inside) run.progress = Math.min(run.seconds, run.progress + dt * run.share);
+  if (run.progress >= run.seconds) endOvertime(true);
 }
 
 // everyone who is up and on the way counts, however far: they all end up at the dads
@@ -460,7 +531,7 @@ function trickle(px, pz, chasing) {
   const { escape } = combat;
   const left = 1 - TRICKLE.perFlag * (combat.raised / Math.max(1, MAP.zones.length - 1));
   combat.trickleAt = game.time + (escape ? ESCAPE.every : TRICKLE.every / left);
-  if (combat.queue.length || combat.standing || chasing > (escape ? ESCAPE.most : CAP - 8)) return;
+  if (combat.queue.length || combat.standing || combat.overtime || chasing > (escape ? ESCAPE.most : CAP - 8)) return;
   const size = escape ? ESCAPE.pack : Math.round(DUO.more * Math.min(TRICKLE.maxPack, TRICKLE.pack + combat.raised + Math.floor(game.time / TRICKLE.growEvery)));
   const sides = escape ? 2 : combat.raised < 2 ? combat.raised + 1 : 2 + Math.floor(Math.random() * 2);
   spawnPack(px, pz, size, sides);
@@ -480,14 +551,19 @@ export function spawnPack(px, pz, size, count = 1) {
   }
 }
 
-const over = (won) => finish({ won, map: MAP.id, kills: combat.kills, flags: combat.raised, jobs: world.done, stashes: rewards.filter((r) => r.taken).length });
+const over = (won) => {
+  combat.endedAt = game.time; // the clock goes on behind the end screen; this is the run's time
+  finish({ won, map: MAP.id, kills: combat.kills, flags: combat.raised, jobs: world.done, stashes: rewards.filter((r) => r.taken).length,
+    time: game.time, flagTimes: MAP.zones.map((q) => combat.flagAt[q.id] ?? 0), mode: combat.coopUsed ? 'coop' : partner ? 'partner' : 'alone' });
+  combat.record = meta.record; // {time, best, ...} after a win (meta.js), else null
+};
 
 // A short immunity after a hit, so that health does not melt away inside a pack.
 const GRACE = 0.5;
 export function hurt(amount, type, d = lead) {
   const { self, stats, skills, body: { position } } = d;
   if (self.down || combat.dead || combat.won || untouchable(d) || game.time - self.hurtAt < GRACE) return;
-  amount *= stats.armor * (DINOS[type] && !DINOS[type].boss ? 1 + PRESSURE.perFlag * combat.raised : 1);
+  amount *= stats.armor * (DINOS[type] && !DINOS[type].boss ? (1 + PRESSURE.perFlag * combat.raised) * (combat.overtime ? OVERTIME.bite : 1) : 1);
   self.hp = Math.max(0, self.hp - amount);
   self.hurtAt = game.time;
   self.hurtBy[type] = (self.hurtBy[type] ?? 0) + amount; // read by the balance script
@@ -671,7 +747,11 @@ function rewards_(d) {
   if (combat.reward === 'zapper') combat.zapUntil = game.time + ZAPPER.seconds;
   if (combat.reward === 'bonus') offerBonus();
   combat.reward = null;
-  if (combat.rewardsDue > 0 && !progress.choices) { combat.rewardsDue--; offerRewards(); }
+  if (!progress.choices) {
+    if (progress.second) offerRewards({ cards: progress.second, golden: progress.golden, pick: 2, picks: 2 }); // the other pick of a won Overtime
+    else if (combat.prize) { offerRewards(combat.prize); combat.prize = null; }
+    else if (combat.rewardsDue > 0) { combat.rewardsDue--; combat.rewardZone = combat.rewardZones.shift() ?? null; offerRewards(); }
+  }
   const from = d.self.down ? dads.find((q) => !q.self.down) : d; // it goes on with the other dad
   if (game.time >= combat.zapUntil || game.time < combat.zapAt || !from) return;
   const { x, z } = from.body.position;
@@ -729,6 +809,7 @@ function charge(e, dt) {
   e.speed = CHARGE.speed;
   move(e, Math.sin(e.facing) * CHARGE.speed * dt, Math.cos(e.facing) * CHARGE.speed * dt);
   for (const d of dads) if (!e.struck && !d.self.down && distanceTo(d, e.x, e.z) < CHARGE.width + HITBOX) { e.struck = true; hurt(CHARGE.damage, e.type, d); }
+  bowl(e, CHARGE.width, (e.swept ??= new Set()));
   const stopped = Math.hypot(e.x - x, e.z - z) < CHARGE.speed * dt * 0.3;
   if (stopped || running > CHARGE.time) {
     e.state = 'chase';
@@ -827,7 +908,7 @@ function updateEnemy(e, dt) {
     return;
   }
   if (e.type === 'pachy' && fighting && game.time >= e.next && dist > CHARGE.from && dist < CHARGE.to && clear(walk, 1, e.x, e.z, px, pz)) {
-    e.state = 'charge'; e.t = 0; e.struck = false; e.speed = 0; e.facing = toPlayer;
+    e.state = 'charge'; e.t = 0; e.struck = false; e.speed = 0; e.facing = toPlayer; e.swept = new Set();
     warn(e, CHARGE.wind + CHARGE.time * 0.6, { angle: toPlayer, len: CHARGE.speed * CHARGE.time, width: CHARGE.width, full: CHARGE.wind });
     return;
   }
@@ -975,7 +1056,26 @@ function shoot(d, dt) {
   }
 }
 
-setupBosses({ combat, dads, DINOS, HITBOX, hurt, say, move, openGround, clearShot: (e, d) => clear(wall, 0, e.x, e.z, d.body.position.x, d.body.position.z) });
+/** A charge runs over the charger's own side: hurt, thrown out of the lane and dazed. The knockouts count for the player. */
+export function bowl(charger, width, swept) {
+  if (combat.dead || combat.won) return;
+  const sin = Math.sin(charger.facing), cos = Math.cos(charger.facing);
+  for (const e of enemies) {
+    if (!e.active || e === charger || e.state === 'die' || swept.has(e) || DINOS[e.type].boss) continue;
+    const x = e.x - charger.x, z = e.z - charger.z;
+    if (Math.hypot(x, z) >= width + DINOS[e.type].radius) continue;
+    swept.add(e);
+    as(lead, () => hit(e, BOWL.damage));
+    if (!e.elite) { // out to whichever side of the lane it was on
+      const side = x * cos - z * sin >= 0 ? 1 : -1;
+      e.pushX = cos * side * BOWL.fling;
+      e.pushZ = -sin * side * BOWL.fling;
+    }
+    if (e.state !== 'die') stun(e, BOWL.daze);
+  }
+}
+
+setupBosses({ bowl, combat, dads, DINOS, HITBOX, hurt, say, move, openGround, clearShot: (e, d) => clear(wall, 0, e.x, e.z, d.body.position.x, d.body.position.z) });
 
 const JOKES = [
   "You're not extinct. You're just past your bedtime.",
@@ -1049,6 +1149,7 @@ function collect(kind, value, who) {
 export function updateCombat(dt) {
   if (combat.hold > 0) { combat.hold -= dt; return; }
   if (!COMBAT || game.paused) return;
+  if (coop.on) combat.coopUsed = true;
   const { x: px, z: pz } = viewCentre(); // where the fight is seen from: packs come in around it
   fieldAge -= dt;
   if (fieldAge <= 0) { fieldAge = 0.3; buildField(dads.filter((d) => !d.self.down || combat.dead).map((d) => d.body.position), field); }
@@ -1056,12 +1157,14 @@ export function updateCombat(dt) {
   if (meta.fresh.length > combat.goals) say(`Goal reached: ${GOALS[meta.fresh[combat.goals++]].name}! New card unlocked`, 4);
 
   if (!combat.dead) {
+    updateOvertime(dt); // before the dads get each other up: one who is down ends it
     for (const { self, stats } of dads) if (stats.maxHp > self.maxHp) { if (!self.down) self.hp += stats.maxHp - self.maxHp; self.maxHp = stats.maxHp; }
     updateDown(dt);
     const raised = MAP.zones.filter((q) => game.flags[q.id].raised).length;
     if (raised > combat.raised) { // new flag: all caps on the ground fly to the dad
       for (const d of players()) d.build.rerolls += raised - combat.raised;
       combat.raised = raised;
+      for (const q of MAP.zones) if (game.flags[q.id].raised) combat.flagAt[q.id] ??= game.time;
       pullAll();
       for (const d of dads) if (d.self.down) getUp(d);
       if (raised < MAP.zones.length) say('Safe zone! Rest here to heal.', 3);

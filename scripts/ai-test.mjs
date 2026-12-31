@@ -248,6 +248,37 @@ try {
     check(`${map}: the small ones make room on the marks`, on < small * (map === 'granville' ? 0.3 : 0.45), `${Math.round((100 * on) / small)}% of them stand on one`);
   }
 
+  // ---- Overtime: the second dad holds the ring, also while the other one steps out of it for a moment ----
+  for (const map of ['trout-lake', 'downtown', 'granville']) {
+    const g = await start(map), zone = g.MAP.zones.find((q) => !q.final);
+    g.raise(zone.id);
+    for (const gate of g.gates) gate.open = true;
+    g.refreshGrid();
+    g.putBoth(zone.x, zone.z);
+    g.run(3);
+    g.combat.overtime = { zone: zone.id, name: zone.name, at: g.game.time, progress: 0, seconds: 1e9, away: 0 };
+    for (let i = 0; i < 10; i++) g.spawn(i % 3 ? 'compy' : 'raptor', ...g.openSpot(zone.x + Math.sin(i) * 12, zone.z + Math.cos(i) * 12));
+    let frames = 0, inside = 0, sat = 0, reached = 0, lost = null;
+    const from = g.game.time, inRing = (x, z) => Math.hypot(x - zone.x, z - zone.z) < zone.r;
+    g.run(30, () => {
+      g.heal();
+      g.combat.queue.length = 0;
+      frames++;
+      const p = g.partner.body.position;
+      if (inRing(p.x, p.z)) inside++;
+      for (const e of g.enemies) if (e.active && e.state !== 'die') { if (inRing(e.x, e.z)) sat++; if (e.state === 'attack') reached++; }
+      lost ??= g.combat.overtimeResult?.why ?? null;
+    }, () => { // walks about in the ring, and every eight seconds steps out of it for a moment
+      const t = (g.game.time - from) % 8, p = g.lead.body.position, dx = p.x - zone.x, dz = p.z - zone.z, d = Math.hypot(dx, dz) || 1;
+      if (t > 7 && d < zone.r + 1.5) return [dx / d, dz / d];
+      if (d > zone.r - 1) return [-dx / d, -dz / d];
+      return [Math.sin(g.game.time), Math.cos(g.game.time)];
+    });
+    check(`${map}: second dad holds the ring in Overtime`, inside > frames * 0.95 && !lost, `in it ${Math.round((100 * inside) / frames)}% of the time${lost ? `, lost: ${lost}` : ''}`);
+    check(`${map}: the dinosaurs go into the ring after the dads`, sat > 0 && reached > 0, `${(sat / frames).toFixed(1)} in it per frame`);
+    g.combat.overtime = null;
+  }
+
   // ---- the second dad ----
   {
     const g = await start('trout-lake');

@@ -204,6 +204,18 @@ for (const end of ['dead', 'won']) {
   check(`none of them goes on once ${end}`, ['alarm', 'fire', 'patch'].every((slot) => !engine.audio.loops[slot]));
 }
 
+// Overtime: its surge is warned, and the end is heard whether it was won or lost, also with the cards open
+combat.dead = combat.won = false; world.job = null; combat.strikes = []; enemies.length = 0; tick(3);
+let n = count('surge');
+combat.surge = { at: game.time + 2.5, zone: zone, n: 1, of: 1, sides: [{ x: x + 20, z }], overtime: true }; tick(); tick();
+check('Overtime starts with the surge warning', count('surge') - n === 1);
+for (const [won, name] of [[true, 'flag_won'], [false, 'ui_locked']]) {
+  tick(3); n = count(name); game.paused = won; // a win opens the reward cards at once
+  combat.overtimeResult = { won, zone, name: 'Dock', why: won ? null : 'left', at: game.time }; tick(); tick(); tick();
+  check(`Overtime ${won ? 'won' : 'lost'} is heard once`, count(name) - n === 1, `${count(name) - n}`);
+}
+game.paused = false;
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

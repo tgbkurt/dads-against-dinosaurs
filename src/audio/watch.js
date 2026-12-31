@@ -38,7 +38,7 @@ const before = new Map(); // dinosaur -> what it was doing in the last frame
 const seenBlasts = new WeakSet(), seenGlobs = new WeakSet(), seenArcs = new WeakSet(), seenWarnings = new WeakSet();
 const was = {
   gates: new Set(), stashes: 0, volley: -1, hurt: -10, dead: false, won: false, grill: 0, joke: 0, dash: -10, ability: -10, cooler: null, boss: null,
-  flags: {}, waves: 0, escape: null, job: null, done: 0, xp: 0, level: 1, choices: null, locked: null, owned: 0, menu: false,
+  flags: {}, waves: 0, overtime: null, escape: null, job: null, done: 0, xp: 0, level: 1, choices: null, locked: null, owned: 0, menu: false,
   x: null, z: null, walked: 0, shots: 0, caps: 0, capAt: 0, chirpAt: 0, stepAt: 0, ropeAt: 0, alarmAt: 0, beatAt: 0, inVan: false, atLocked: false, sandwiches: [],
 };
 const later = []; // sounds waiting for their moment in game time: {at, name, options}
@@ -252,7 +252,7 @@ function watchFlags() {
   if (combat.won && !was.won) { was.won = true; play('van_door'); after(0.35, 'van_door', { rate: 1.1 }); after(0.7, 'level_up', { rate: 0.8 }); after(1.1, 'van_horn'); after(1.4, 'van_horn'); }
 }
 
-// These two must be heard even while the reward cards, which open with a won flag, have the game paused.
+// These must be heard even while the reward cards, which open with a won flag or Overtime, have the game paused.
 function watchStand() {
   for (const zone of MAP?.zones ?? []) {
     const { raised } = game.flags[zone.id], b = (was.flags[zone.id] ??= { progress: 0, raised: false });
@@ -264,7 +264,10 @@ function watchStand() {
     const last = surge.n === surge.of, side = surge.sides[0];
     play('surge', { pan: side ? from(side.x, side.z).pan : 0, level: last ? 1 : 0.7, rate: last ? 0.88 : 1 });
   }
-  was.surge = surge;
+  was.surge = surge; // Overtime's one surge is warned the same way, closer and lower like a last one
+  const result = combat.overtimeResult; // how Overtime ended: the fanfare again, or the sound of a lost side job
+  if (result && result !== was.overtime) play(result.won ? 'flag_won' : 'ui_locked', result.won ? {} : { rate: 0.7 });
+  was.overtime = result;
 }
 
 // The three worth aiming at. The call is heard as long as it lasts and stops the moment it does not.

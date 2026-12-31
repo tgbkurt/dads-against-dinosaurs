@@ -1,6 +1,7 @@
 // How the second dad thinks while nobody plays him. The rules in words are in docs/ai-behaviour.md.
 // He only answers with what a player could press: a direction, dash and ability. A second player replaces this file's answer.
 import { PLAYER } from '../../config.js';
+import { MAP } from '../../level/maps/index.js';
 import { BOSSES } from '../bosses.js';
 import { DASH } from '../skills.js';
 import { game } from '../state.js';
@@ -89,6 +90,9 @@ function meeting(self, meet) {
 }
 
 // ---- his place ----
+/** The ring he stays in: during Overtime that one, even while the other dad steps out of it, else the one the other dad is in. */
+const ringOf = (lx, lz) => (combat.overtime && MAP.zones.find((q) => q.id === combat.overtime.zone)) || flagAt(lx, lz);
+
 function place(self, lead, down) {
   const { x: lx, z: lz } = lead.position;
   if (down) return { x: lx, z: lz };
@@ -113,7 +117,7 @@ function place(self, lead, down) {
   for (const s of [mind.side, -mind.side]) spot(0.2, s * BUDDY.side);
   spot(-BUDDY.behind, 0); spot(-1.3, mind.side * 1.3); spot(0, mind.side * 1.1);
 
-  const ring = flagAt(lx, lz); // both stand inside the ring
+  const ring = ringOf(lx, lz); // both stand inside the ring
   for (const s of spots) {
     if (ring) {
       const d = Math.hypot(s[0] - ring.x, s[1] - ring.z), most = ring.r - 0.5;
@@ -237,7 +241,7 @@ export function thinkBuddy(self, lead) {
     if (push > 0.15) {
       const mx = intent.x * 0.6 + ax / push, mz = intent.z * 0.6 + az / push, d = Math.hypot(mx, mz) || 1;
       const tx = x + (mx / d) * 0.9, tz = z + (mz / d) * 0.9;
-      const ring = flagAt(lx, lz), stays = !ring || Math.hypot(tx - ring.x, tz - ring.z) < ring.r - 0.2;
+      const ring = ringOf(lx, lz), stays = !ring || Math.hypot(tx - ring.x, tz - ring.z) < ring.r - 0.2;
       if (canStand(tx, tz) && !marked(tx, tz) && stays && Math.hypot(tx - lx, tz - lz) < (lead.down ? REVIVE.radius - 0.4 : BUDDY.leash)) { go(mx, mz); intent.why = 'elbow'; mind.resting = false; }
     }
   }

@@ -117,7 +117,7 @@ function updateJob(dt, px, pz) {
   if (!job) {
     if (game.time < world.nextJob) return;
     // not in the middle of a wave or a boss fight
-    if (combat.queue.length || (combat.boss?.active && combat.boss.state !== 'die')) world.nextJob = game.time + 3;
+    if (combat.queue.length || combat.overtime || (combat.boss?.active && combat.boss.state !== 'die')) world.nextJob = game.time + 3;
     else if (!startJob(px, pz)) world.nextJob = game.time + 2;
     return;
   }
@@ -130,7 +130,7 @@ function updateJob(dt, px, pz) {
   }
   const who = nearestPlayer(job.x, job.z);
   if (!who.self.down && distanceTo(who, job.x, job.z) < job.r) job.progress += dt / job.seconds;
-  if (job.pack && game.time >= job.packAt) { job.packAt = game.time + 12; spawnPack(px, pz, job.pack); }
+  if (job.pack && !combat.overtime && game.time >= job.packAt) { job.packAt = game.time + 12; spawnPack(px, pz, job.pack); }
   if (job.progress >= 1) { reward(job); over(); } else if (game.time > job.until) { say('Too late for that job', 2); over(); }
 }
 

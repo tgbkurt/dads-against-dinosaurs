@@ -97,7 +97,9 @@ export function updatePads(list, dt) {
       if (coop.on && ownCards() && p !== (turnOfTwo() ? other : one)) continue;
       const hit = pressed(p);
       const dir = hit[UP] ? 'up' : hit[DOWN] ? 'down' : hit[LEFT] ? 'left' : hit[RIGHT] ? 'right' : null;
-      menuPad({ dir, stick: p.move, ok: hit[A], back: hit[B], start: hit[START], view: hit[VIEW] }, dt, p.index);
+      // Overtime is player one's to call, though either pad may pick the flag's reward
+      const notHis = coop.on && p !== one && globalThis.document?.querySelector('.overtime.pad-focus');
+      menuPad({ dir, stick: p.move, ok: hit[A] && !notHis, back: hit[B], start: hit[START], view: hit[VIEW] }, dt, p.index);
     }
     Object.assign(controls.stick, { x: 0, y: 0 });
     if (other) partner.input.move.set(0, 0, 0);

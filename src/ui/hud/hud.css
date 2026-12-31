@@ -280,6 +280,10 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .ribbon::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fire); transform: skewX(-14deg); box-shadow: 0 4px 0 var(--brown); }
 .ribbon:hover::before, .ribbon:focus-visible::before { background: var(--gold); }
 .end a, .plan a { color: var(--gold); }
+.end .close { padding: 2px 22px; font: 400 30px/40px var(--title); letter-spacing: 1px; text-transform: uppercase; background: var(--cream); color: var(--ink); box-shadow: 0 4px 0 var(--fire); transform: skewX(-8deg); }
+.end .notes { display: grid; justify-items: center; gap: 2px; margin-bottom: 8px; font: 700 19px/24px var(--text); }
+.end .notes b { color: var(--gold); }
+.end .notes .record { font-size: 22px; }
 .end a { padding: 12px; }
 
 .settings { position: fixed; inset: 0; z-index: 30; box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 20px; padding: 16px; background: rgba(16, 8, 5, .94); color: var(--cream); font: 700 20px/25px var(--text); }
@@ -472,3 +476,75 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
 @media (max-height: 460px) and (orientation: landscape) { .loading { gap: 6px; padding-top: 9vh; } .loading h1 { font-size: 44px; line-height: 50px; } .loading .tip { max-width: 46vw; margin-top: 2px; } .select .both { display: none; } .end img { display: none; } .meta .purse { font-size: 17px; line-height: 22px; } .branches, .goals { zoom: .74; } .select .metalinks { right: 14px; top: 10px; gap: 6px; } .metalinks button { padding: 0 10px; font-size: 15px; line-height: 28px; } .meta h2 { font-size: 36px; line-height: 42px; } .select .logo { display: none; } .dads .view { height: 170px; } .dads .view img { object-fit: cover; object-position: top; } .settings { gap: 8px; } .settings h2 { font-size: 36px; line-height: 42px; } .settings p { margin-bottom: 8px; } .settings dl { grid-template-columns: repeat(6, auto); font-size: 15px; } .levelup .sub, .levelup .help { display: none; } .levelup h2 { font-size: 34px; line-height: 40px; } .levelup .cards { margin-top: 8px; } .reroll { position: absolute; right: 16px; top: 6px; margin: 0; padding: 0 24px; font-size: 20px; line-height: 36px; } .reroll kbd { display: none; } }
 @media (max-height: 640px) and (orientation: landscape) { .levelup .won { width: 34px; height: 36px; } .levelup .poster.prize { height: 320px; } .levelup .poster.prize .art { height: 160px; } }
 @media (prefers-reduced-motion: reduce) { .banner, .banner.order, .tip, .radio, .health.low .bar.hp, .edge.surge svg { animation: none; } .loading .bar.busy i, .loading .tip, .boss.open .name span, .call b, .partner.down::before, .edge.mate.down { animation: none; } }
+
+/* the end screen says more now: on a low window the portrait, the headline and the gaps give way (after the rules above) */
+@media (max-height: 860px) and (orientation: landscape) {
+  .end { gap: 4px; padding: 8px 16px; }
+  .end img { width: 112px; height: 112px; }
+  .end h2 { font-size: 52px; line-height: 60px; }
+  .end .score { margin: 0 0 2px; }
+  .end .earned { gap: 0; margin-bottom: 4px; }
+  .end .earned p b { font-size: 30px; line-height: 34px; }
+  .end .notes { margin-bottom: 2px; }
+  .end a { padding: 4px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .end { gap: 4px; padding: 10px 12px; }
+  .end img { width: 104px; height: 104px; }
+  .end .score { margin: 2px 0 4px; gap: 0 24px; }
+  .end .close { font-size: 22px; line-height: 30px; padding: 2px 12px; margin: 0; text-align: center; }
+  .end .notes { font-size: 17px; line-height: 21px; }
+  .end .earned { gap: 0; margin-bottom: 4px; }
+  .end a { padding: 4px; }
+}
+
+/* Overtime: the fourth button under a flag's reward, the golden card, the ring clock */
+.levelup .extra { flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 24px; max-width: 760px; }
+.levelup .overtime { flex: none; }
+.levelup .overtime kbd { margin-left: 14px; padding: 0 9px; font: inherit; font-size: 20px; background: var(--ink); color: var(--gold); }
+.levelup .extra p { margin: 0; text-align: left; font: 600 18px/22px var(--text); color: var(--cream); }
+.levelup .extra p b { display: block; color: var(--gold); text-transform: uppercase; }
+.levelup .extra i { color: #6fe3ff; }
+.levelup .poster.prize.golden { background: linear-gradient(#ffe9a8, var(--gold) 55%, #ffa234); color: var(--ink); border-color: #fff3c4; box-shadow: 0 0 44px rgba(255, 214, 90, .85); }
+.levelup .poster.prize.golden b { color: var(--ink); }
+.levelup .poster.prize.golden small { background: var(--ink); color: var(--gold); }
+
+.banner.overtime-news.lost { color: #ff8a70; }
+.overclock { display: flex; align-items: center; gap: 14px; padding: 6px 18px 6px 8px; background: rgba(22, 11, 8, .88); border: 3px solid var(--gold); }
+.overclock svg { width: 92px; height: 92px; }
+.overclock circle { fill: none; stroke: rgba(255, 240, 200, .18); stroke-width: 12; }
+.overclock circle.done { stroke: var(--gold); }
+.overclock text { fill: var(--cream); font: 400 36px var(--title); text-anchor: middle; dominant-baseline: middle; }
+.overclock div { display: flex; flex-direction: column; text-align: left; text-transform: uppercase; }
+.overclock div b { font: 400 32px/36px var(--title); letter-spacing: 1px; }
+.overclock div span { font: 800 16px/19px var(--text); color: var(--cream); }
+.overclock div em { font: 800 18px/22px var(--text); font-style: normal; color: var(--gold); }
+.overclock.slowed circle.done { stroke: #c98a2e; }
+.overclock.slowed em { color: #ffa234 !important; }
+.overclock.stuck, .overclock.out { border-color: #ff5a3c; }
+.overclock.stuck em, .overclock.out em { color: #ff8a70 !important; }
+
+@media (max-height: 860px) and (orientation: landscape) {
+  .levelup .extra { margin-top: 10px; }
+  .levelup.offer h2 { font-size: 54px; line-height: 60px; }
+  .levelup.offer .cards { margin-top: 14px; }
+}
+@media (max-height: 640px) and (orientation: landscape) {
+  .levelup.offer h2 { font-size: 38px; line-height: 44px; }
+  .levelup.offer .won { display: none; }
+  .levelup.offer .cards { margin-top: 8px; }
+  .levelup.offer .poster.prize { height: 250px; }
+  .levelup.offer .poster.prize .art { height: 90px; }
+  .levelup.offer .poster.prize .art .icon { width: 76px; height: 76px; }
+  .levelup .extra { margin-top: 6px; }
+  .levelup .extra p { font-size: 15px; line-height: 17px; }
+  .overclock svg { width: 62px; height: 62px; }
+  .overclock div b { font-size: 24px; line-height: 27px; }
+  .overclock div span { display: none; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .levelup .extra { flex-direction: column; gap: 6px; margin-top: 12px; max-width: 340px; }
+  .levelup .extra p { text-align: center; font-size: 15px; line-height: 18px; }
+  .levelup .overtime kbd { display: none; }
+}
+.levelup.reward.twice .sub { display: block; }

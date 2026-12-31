@@ -87,18 +87,23 @@ export function Flag({ zone }) {
     was.last = t;
     if (s.raised && !was.raised) Object.assign(was, { at: was.raised === false ? t : -99, from: refs.cloth.current.position.y });
     was.raised = s.raised;
-    const k = s.progress / flagSeconds(zone);
-    const inside = !s.raised && !s.locked && players().some((d) => !d.self.down && distanceTo(d, zone.x, zone.z) < zone.r);
-    const stuck = inside && contested(zone);
+    // Overtime: the flag is up but not safe, and the ring is its clock (combat.js)
+    const run = combat.overtime?.zone === zone.id ? combat.overtime : null;
+    const k = run ? run.progress / run.seconds : s.progress / flagSeconds(zone);
+    const inside = (!!run || (!s.raised && !s.locked)) && players().some((d) => !d.self.down && distanceTo(d, zone.x, zone.z) < zone.r);
+    const share = run?.share ?? 1; // 1, slowed or 0
+    const stuck = inside && (run ? share === 0 : contested(zone));
+    const safe = s.raised && !run;
 
     const guarded = COMBAT && zone.final && !s.raised && enemies.some((e) => e.type === BOSS && e.active && e.state !== 'die');
 
     const u = made.ring.uniforms;
     u.time.value = t;
     u.r.value = zone.r;
-    u.k.value = s.raised ? 0 : k;
-    for (const [name, on] of [['filling', inside && !stuck], ['blocked', stuck], ['safe', s.raised], ['locked', s.locked], ['guarded', guarded]]) u[name].value = ease(u[name].value, on ? 1 : 0, dt, 9);
-    u.color.value.lerp(s.raised ? ZONE.safe : s.locked ? ZONE.locked : ZONE.open, 1 - Math.exp(-dt * 6));
+    u.k.value = safe ? 0 : k;
+    const blocked = run && inside ? 1 - share : stuck ? 1 : 0; // a slowed Overtime shows half the stripes
+    for (const [name, on] of [['filling', inside && !stuck], ['blocked', blocked], ['safe', safe], ['locked', s.locked], ['guarded', guarded], ['hold', !!run], ['away', !!run && !inside]]) u[name].value = ease(u[name].value, Number(on), dt, 9);
+    u.color.value.lerp(safe ? ZONE.safe : s.locked ? ZONE.locked : ZONE.open, 1 - Math.exp(-dt * 6));
 
     // the flag follows the gauge half way up, then goes to the top in one pull
     const since = t - was.at, hoist = Math.min(1, since / HOIST);
@@ -120,7 +125,7 @@ export function Flag({ zone }) {
     curtain.current.scale.y = 0.8 + 0.7 * u.filling.value + 3.5 * Math.max(0, 1 - since / 0.9);
 
     const blink = Math.sin(t * (stuck ? 16 : 3 + 9 * k)) > 0;
-    made.lamp.color.copy(s.raised ? green : s.locked ? off : blink || (!inside && Math.sin(t * 2) > 0.6) ? (stuck ? red : gold) : off);
+    made.lamp.color.copy(safe ? green : s.locked ? off : blink || (!inside && Math.sin(t * 2) > 0.6) ? (stuck ? red : gold) : off);
   });
 
   return (

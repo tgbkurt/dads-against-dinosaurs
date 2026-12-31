@@ -98,6 +98,6 @@ What he does, most important first:
 - **Dash:** to get out of a red mark, or to catch up when he is more than 7 m behind.
 - **Ability:** Alex uses the Leaf Blower when about four dinosaurs are close, bombers and pachys count double. Murat throws the Ice Cooler when it catches at least five. Both also use it when a boss is close.
 - **Keeping up:** he walks 12 to 30% faster when he falls behind. Around corners and through gaps he follows the player's own footsteps. If he is still lost, he is put back next to the player.
-- **Flags:** he stands inside the ring too. Only the player raises flags, opens stashes, does side jobs and picks things up.
+- **Flags:** he stands inside the ring too. During Overtime he holds that ring even when the player steps out for a moment. Only the player raises flags, opens stashes, does side jobs and picks things up.
 - **Escape:** he runs beside the player and turns his gun to whoever is after them, also backwards while he runs.
 - **Cards:** at every level-up he draws three cards like the player and takes one himself. He likes damage, faster shots and health, gets one extra weapon early, and works towards evolutions. At level 5 he takes Grill Master (Alex) or Ice Fisher (Murat).

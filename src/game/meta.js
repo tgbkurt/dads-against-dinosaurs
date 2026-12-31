@@ -11,6 +11,9 @@ export const meta = {
   done: [], // goals reached
   fresh: [], // goals reached in this run
   earned: null, // once a run is over: {total, lines: [[text, points], ...]}
+  // fastest wins: 'map.mode' to 'seconds-flag-flag-...' (mode: alone, partner, coop; flags in the map's order)
+  best: {},
+  record: null, // after a win: {time, flags, best, bestFlags, behind, isNew}; best is the one before this run
 };
 
 export const BRANCHES = { body: 'The Dad', gun: 'The Gun', gear: 'The Garage Shelf' };
@@ -55,11 +58,12 @@ function load() {
     for (const id in meta.counts) meta.counts[id] = whole(saved.counts?.[id]);
     if (Array.isArray(saved.maps)) meta.maps = saved.maps.filter((m) => typeof m === 'string');
     if (Array.isArray(saved.done)) meta.done = saved.done.filter((id) => GOALS[id]);
+    for (const [k, v] of Object.entries(saved.best ?? {})) if (/^\d+(-\d+)*$/.test(v)) meta.best[k] = v;
   } catch { /* a damaged save: start fresh */ }
 }
 function save() {
-  const { points, tree, counts, maps, done } = meta;
-  const text = JSON.stringify({ points, tree, counts, maps, done, at: Date.now() });
+  const { points, tree, counts, maps, done, best } = meta;
+  const text = JSON.stringify({ points, tree, counts, maps, done, best, at: Date.now() });
   try { document.cookie = `${KEY}=${encodeURIComponent(text)}; max-age=34560000; path=/; samesite=strict`; } catch { /* it still counts for this page */ }
   try { localStorage.setItem(KEY, text); } catch { /* the cookie has it */ }
 }
@@ -92,6 +96,29 @@ export function applyTree(stats, progress) {
   for (const id in meta.tree) for (let i = 0; i < level(id); i++) TREE[id].apply(stats, progress);
 }
 
+/** The cheapest upgrade that can be bought next: {id, name, cost, missing}; missing is 0 if he can afford it. */
+export function nextUpgrade() {
+  const open = Object.keys(TREE).filter((id) => price(id) !== null && Object.entries(TREE[id].needs ?? {}).every(([q, n]) => level(q) >= n));
+  if (!open.length) return null;
+  const id = open.reduce((a, b) => (price(b) < price(a) ? b : a));
+  return { id, name: TREE[id].name, cost: price(id), missing: Math.max(0, price(id) - meta.points) };
+}
+
+// ---- best times ----
+/** The fastest win on a map in one mode: {time, flags} in whole seconds, or null. */
+export function bestTime(map, mode) {
+  const saved = meta.best[`${map}.${mode}`];
+  if (!saved) return null;
+  const [time, ...flags] = saved.split('-').map(Number);
+  return { time, flags };
+}
+function record(map, mode, seconds, flagTimes) {
+  const before = bestTime(map, mode), time = Math.round(seconds), flags = flagTimes.map((t) => Math.round(t));
+  const isNew = !before || time < before.time;
+  if (isNew) meta.best[`${map}.${mode}`] = [time, ...flags].join('-');
+  meta.record = { time, flags, best: before?.time ?? null, bestFlags: before?.flags ?? null, behind: before ? Math.max(0, time - before.time) : 0, isNew };
+}
+
 // ---- goals ----
 export const reached = (id) => meta.done.includes(id);
 export const goalProgress = (id) => (reached(id) ? GOALS[id].count : Math.min(GOALS[id].count, meta.counts[GOALS[id].of]));
@@ -111,9 +138,10 @@ export function count(what, n = 1) {
 }
 
 /** A run is over: turns it into Dad Points, once. */
-export function finish({ won, map, kills, flags, jobs, stashes }) {
+export function finish({ won, map, kills, flags, jobs, stashes, time, flagTimes = [], mode = 'alone' }) {
   if (meta.earned) return;
   if (won) {
+    if (time !== undefined) record(map, mode, time, flagTimes);
     if (!meta.maps.includes(map)) { meta.maps.push(map); if (TOUR.includes(map)) count('tour'); }
     count('home');
   }
