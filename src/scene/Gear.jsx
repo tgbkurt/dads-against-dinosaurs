@@ -1,14 +1,13 @@
 // Draws the target and range marks, pickups and extra weapons. The logic lives in game/combat.js and game/progress.js.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, DINOS, REACH } from '../game/combat.js';
 import { coop, dads, partner } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { MAX_PICKUPS, pickups } from '../game/progress.js';
+import { painted, part, preload, useBaked } from './models.js';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
@@ -102,49 +101,13 @@ function placePickup(p) {
   dummy.scale.setScalar(size * Math.min(1, (game.time - p.born) * 5));
 }
 
-// The hand-made models come in several materials. Their colours are written into the vertices, so that each model (or each arm
-// of the tongs) is one instanced mesh and one draw.
-function bake(scene, pick = () => true) {
-  const parts = [];
-  scene.updateMatrixWorld(true);
-  scene.traverse((o) => {
-    if (!o.isMesh || !pick(o)) return;
-    const from = o.geometry, out = new THREE.BufferGeometry(), count = from.attributes.position.count;
-    for (const name of ['position', 'normal']) {
-      const a = from.attributes[name], values = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) values.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); // also reads packed numbers
-      out.setAttribute(name, new THREE.BufferAttribute(values, 3));
-    }
-    const colour = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) o.material.color.toArray(colour, i * 3);
-    out.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-    out.setIndex(from.index ? Array.from(from.index.array) : Array.from({ length: count }, (_, i) => i));
-    out.applyMatrix4(o.matrixWorld);
-    parts.push(out);
-  });
-  return mergeGeometries(parts);
-}
-
-// A share of each part's own colour shines by itself, so that small things read on dark, wet ground.
-function painted(glow, metalness, roughness) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness, roughness });
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vColor.rgb * ${glow.toFixed(3)};`);
-  };
-  material.customProgramCacheKey = () => `painted-${glow}`;
-  return material;
-}
-
-const model = (name) => `${import.meta.env.BASE_URL}assets/dad-models/${name}.glb`;
-const CAP = model('DAD_PRP_BottleCap'), SANDWICH = model('DAD_PRP_Sandwich'), TONGS = model('DAD_WPN_BBQTongs');
-for (const url of [CAP, SANDWICH, TONGS]) useGLTF.preload(url);
+preload('DAD_PRP_BottleCap', 'DAD_PRP_Sandwich', 'DAD_WPN_BBQTongs');
 
 function Pickups() {
   const caps = useRef();
   const food = useRef();
-  const capModel = useGLTF(CAP).scene, sandwichModel = useGLTF(SANDWICH).scene;
-  const [cap, sandwich, gold, fresh] = useMemo(() => [bake(capModel), bake(sandwichModel), painted(0.75, 0.3, 0.35), painted(0.65, 0, 0.6)], [capModel, sandwichModel]);
+  const cap = useBaked('DAD_PRP_BottleCap'), sandwich = useBaked('DAD_PRP_Sandwich');
+  const [gold, fresh] = useMemo(() => [painted(0.75, 0.3, 0.35), painted(0.65, 0, 0.6)], []);
   useFrame(() => {
     fill(caps.current, pickups.filter((p) => p.kind === 'cap'), placePickup);
     fill(food.current, pickups.filter((p) => p.kind === 'sandwich'), placePickup);
@@ -163,11 +126,12 @@ const MOST = 8, SIZE = 1.3, OPEN = 0.12, SHUT = -0.17, WIDE = 0.34, SNAP = 0.36;
 const arm = new THREE.Object3D(), hinge = new THREE.Matrix4();
 function Tongs({ d }) {
   const left = useRef(), right = useRef(), pivot = useRef();
-  const { scene } = useGLTF(TONGS);
-  const [geometry, steel] = useMemo(() => [
-    [bake(scene, (o) => /Left/.test(o.name) || /Left/.test(o.parent.name)), bake(scene, (o) => /Right/.test(o.name) || /Right/.test(o.parent.name)), bake(scene, (o) => !/Left|Right/.test(o.name + o.parent.name))],
-    painted(0.35, 0.35, 0.35),
-  ], [scene]);
+  const geometry = [
+    useBaked('DAD_WPN_BBQTongs', 'left', part('Tongs_Arm_Left')),
+    useBaked('DAD_WPN_BBQTongs', 'right', part('Tongs_Arm_Right')),
+    useBaked('DAD_WPN_BBQTongs', 'hinge', (o) => !part('Tongs_Arm_Left')(o) && !part('Tongs_Arm_Right')(o)),
+  ];
+  const steel = useMemo(() => painted(0.35, 0.35, 0.35), []);
   useFrame(() => {
     const list = d.self.sandals, { x: px, z: pz } = d.body.position, inner = d.stats.sandals;
     list.forEach((s, i) => {

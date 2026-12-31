@@ -5,11 +5,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, REVIVE, wayToVan } from '../game/combat.js';
-import { dads } from '../game/dads.js';
+import { dads, lead } from '../game/dads.js';
 import { settings } from '../game/settings.js';
 import { hazard, vents, world } from '../game/world.js';
 import { ZONE, zoneRing } from '../gfx/zoneRing.js';
 import { BossMarks } from './BossMarks.jsx';
+import { painted, part, preload, useBaked, without } from './models.js';
 
 const square = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
@@ -139,7 +140,7 @@ const mud = `
   a = 0.86 * smoothstep(1.0, 0.8, r);
   gl_FragColor = vec4(color * (0.88 + 0.24 * ripple), a * fade); return;`;
 const RIM = { water: [0.1, 0.45, 0.8], steam: [0.5, 0.5, 0.45], fire: [0.8, 0.12, 0.05] };
-const hazards = () => vents;
+const hazards = () => (hazard?.kind === 'fire' ? [] : vents); // the firecrackers are crates (Crates)
 function placeHazard(mesh, u, v) {
   const muddy = hazard.kind === 'mud', size = muddy ? hazard.r : 0.75;
   mesh.position.set(v.x, 0.31, v.z);
@@ -160,6 +161,7 @@ function placeJob(mesh, u, job) {
 const alarmOn = new THREE.Color(2.4, 0.5, 0.05), alarmOff = new THREE.Color(0.25, 0.05, 0.01);
 function JobThing() {
   const box = useRef(), alarm = useRef(), beam = useRef();
+  const ice = useBaked('DAD_PRP_IceCooler');
   useFrame(() => {
     const { job } = world;
     box.current.visible = job?.kind === 'cooler';
@@ -175,8 +177,7 @@ function JobThing() {
   return (
     <>
       <group ref={box} visible={false}>
-        <mesh castShadow position-y={0.3}><boxGeometry args={[1.1, 0.6, 0.65]} /><meshStandardMaterial color="#d8402c" emissive="#5a0e06" roughness={0.5} /></mesh>
-        <mesh position-y={0.68}><boxGeometry args={[1.18, 0.18, 0.72]} /><meshStandardMaterial color="#f4f1e6" emissive="#4a4a46" roughness={0.5} /></mesh>
+        <mesh geometry={ice} material={cooled} position-y={0.38} scale={1.3} castShadow />
       </group>
       <group ref={alarm} visible={false}>
         <mesh castShadow position-y={0.6}><cylinderGeometry args={[0.12, 0.3, 1.2, 10]} /><meshStandardMaterial color="#2b2f38" roughness={0.6} /></mesh>
@@ -208,16 +209,86 @@ function arc(o, height, y0) {
   dummy.position.set(o.x0 + (o.x - o.x0) * k, y0 * (1 - k) + 4 * height * k * (1 - k) + 0.2, o.z0 + (o.z - o.z0) * k);
 }
 
+preload('DAD_PRP_IceCooler', 'DAD_PRP_BugZapper', 'DAD_PRP_FirecrackerCrate');
+const cooled = painted(0.35, 0.1, 0.5), tin = painted(0.3, 0.35, 0.4), planks = painted(0.55, 0, 0.7);
+const zapGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2, 2.8) });
+
+// The Porch Bug Zapper hangs in the air behind the lead dad's head while it runs; its bolts start in the lantern.
+const LANTERN = { back: 0.4, high: 2.2, size: 1.4 };
+function lantern({ body: { position, heading } }) {
+  return {
+    x: position.x - Math.sin(heading) * LANTERN.back,
+    y: position.y + LANTERN.high + Math.sin(game.time * 3) * 0.08,
+    z: position.z - Math.cos(heading) * LANTERN.back,
+  };
+}
+function Zapper({ d }) {
+  const ref = useRef();
+  const body = useBaked('DAD_PRP_BugZapper', 'body', without('Glow'));
+  const tubes = useBaked('DAD_PRP_BugZapper', 'glow', part('Glow'));
+  useFrame(() => {
+    ref.current.visible = game.time < combat.zapUntil && !d.self.down && !combat.won && !combat.dead;
+    if (!ref.current.visible) return;
+    const at = lantern(d);
+    ref.current.position.set(at.x, at.y, at.z);
+    ref.current.rotation.set(Math.sin(game.time * 2.3) * 0.12, game.time * 0.8, 0);
+    const left = combat.zapUntil - game.time; // it flickers out at the end
+    ref.current.children[1].visible = left > 3 || Math.sin(game.time * 25) > 0;
+  }, -8.2);
+  return (
+    <group ref={ref} visible={false} scale={LANTERN.size}>
+      <mesh geometry={body} material={tin} />
+      <mesh geometry={tubes} material={zapGlow} />
+    </group>
+  );
+}
+
+// Chinatown's hazard: crates of firecrackers, with a spark at the end of the fuse. Nothing here is solid.
+const FUSE = new THREE.Vector3(0.12, 0.05, 0.48), MOST_CRATES = 16;
+function Crates() {
+  const crates = useRef(), sparks = useRef();
+  const crate = useBaked('DAD_PRP_FirecrackerCrate');
+  useFrame(() => {
+    const list = vents.slice(0, MOST_CRATES);
+    list.forEach((v, i) => {
+      dummy.position.set(v.x, 0.3, v.z);
+      dummy.rotation.set(0, v.x * 1.7, 0);
+      dummy.scale.setScalar(1.15);
+      dummy.updateMatrix();
+      crates.current.setMatrixAt(i, dummy.matrix);
+      const lit = !v.struck; // the warning is running: the fuse flares
+      dummy.position.copy(FUSE).applyMatrix4(dummy.matrix);
+      dummy.rotation.set(game.time * 11 + i, game.time * 7, 0);
+      dummy.scale.setScalar((lit ? 0.14 : 0.06) * (0.75 + 0.25 * Math.sin(game.time * 31 + i * 2)));
+      dummy.updateMatrix();
+      sparks.current.setMatrixAt(i, dummy.matrix);
+    });
+    for (const mesh of [crates.current, sparks.current]) { mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; }
+  }, -8.2);
+  return (
+    <>
+      <instancedMesh ref={crates} args={[crate, planks, MOST_CRATES]} count={0} frustumCulled={false} castShadow />
+      <instancedMesh ref={sparks} args={[undefined, undefined, MOST_CRATES]} count={0} frustumCulled={false}>
+        <icosahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color={[3, 1.5, 0.3]} />
+      </instancedMesh>
+    </>
+  );
+}
+
 // Sparks jumping from one dinosaur to the next.
 function Arcs() {
   const ref = useRef();
   useFrame(() => {
     const list = combat.arcs.slice(-24);
     list.forEach((a, i) => {
-      const dx = a.x - a.x0, dz = a.z - a.z0, thick = 0.09 * (1 - (game.time - a.at) / 0.18);
-      dummy.position.set((a.x + a.x0) / 2, 0.9, (a.z + a.z0) / 2);
-      dummy.rotation.set(0, Math.atan2(dx, dz), 0);
-      dummy.scale.set(Math.max(0.001, thick), Math.max(0.001, thick), Math.hypot(dx, dz));
+      const thick = 0.09 * (1 - (game.time - a.at) / 0.18);
+      const porch = a.porch && dads.find((d) => d.kind === a.porch); // the zapper's bolts come down from its lantern
+      const from = porch ? lantern(porch) : { x: a.x0, y: 0.9, z: a.z0 };
+      if (porch) from.y += 0.33 * LANTERN.size;
+      dummy.position.set((a.x + from.x) / 2, (0.9 + from.y) / 2, (a.z + from.z) / 2);
+      dummy.lookAt(a.x, 0.9, a.z);
+      dummy.scale.set(Math.max(0.001, thick), Math.max(0.001, thick), Math.hypot(a.x - from.x, 0.9 - from.y, a.z - from.z));
       dummy.updateMatrix();
       ref.current.setMatrixAt(i, dummy.matrix);
     });
@@ -245,6 +316,7 @@ function placeFallen(mesh, u, { self, body: { position } }) {
 
 function Thrown() {
   const globs = useRef(), cooler = useRef();
+  const ice = useBaked('DAD_PRP_IceCooler');
   useFrame(() => {
     combat.globs.slice(0, 12).forEach((g, i) => {
       arc(g, 2.4, 1.1);
@@ -269,10 +341,7 @@ function Thrown() {
         <icosahedronGeometry args={[1, 1]} />
         <meshBasicMaterial color={[1.7, 0.22, 1.15]} />
       </instancedMesh>
-      <group ref={cooler} visible={false}>
-        <mesh castShadow><boxGeometry args={[0.75, 0.42, 0.45]} /><meshStandardMaterial color="#d8402c" emissive="#7a1208" roughness={0.5} /></mesh>
-        <mesh position-y={0.27}><boxGeometry args={[0.8, 0.14, 0.5]} /><meshStandardMaterial color="#f4f1e6" emissive="#6a6a66" roughness={0.5} /></mesh>
-      </group>
+      <mesh ref={cooler} geometry={ice} material={cooled} visible={false} castShadow />
     </>
   );
 }
@@ -322,6 +391,8 @@ export function SkillEffects() {
       <Marks count={16} shader={hazard?.kind === 'mud' ? mud : cover} list={hazards} place={placeHazard} order={1} />
       <Marks count={1} shader={zoneRing} list={jobs} place={placeJob} order={1} />
       <JobThing />
+      {hazard?.kind === 'fire' && <Crates />}
+      <Zapper d={lead} />
       <BossMarks />
       <Arcs />
       <Thrown />

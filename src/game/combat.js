@@ -670,7 +670,7 @@ function rewards_(d) {
   }
   if (!next) return;
   combat.zapAt = game.time + ZAPPER.every;
-  combat.arcs.push({ x0: x, z0: z, x: next.x, z: next.z, at: game.time });
+  combat.arcs.push({ x0: x, z0: z, x: next.x, z: next.z, at: game.time, porch: d.kind });
   as(d, () => hit(next, ZAPPER.damage, 0.4));
 }
 

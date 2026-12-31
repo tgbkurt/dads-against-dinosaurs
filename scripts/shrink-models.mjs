@@ -38,8 +38,9 @@ function dropFlatNormals(doc) {
   }
 }
 
-// The game reads the normals of these itself (bake() in src/scene/Gear.jsx), so they keep them.
-const READ_BY_CODE = new Set(['DAD_PRP_BottleCap.glb', 'DAD_PRP_Sandwich.glb', 'DAD_WPN_BBQTongs.glb']);
+// The game reads the normals of these itself (bake() in src/scene/models.js), so they keep them.
+const READ_BY_CODE = new Set(['DAD_PRP_BottleCap.glb', 'DAD_PRP_Sandwich.glb', 'DAD_WPN_BBQTongs.glb',
+  'DAD_PRP_IceCooler.glb', 'DAD_PRP_BabyMonitor.glb', 'DAD_PRP_SupplyStash.glb', 'DAD_WPN_LeafBlower.glb', 'DAD_PRP_BugZapper.glb', 'DAD_PRP_FirecrackerCrate.glb']);
 
 const sum = {};
 for (const dir of ['dad-models', 'dads', 'dinos']) {

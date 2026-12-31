@@ -9,12 +9,14 @@ import { flagSeconds } from '../game/flags.js';
 import { BOSS, combat, COMBAT, contested, enemies } from '../game/combat.js';
 import { curtainShape, REACH, ZONE, zoneBurst, zoneCurtain, zonePlane, zoneRing } from '../gfx/zoneRing.js';
 import { NO_MIRROR_LAYER } from './uniforms.js';
+import { painted, part, preload, useBaked, without } from './models.js';
 
 const ART = `${import.meta.env.BASE_URL}assets/flag/dad-flag.webp`;
 const WIDE = 3, HIGH = 2.3, TOP = 6; // metres; TOP is the upper edge of the raised flag
 const LOW = 3.4; // upper edge before it is raised
 const HOIST = 1.1, BURST = 1.3; // seconds
 useTexture.preload(ART);
+preload('DAD_PRP_BabyMonitor');
 
 const cloth = new THREE.PlaneGeometry(WIDE, HIGH, 22, 8).translate(WIDE / 2, -HIGH / 2, 0);
 
@@ -47,17 +49,16 @@ function clothMaterial(map) {
 }
 
 const metal = new THREE.MeshStandardMaterial({ color: '#8f959e', metalness: 0.7, roughness: 0.35 });
-const plastic = new THREE.MeshStandardMaterial({ color: '#d9d2c2', emissive: '#3a372f', roughness: 0.5 });
-const dark = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.6 });
+const plastic = painted(0.08, 0.05, 0.55);
 
 // The monitor the kids sleep next to, taped to the pole. Its lamp tells the same story as the circle.
 function Monitor({ lamp }) {
+  const body = useBaked('DAD_PRP_BabyMonitor', 'body', without('Lamp'));
+  const bulb = useBaked('DAD_PRP_BabyMonitor', 'lamp', part('Lamp'));
   return (
     <group position={[0.1, 1.75, 0.1]} rotation-y={Math.PI / 4}>
-      <mesh material={plastic} castShadow><boxGeometry args={[0.52, 0.66, 0.26]} /></mesh>
-      {[-0.17, -0.09, -0.01].map((y) => <mesh key={y} material={dark} position={[0, y, 0.135]}><boxGeometry args={[0.34, 0.035, 0.01]} /></mesh>)}
-      <mesh material={dark} position={[0.18, 0.52, 0]} rotation-z={-0.18}><cylinderGeometry args={[0.022, 0.03, 0.5, 6]} /></mesh>
-      <mesh material={lamp} position={[0, 0.17, 0.14]}><sphereGeometry args={[0.095, 12, 8]} /></mesh>
+      <mesh geometry={body} material={plastic} castShadow />
+      <mesh geometry={bulb} material={lamp} />
     </group>
   );
 }

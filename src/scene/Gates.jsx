@@ -7,6 +7,10 @@ import { gates, openness, rewards } from '../game/gates.js';
 import { COMBAT } from '../game/combat.js';
 import { game } from '../game/state.js';
 import { Prop } from './MapLevel.jsx';
+import { painted, preload, useBaked } from './models.js';
+
+preload('DAD_PRP_SupplyStash');
+const garage = painted(0.3, 0.2, 0.55);
 
 function Gate({ gate }) {
   const ref = useRef();
@@ -29,14 +33,14 @@ function Gate({ gate }) {
 
 function Reward({ reward }) {
   const ref = useRef(), beam = useRef();
+  const stash = useBaked('DAD_PRP_SupplyStash');
   useFrame(() => {
     ref.current.visible = !reward.taken;
     beam.current.material.opacity = (reward.guarded ? 0.06 : 0.14) + 0.04 * Math.sin(game.time * 4);
   }, -8.3);
   return (
     <group ref={ref} position={[reward.x, 0.3, reward.z]}>
-      <mesh castShadow position-y={0.4} rotation-y={0.4}><boxGeometry args={[1.2, 0.8, 0.8]} /><meshStandardMaterial color="#8a5a2b" emissive="#3a1f08" roughness={0.7} /></mesh>
-      <mesh position-y={0.62} rotation-y={0.4}><boxGeometry args={[1.24, 0.12, 0.84]} /><meshStandardMaterial color="#ffb81f" emissive="#c47a00" emissiveIntensity={0.8} metalness={0.4} roughness={0.4} /></mesh>
+      <mesh geometry={stash} material={garage} rotation-y={0.6} castShadow />
       <mesh ref={beam} position-y={5} renderOrder={4}>
         <cylinderGeometry args={[0.35, 0.6, 10, 16, 1, true]} />
         <meshBasicMaterial color={[1.4, 0.9, 0.2]} transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />

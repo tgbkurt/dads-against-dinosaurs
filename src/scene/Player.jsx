@@ -12,7 +12,12 @@ import { moveDads, placeDads } from '../game/move.js';
 import { STEP } from '../game/physics.js';
 import { gfx } from '../gfx/look.js';
 import { NEEDS_DAD } from '../ui/DadSelect.jsx';
+import { painted, preload, useBaked } from './models.js';
 
+// The Leaf Blower takes the gun's place in Alex's hands for a moment while he uses it.
+const BLOWING = 0.8; // seconds
+preload('DAD_WPN_LeafBlower');
+const orange = painted(0.3, 0.15, 0.5);
 const UP = new THREE.Vector3(0, 1, 0);
 const side = new THREE.Vector3();
 const spin = new THREE.Quaternion(), parent = new THREE.Quaternion();
@@ -43,6 +48,9 @@ function Dad({ d }) {
   const { actions } = useAnimations(animations, body);
   const [muzzle, spine, chest] = useMemo(() => ['Muzzle', 'spine', 'chest'].map((name) => scene.getObjectByName(name)), [scene]);
   const legs = useRef({ yaw: place.heading, back: false });
+  const gun = useMemo(() => scene.getObjectByName('Weapon'), [scene]);
+  const blower = useRef();
+  const leaves = useBaked('DAD_WPN_LeafBlower');
 
   useEffect(() => {
     scene.traverse((o) => {
@@ -113,9 +121,23 @@ function Dad({ d }) {
       if (kick > 0) turnBone(chest, side, -0.16 * kick * kick);
     }
     muzzle?.getWorldPosition(self.muzzle);
+    const blowing = d.ability.id === 'blower' && !self.down && game.time - d.skills.abilityAt < BLOWING;
+    if (gun) gun.visible = !blowing;
+    blower.current.visible = blowing;
+    if (blowing && gun) {
+      gun.getWorldPosition(blower.current.position); // the hand that held the gun
+      // held a little ahead of the hand, so that the body does not hide it from the camera
+      const a = d.skills.abilityAngle;
+      blower.current.position.x += Math.sin(a) * 0.35;
+      blower.current.position.z += Math.cos(a) * 0.35;
+      blower.current.position.y += 0.25;
+      blower.current.rotation.y = d.skills.abilityAngle; // the nozzle goes where the wind goes
+    }
   });
 
   return (
+    <>
+    <mesh ref={blower} scale={1.3} geometry={leaves} material={orange} visible={false} castShadow />
     <group ref={root}>
       <group ref={body}><primitive object={scene} /></group>
       <group ref={aim}>
@@ -129,6 +151,7 @@ function Dad({ d }) {
       {/* faint fill light that separates the character from the dark ground */}
       <pointLight position={[0.9, 2.6, 1.1]} color="#ffd9b0" intensity={9} distance={5} decay={1.6} />
     </group>
+    </>
   );
 }
 
