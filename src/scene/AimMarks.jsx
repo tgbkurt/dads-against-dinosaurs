@@ -12,7 +12,7 @@ import { CHOICE, DINOS, enemies } from '../game/combat.js';
 import { settings } from '../game/settings.js';
 import { ELITE } from '../game/world.js';
 
-const BOSS_TYPES = ['gary', 'linda', 'kevin', 'msrex', 'doug'];
+const BOSS_TYPES = ['gary', 'linda', 'kevin', 'msrex', 'doug', 'spino', 'theri'];
 const TYPES = ['bomber', 'caller', 'pachy', ...BOSS_TYPES];
 const KIND = { boom: 0, calling: 1, open: 2, broken: 3 };
 const BREAK = 0.5; // seconds the shattered call circle flies apart

@@ -132,12 +132,7 @@ m.prop('foodCart', -30.5, 8, { height: 1.4 });
 
 // 2) Waterfront Station: a long brick front with a row of columns, lit from inside
 reserve(-62, -30, -70, -58);
-deco(-61, -69, -31, -61, 7.5, '#8d5a46');
-windows(-59.5, -31.5, -61, [1.2, 4]);
-for (let x = -59; x <= -32; x += 3) m.shape('cylinder', x, -59.2, [0.42, 0.5, 5.6], STONE);
-deco(-61, -61, -31, -58.5, 0.9, STONE, 5.6);
-deco(-52, -61, -40, -58.6, 0.7, STONE, 6.5);
-deco(-49, -61, -43, -58.7, 0.7, STONE, 7.2);
+m.prop('gtStation', -46, -63.5);
 m.prop('busStop', -55, -42, { rot: 180, scale: 1.2 });
 m.prop('dtlPlanterRobson', -59, -55, { scale: 0.8, height: 0.9 });
 m.prop('dtlPlanterRobson', -35, -55.5, { scale: 0.8, height: 0.9 });
@@ -194,15 +189,8 @@ m.prop('recycling', -14.7, 43, { scale: 1.3 });
 
 // 4) Woodward's: the brick block north of the lot, its tower and the big red W
 reserve(27, 46, 8, 23);
-deco(28, 15, 45, 22.5, 3, '#8d4a35');
-windows(29, 44.5, 22.5, [0.9]);
-deco(38, 9, 45, 15, 3.5, '#7a4335');
-deco(31, 11, 37, 17, 4.5, '#96503a'); // kept low: Water Street is behind it
-windows(31.8, 36.5, 17, [3], 2);
-deco(33.7, 15.6, 34.3, 16.2, 1, '#3a3d45', 4.5); // mast under the letter
-// the W, drawn with small red blocks on the roof edge
-[[0, 4], [0, 3], [1, 2], [1, 1], [2, 0], [3, 1], [3, 2], [4, 3], [5, 2], [5, 1], [6, 0], [7, 1], [7, 2], [8, 3], [8, 4]]
-  .forEach(([i, j]) => deco(30.6 + i * 0.75, 15.6, 31.4 + i * 0.75, 16.2, 0.6, '#e0282e', 5.3 + j * 0.55));
+// scaled down: it stands south of Water Street, where a full-size building would hide the player
+m.prop('gtWoodward', 37, 19.4, { scale: 0.6 });
 m.prop('excavator', 30, 26.6, { scale: 1.2, height: 1.6 });
 m.prop('barrier', 32, 25);
 for (const [x, z] of [[29, 30], [31, 29.5], [33, 28.5], [34.5, 26]]) m.prop('cone', x, z, { solid: false, scale: 1.3 });

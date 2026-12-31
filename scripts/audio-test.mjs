@@ -65,7 +65,7 @@ const run = async (map, dad) => {
       return e && Object.assign(e, { active: true, state: 'chase', stun: 0, hp: 1e5, t: 0, gang: -1, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, burnUntil: 0, rageUntil: 0, struck: false, elite: false, x: x + side[0] * d, z: z + side[1] * d, ...more });
     };
     const kill = (e) => { if (e?.active) { e.state = 'die'; e.t = 0; } };
-    const boss = enemies.find((e) => ['gary', 'linda', 'kevin', 'msrex', 'doug'].includes(e.type)).type;
+    const boss = enemies.find((e) => ['gary', 'linda', 'kevin', 'msrex', 'doug', 'spino', 'theri'].includes(e.type)).type;
     for (const [type, d] of [['compy', 1], ['raptor', 2], ['pachy', 6], ['dilo', 5], ['bomber', 2], ['caller', 8]]) {
       const e = put(type, d);
       await wait(type === 'dilo' ? 2600 : type === 'caller' ? 2200 : 1500);

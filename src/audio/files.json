@@ -276,6 +276,52 @@
  "warn_spin": [
   "warn_spin"
  ],
+ "spino_roar": [
+  "spino_roar"
+ ],
+ "spino_attack": [
+  "spino_attack"
+ ],
+ "spino_die": [
+  "spino_die"
+ ],
+ "theri_roar": [
+  "theri_roar"
+ ],
+ "theri_attack": [
+  "theri_attack"
+ ],
+ "theri_die": [
+  "theri_die"
+ ],
+ "boss_crash": [
+  "boss_crash"
+ ],
+ "boss_tail": [
+  "boss_tail"
+ ],
+ "boss_claw": [
+  "boss_claw_1",
+  "boss_claw_2"
+ ],
+ "boss_stick": [
+  "boss_stick"
+ ],
+ "warn_sides": [
+  "warn_sides"
+ ],
+ "warn_lanes": [
+  "warn_lanes"
+ ],
+ "warn_slash": [
+  "warn_slash"
+ ],
+ "warn_prune": [
+  "warn_prune"
+ ],
+ "warn_slam": [
+  "warn_slam"
+ ],
  "kill_pop": [
   "kill_pop_1",
   "kill_pop_2",

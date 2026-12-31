@@ -76,14 +76,10 @@ const eastDoor = (x, z, color) => {
   deco(x, z - 1.4, x + 0.7, z + 1.4, 0.14, color, 2.35);
 };
 
-// the Public Market: a row of painted sheds between the two lanes
-shed(-25.5, -33, -9.4, -25.5, 2.3, '#4f7d5a', '#3d6247');
-shed(-25.2, -25.5, -9, -15.5, 2.7, '#3f6f8f', '#30566f');
-shed(-25.5, -15.5, -9.4, -6, 2.4, '#d2a23a', '#a87f28');
-shed(-25.4, -6, -9, 3.2, 2.8, '#a8432f', '#843322');
+// the Public Market: a row of painted sheds between the two lanes, shop fronts to the south and east
+[['giShedGreen', -30], ['giShedBlue', -20.5], ['giShed', -11], ['giShedRed', -1.5]].forEach(([name, z]) => m.prop(name, -17, z, { scale: 0.9 }));
 reserve(-28, -36, -8, 4);
-for (const [x, color] of [[-23.5, '#e0d8c8'], [-18, '#2f7a8a'], [-12.5, '#e0d8c8']]) southDoor(x, 3.2, color);
-for (const [z, x, color] of [[-30, -9.4, '#d2a23a'], [-20.5, -9, '#e0d8c8'], [-11, -9.4, '#a8432f'], [-1.5, -9, '#e0d8c8']]) eastDoor(x, z, color);
+for (const z of [-25, -16, -6]) m.prop('lampMarket', -8.4, z, { rot: 90, solid: false }); // lights the painted fronts
 for (const x of [-22, -14]) m.prop('lampMarket', x, 4.6, { solid: false });
 
 // Kids Market: a yellow house with a red roof and a little tower, north-west of its square
@@ -122,18 +118,10 @@ shed(-0.8, -10, 4.6, -3.4, 3.2, '#3f6f8f', '#30566f');
 reserve(-1.5, -11, 5.5, -3);
 
 // Ocean Concrete: four painted silos north of the yard, each one a giant in its own colours
-[[13, '#3f7fbf', '#e0b640'], [20, '#d9674a', '#3d8a66'], [27, '#e0b640', '#8a4f9e'], [34, '#3d8a66', '#d9674a']].forEach(([x, body, legs], i) => {
-  const z = -14.5, r = 3;
-  m.shape('cylinder', x, z, [r, r, 11], body, { solidRadius: r });
-  post(x, z, r + 0.04, 3.2, legs);
-  post(x, z, r + 0.05, 0.45, '#2b2f38', 3.2);
-  post(x, z, r + 0.04, 2.8, '#e8c9a0', 7.4);
-  m.shape('cone', x, z, [r + 0.25, 1.4, 24], i % 2 ? '#8d9096' : '#b5402f', { y: 11 });
-  for (const dx of [-0.8, 0.8]) deco(x + dx - 0.25, z + r - 0.1, x + dx + 0.25, z + r + 0.1, 0.5, '#20232a', 8.9);
-  deco(x - 0.8, z + r - 0.1, x + 0.8, z + r + 0.1, 0.25, '#7a3328', 8);
-  deco(x - 1.9, z - 1.9, x + 1.9, z + 1.9, 10.4, body); // inside the silo: opens the see-through hole
-  reserve(x - 3.5, z - 3.5, x + 3.5, z + 3.5);
-});
+for (const x of [13, 20, 27, 34]) {
+  m.prop('giSilo', x, -14.5, { radius: 3 });
+  reserve(x - 3.5, -18, x + 3.5, -11);
+}
 deco(13, -15, 34, -14, 0.5, '#6f7278', 12.6); // conveyor over the tops
 for (const x of [16.5, 30.5]) deco(x - 0.2, -14.7, x + 0.2, -14.3, 1.7, '#6f7278', 11);
 // the yard: gravel piles and a parked mixer truck
@@ -145,13 +133,9 @@ m.shape('cone', 14.6, -7.5, [1.05, 0.8, 16], '#d9674a', { y: 2.5 });
 m.prop('barrier', 32, 4, { rot: 90 });
 m.prop('excavator', 13.8, 1.5, { rot: 180, height: 1.4 });
 
-// Granville Bridge: a high deck north-south, pillars off every walkway. It stands a little west of x 9:
-// seen from the camera it then covers ground west of x 3, clear of the two barricades at x 4.
-for (let z = -70; z < 70; z += 20) {
-  for (const x of [3.5, 8.15]) deco(x, z, x + 0.35, z + 20, 0.6, '#6f827c', 9.2); // girders
-  for (let q = z + 2; q < z + 20; q += 5) deco(3.85, q, 8.15, q + 0.3, 0.25, '#4d5a57', 9.3); // cross beams
-}
-for (const z of [-68.5, -54, -24, -12, 14, 40, 58]) m.prop('skytrain', 5, z, { scale: 1.7 });
+// Granville Bridge: an open steel frame north-south in 20 m sections, each on its pier. The sections are placed
+// so that no pier stands on a walkway.
+for (let z = -66; z < 70; z += 20) m.prop('giBridge', 5, z, { rot: 90, solid: false });
 
 // waterfront: railing on the water side, benches, planters
 for (const [from, to] of [[-56, 5], [13, 23], [29, 46]]) m.fenceLine(from, -44.5, to, -44.5, 'fence');

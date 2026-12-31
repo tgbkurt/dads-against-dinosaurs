@@ -138,11 +138,28 @@ export const PROPS = {
   flag: { file: 'DAD_PRP_TerritoryFlag_Planted', box: [-0.28, 1.16, -0.28, 0.28] },
 };
 
+// Landmarks of Gastown, Granville Island and Stanley Park (Med's models; no weathered copies).
+const LANDMARKS = {
+  giShed: ['GI_MarketShed', [-9, 9, -5.03, 5.03]],
+  gtStation: ['GT_WaterfrontStation', [-15, 15, -4.5, 4.5]],
+  spLighthouse: ['SP_Lighthouse', [-1.75, 1.75, -1.75, 1.75]],
+  spBowl: ['SP_MalkinBowl', [-5.5, 5.5, -3, 3]],
+  giSilo: ['GI_Silo', [-3, 3, -3, 3]],
+  giBridge: ['GI_BridgeSpan', [-10, 10, -4, 4]],
+  gtWoodward: ['GT_WoodwardsW', [-9, 9, -7, 7]],
+  spHollow: ['SP_HollowTree', [-3, 3, -3, 3]],
+};
+for (const [name, [file, box]] of Object.entries(LANDMARKS)) PROPS[name] = { file: `DAD_ENV_${file}`, box };
+// The W on Woodward's roof is turned to the camera: flat on the building it does not read as a letter.
+PROPS.gtWoodward.face = 'Glow';
+// the market shed in other colours: `paint` recolours its walls (the material named Paint)
+for (const [name, paint] of [['giShedGreen', '#4f7d5a'], ['giShedBlue', '#3f6f8f'], ['giShedRed', '#a8432f']]) PROPS[name] = { ...PROPS.giShed, paint };
+
 // Dark, weathered copies of the models (DAD_ENV_GRM_*, same footprint and origin). Set GRIME to false to
 // go back to the clean ones; KEEP lists single models that stay clean.
 const GRIME = true;
 // no weathered copy exists for the lamps and the flag
-const KEEP = ['lampStreet', 'lampBroken', 'lampPark', 'lampGastown', 'lampMarket', 'floodlight', 'lampDragon', 'flag'];
+const KEEP = ['lampStreet', 'lampBroken', 'lampPark', 'lampGastown', 'lampMarket', 'floodlight', 'lampDragon', 'flag', ...Object.keys(LANDMARKS), 'giShedGreen', 'giShedBlue', 'giShedRed'];
 if (GRIME) {
   for (const [name, prop] of Object.entries(PROPS)) {
     if (KEEP.includes(name)) continue;

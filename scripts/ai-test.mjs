@@ -214,6 +214,40 @@ try {
     check('second dad shoots at him while he stands open', open > 30 && onHim > open * 0.7, `${onHim} of ${open} frames`);
   }
 
+  // ---- Spino and Theri: the second dad against their moves, the crowd off their marks ----
+  for (const map of ['granville', 'stanley']) {
+    const g = await start(map), last = g.MAP.zones.find((q) => q.final), boss = g.enemies.find((e) => e.type === g.BOSS);
+    g.raise(...g.MAP.zones.filter((q) => !q.final).map((q) => q.id));
+    g.updateFlags(g.MAP, 0);
+    for (const gate of g.gates) gate.open = true;
+    g.refreshGrid();
+    g.putBoth(last.x + 4, last.z + 4);
+    g.combat.moreAt = Infinity;
+    let moves = 0, was = null, hits = 0, open = 0, onHim = 0, small = 0, on = 0;
+    const marked = (e, w) => {
+      if (w.r !== undefined) return Math.hypot(e.x - w.x, e.z - w.z) < w.r;
+      const ox = e.x - w.x, oz = e.z - w.z, along = ox * Math.sin(w.angle) + oz * Math.cos(w.angle);
+      return along > 0 && along < w.len && Math.abs(ox * Math.cos(w.angle) - oz * Math.sin(w.angle)) < w.width;
+    };
+    g.run(120, () => {
+      g.heal();
+      g.combat.queue.length = 0;
+      const crowd = g.enemies.filter((e) => e !== boss && e.active && e.state !== 'die');
+      for (const e of crowd) e.hp = 1e9;
+      for (let i = crowd.length; i < 20; i++) g.spawn(i % 3 ? 'compy' : 'raptor', ...g.openSpot(last.x + Math.sin(i) * 9, last.z + Math.cos(i) * 9));
+      boss.hp = Math.min(Math.max(boss.hp, 500), g.DINOS[boss.type].hp * [1, 0.6, 0.3][Math.floor(g.game.time / 40) % 3]);
+      if (g.partner.self.hurtBy[boss.type]) hits++;
+      g.partner.self.hurtBy[boss.type] = 0;
+      if (boss.act && boss.act !== was && boss.act.name !== 'rest') { was = boss.act; moves++; }
+      if (boss.openUntil > g.game.time) { open++; if (g.partner.self.target === boss) onHim++; }
+      const marks = g.combat.warnings.filter((w) => w.boss);
+      if (marks.length) for (const e of crowd) { small++; if (marks.some((w) => marked(e, w))) on++; }
+    });
+    check(`${map}: second dad gets through the boss's moves`, moves >= 12 && hits <= 2, `${moves} moves, hit ${hits} times`);
+    check(`${map}: second dad shoots the boss while it stands open`, open > 100 && onHim > open * 0.5, `${onHim} of ${open} frames`);
+    check(`${map}: the small ones make room on the marks`, on < small * (map === 'granville' ? 0.3 : 0.45), `${Math.round((100 * on) / small)}% of them stand on one`);
+  }
+
   // ---- the second dad ----
   {
     const g = await start('trout-lake');

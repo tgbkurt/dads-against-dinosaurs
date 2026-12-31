@@ -15,6 +15,10 @@ export const BOSSES = {
   msrex: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['charge', 'march'], ['march', 'apart', 'charge'], ['together', 'march', 'apart', 'charge']] },
   // armour: the share of damage that gets through while he is not open
   doug: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['sweep'], ['stomp', 'sweep'], ['spin', 'sweep', 'charge']], armour: 0.65 },
+  // charge: what differs from MOVE.charge. `full`: the whole lane up to the first wall, and running into the wall
+  // leaves him open for `crash` seconds
+  spino: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['charge', 'sides'], ['lanes', 'charge', 'sides'], ['double', 'lanes', 'sides']], charge: { full: true, len: 22, speed: 14, crash: 3.2, rate: 2.5 } },
+  theri: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['slash', 'slam'], ['slash', 'prune', 'slam'], ['prune', 'slash', 'slam']] },
 };
 
 export const MOVE = {
@@ -29,6 +33,13 @@ export const MOVE = {
   // Doug's tail: an arc of blows at the dad he turns his back on, and all the way round with one gap to stand in
   sweep: { r: 2.3, far: 3.9, n: 5, spread: 0.62, wind: 1.2, gap: 0.14, damage: 1, open: 2.2 },
   spin: { r: 2, far: 4.4, n: 8, wind: 1.3, gap: 0.14, damage: 0.9, open: 2.6 },
+  // Spino: tail to both sides (front and back are safe), and three lanes one after the other with room between
+  sides: { r: 2.3, far: 3.8, spread: 0.45, wind: 1.4, damage: 1, open: 2 },
+  lanes: { len: 18, width: 1.2, apart: 4.4, wind: 1.3, gap: 0.4, damage: 1, open: 2 },
+  // Theri: both claws across the front; the same and then behind him; and the slam that leaves them stuck
+  slash: { r: 2.4, far: 4.6, n: 5, spread: 0.5, wind: 1.3, damage: 1, open: 1.6 },
+  prune: { r: 2.4, far: 4.6, n: 5, spread: 0.5, wind: 1.2, gap: 0.9, damage: 0.9, open: 2 },
+  slam: { r: 4, far: 4.4, wind: 1.6, damage: 1.2, open: 3.2 },
   // the two that need both dads; skipped when only one is standing
   apart: { r: 4, wind: 2, damage: 24, open: 1.5 }, // each dad's circle hurts the other one: split up
   together: { r: 3.2, wind: 2.4, alone: 40, shared: 10, missed: 26, open: 2.2 }, // one circle, the damage is shared: regroup
@@ -40,7 +51,7 @@ const pos = (d) => d.body.position;
 
 /** Fresh boss state; combat.js calls it when the boss wakes. */
 export function wakeBoss(e) {
-  Object.assign(e, { phase: 1, act: null, anim: null, mark: null, turn: 0, aimed: 0, nextMove: game.time + MOVE.first });
+  Object.assign(e, { phase: 1, act: null, anim: null, rate: null, mark: null, turn: 0, aimed: 0, nextMove: game.time + MOVE.first });
 }
 
 /** Takes back every warning and every strike still to come. */
@@ -117,15 +128,24 @@ function target(e) {
 
 const open = (e, seconds) => { e.openUntil = game.time + seconds; };
 const done = (e) => {
-  e.state = 'chase'; e.t = 0; e.act = null; e.anim = null;
+  e.state = 'chase'; e.t = 0; e.act = null; e.anim = null; e.rate = null;
   e.nextMove = game.time + BOSSES[e.type].every[e.phase - 1];
 };
 
+const chargeOf = (e) => ({ ...MOVE.charge, ...BOSSES[e.type].charge });
+
+/** How far it is along `angle` before something is in the way. */
+function reach(e, angle, most) { // e: anything with x and z
+  for (let d = 1; d < most; d += 0.5) if (!api.openGround(e.x + Math.sin(angle) * d, e.z + Math.cos(angle) * d)) return d;
+  return most;
+}
+
 function startCharge(e, more) {
-  const d = target(e), { x, z } = pos(d), m = MOVE.charge;
+  const d = target(e), { x, z } = pos(d), m = chargeOf(e);
   e.facing = Math.atan2(x - e.x, z - e.z);
-  const len = Math.min(m.len, Math.hypot(x - e.x, z - e.z) + 4);
-  Object.assign(e, { state: 'move', t: 0, anim: 'Idle', act: { name: 'charge', len, hit: false, ...more } });
+  const len = m.full ? reach(e, e.facing, m.len) : Math.min(m.len, Math.hypot(x - e.x, z - e.z) + 4);
+  e.rate = null;
+  Object.assign(e, { state: 'move', t: 0, anim: 'Idle', act: { name: 'charge', len, hit: false, wall: m.full && len < m.len, ...more } });
   warn({ x: e.x, z: e.z, angle: e.facing, len, width: m.width }, m.wind, (len / m.speed) * 0.6);
 }
 
@@ -189,6 +209,45 @@ const BEGIN = {
     }
     hold(e, 'spin', m.wind + (m.n - 1) * m.gap, m.open);
   },
+  sides(e) { // square on to a dad, and the tail swings out to both sides
+    const m = MOVE.sides, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z);
+    e.facing = a;
+    for (const side of [-1, 1]) for (const off of [-m.spread, m.spread]) {
+      const b = a + side * Math.PI / 2 + off;
+      strike(e, circle(e.x + Math.sin(b) * m.far, e.z + Math.cos(b) * m.far, m.r), { wind: m.wind, damage: m.damage * api.DINOS[e.type].damage });
+    }
+    hold(e, 'sides', m.wind, m.open, { clip: 'Sweep', hit: 0.77, keep: 1 });
+  },
+  lanes(e) { // the harbour's lanes close: the middle one first, then one on each side
+    const m = MOVE.lanes, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z);
+    e.facing = a;
+    [0, -1, 1].forEach((side, i) => {
+      const off = side * m.apart, from = { x: e.x + Math.cos(a) * off, z: e.z - Math.sin(a) * off };
+      const len = reach(from, a, m.len); // it ends at the fence; a lane that would lie in the water is left out
+      if (len < 3) return;
+      strike(e, { ...from, angle: a, len, width: m.width }, { wind: m.wind + i * m.gap, damage: m.damage * api.DINOS[e.type].damage });
+    });
+    hold(e, 'lanes', m.wind + 2 * m.gap, m.open);
+  },
+  slash(e) {
+    const m = MOVE.slash, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z);
+    e.facing = a;
+    arc(e, m, a, m.wind);
+    hold(e, 'slash', m.wind, m.open, { clip: 'Slash', hit: 0.65, keep: 1 });
+  },
+  prune(e) { // in front, and a moment later behind him
+    const m = MOVE.prune, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z);
+    e.facing = a;
+    arc(e, m, a, m.wind);
+    arc(e, m, a + Math.PI, m.wind + m.gap);
+    hold(e, 'prune', m.wind + m.gap, m.open, { clip: 'Slash', hit: 0.65, at: m.wind, keep: 1 });
+  },
+  slam(e) { // both claws into the ground, where they stick
+    const m = MOVE.slam, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z);
+    e.facing = a;
+    strike(e, circle(e.x + Math.sin(a) * m.far, e.z + Math.cos(a) * m.far, m.r), { wind: m.wind, damage: m.damage * api.DINOS[e.type].damage });
+    hold(e, 'slam', m.wind, m.open, { clip: 'Slam', hit: 0.88, keep: 0 });
+  },
   apart(e) {
     const m = MOVE.apart;
     for (const d of standing()) strike(e, { ...circle(pos(d).x, pos(d).z, m.r), on: d, kind: 'apart' }, { wind: m.wind, damage: m.damage });
@@ -203,17 +262,31 @@ const BEGIN = {
   },
 };
 
-/** He stands and winds up for `wind` seconds, then stands open for a moment. */
-function hold(e, name, wind, after) {
-  const anim = e.type === 'msrex' && name !== 'apart' ? 'Stamp' : 'Attack';
-  Object.assign(e, { state: 'move', t: 0, anim, act: { name, wind, after } });
+// circles fanned out around the angle `a`
+function arc(e, m, a, wind) {
+  for (let i = 0; i < m.n; i++) {
+    const b = a + (i - (m.n - 1) / 2) * m.spread;
+    strike(e, circle(e.x + Math.sin(b) * m.far, e.z + Math.cos(b) * m.far, m.r), { wind, damage: m.damage * api.DINOS[e.type].damage });
+  }
+}
+
+/**
+ * He stands and winds up for `wind` seconds, then stands open for a moment. A move with a clip of its own gives
+ * the second in it where the blow lands (`hit`); it is played so that this falls on the warning (`at`, or the
+ * end of the wind-up). `keep`: the speed the clip goes on at while he is open; 0 leaves him in the blow.
+ */
+function hold(e, name, wind, after, { clip, hit, at = wind, keep } = {}) {
+  const anim = clip ?? (e.type === 'msrex' && name !== 'apart' ? 'Stamp' : 'Attack');
+  e.rate = clip ? hit / at : null;
+  Object.assign(e, { state: 'move', t: 0, anim, act: { name, wind, after, keep } });
 }
 
 function runCharge(e, dt) {
-  const { act } = e, m = MOVE.charge, running = e.t - m.wind;
+  const { act } = e, m = chargeOf(e), running = e.t - m.wind;
   if (running < 0) { e.speed = 0; return; }
   const { x, z } = e;
-  e.speed = m.speed; e.anim = e.type === 'gary' ? 'Charge' : 'Run'; // only he has a charge clip
+  e.speed = m.speed; e.anim = e.type === 'gary' || e.type === 'spino' ? 'Charge' : 'Run'; // the two with a charge clip
+  e.rate = m.rate ?? null;
   api.move(e, Math.sin(e.facing) * m.speed * dt, Math.cos(e.facing) * m.speed * dt);
   for (const d of standing()) {
     if (act.hit || Math.hypot(pos(d).x - e.x, pos(d).z - e.z) >= m.width + api.HITBOX) continue;
@@ -225,8 +298,10 @@ function runCharge(e, dt) {
   e.speed = 0;
   api.combat.warnings = api.combat.warnings.filter((w) => !(w.boss && w.len && w.width === m.width));
   if (act.again) { startCharge(e); return; } // straight on to the other one
-  Object.assign(act, { name: 'rest', wind: 0, after: act.hit ? m.recover : m.miss });
-  e.t = 0; e.anim = 'Idle';
+  const crashed = act.wall && !act.hit; // into the wall
+  if (crashed) api.combat.blasts.push({ x: e.x, z: e.z, r: 3, at: game.time, kind: 'fire', boss: true });
+  Object.assign(act, { name: 'rest', wind: 0, after: crashed ? m.crash : act.hit ? m.recover : m.miss });
+  e.t = 0; e.anim = 'Idle'; e.rate = null;
   open(e, act.after);
 }
 
@@ -235,7 +310,7 @@ function nextPhase(e) {
   if (line === undefined || e.hp > api.DINOS[e.type].hp * line + 0.01) return false;
   e.phase++;
   clearBoss();
-  Object.assign(e, { state: 'roar', t: 0, speed: 0, anim: 'Attack', act: null, turn: 0, stun: 0, openUntil: 0, mark: null });
+  Object.assign(e, { state: 'roar', t: 0, speed: 0, anim: 'Attack', rate: null, act: null, turn: 0, stun: 0, openUntil: 0, mark: null });
   api.combat.blasts.push({ x: e.x, z: e.z, r: 9, at: game.time, kind: 'call' });
   api.say(`${api.DINOS[e.type].boss} ${e.phase > plan.phases.length ? 'is furious!' : 'is getting angry!'}`, 2.5);
   return true;
@@ -257,7 +332,11 @@ export function updateBoss(e, dt, fighting) {
     const { act } = e;
     if (act.name === 'charge') { runCharge(e, dt); return true; }
     e.speed = 0;
-    if (act.wind && e.t >= act.wind) { act.wind = 0; e.t = 0; e.anim = 'Idle'; open(e, act.after); }
+    if (act.wind && e.t >= act.wind) {
+      act.wind = 0; e.t = 0;
+      if (act.keep === undefined) e.anim = 'Idle'; else e.rate = act.keep;
+      open(e, act.after);
+    }
     else if (!act.wind && e.t >= act.after) done(e);
     return true;
   }

@@ -35,6 +35,9 @@ export const DINOS = {
   msrex: { file: 'Boss_MsRex', boss: 'Ms. Rex', hp: 4600, speed: 3.8, damage: 19.5, threat: 2.5, range: 4.2, radius: 1.8, scale: 0.8, run: 2.98, hit: 0.504, attack: 1.2, die: 1.7, pool: 1 },
   // Ankylosaurus: slow, armoured (bosses.js) and most dangerous at the tail end
   doug: { file: 'Boss_Doug', boss: 'Doug', hp: 3800, speed: 2.7, damage: 19, threat: 2.5, range: 3.6, radius: 1.7, scale: 0.9, run: 0.89, hit: 0.715, attack: 1.3, die: 1.7, pool: 1 },
+  // Spinosaurus: holds lanes and clears his sides with the tail. Therizinosaurus: slow, with the longest reach
+  spino: { file: 'Boss_Spino', boss: 'Spino', hp: 3600, speed: 3.6, damage: 17, threat: 2.5, range: 3.6, radius: 1.6, scale: 0.9, run: 1.74, hit: 0.45, attack: 1, die: 1.7, pool: 1 },
+  theri: { file: 'Boss_Theri', boss: 'Theri', hp: 4600, speed: 2.6, damage: 18, threat: 2.5, range: 4.8, radius: 1.5, scale: 0.85, run: 1.57, hit: 0.576, attack: 1.2, die: 1.8, pool: 1 },
 };
 // A boss hit is in slow motion: you can walk out until the red circle on the ground fills up (Gear.jsx).
 export const BOSS_SLOW = 1.8;
@@ -57,8 +60,8 @@ export const ESCAPE = { radius: 4.5, seconds: 2.5, every: 1.6, pack: 14, most: 9
 // A dad without health is down. The other one gets him up by standing next to him; the map is lost when both are down.
 export const REVIVE = { radius: 2.4, seconds: 3, hp: 0.4 };
 export const HITBOX = 0.25; // the dad's own size for paint, charges and blasts: smaller than he looks
-// Who guards the last flag of each map. Granville Island and Stanley Park borrow Linda and Gary until they get their own.
-export const GUARDS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin', gastown: 'doug', granville: 'linda', stanley: 'gary' };
+// Who guards the last flag of each map.
+export const GUARDS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin', gastown: 'doug', granville: 'spino', stanley: 'theri' };
 export const BOSS = GUARDS[MAP?.id];
 
 // Small packs that keep coming from outside the map; every raised flag thins them out.
@@ -967,7 +970,7 @@ function shoot(d, dt) {
   }
 }
 
-setupBosses({ combat, dads, DINOS, HITBOX, hurt, say, move, clearShot: (e, d) => clear(wall, 0, e.x, e.z, d.body.position.x, d.body.position.z) });
+setupBosses({ combat, dads, DINOS, HITBOX, hurt, say, move, openGround, clearShot: (e, d) => clear(wall, 0, e.x, e.z, d.body.position.x, d.body.position.z) });
 
 const JOKES = [
   "You're not extinct. You're just past your bedtime.",

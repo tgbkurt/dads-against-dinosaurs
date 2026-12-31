@@ -32,7 +32,7 @@ const music = (name, fade) => loop('music', MUSIC[name].stem, MUSIC[name].level,
 const DIE = { compy: ['compy_die'], raptor: ['raptor_die'], pachy: ['pachy_die'], dilo: ['raptor_die', 1.3], caller: ['pachy_die', 0.8] }; // the bomber dies with its blast
 const ATTACK = { compy: ['compy_chirp'], raptor: ['raptor_attack'], pachy: ['pachy_grunt'], bomber: ['boil'] }; // the spitter: when it spits; the caller: see watchMarks
 const HEAVY = ['pachy', 'caller'];
-const STEPS = { gary: 0.62, msrex: 0.55, kevin: 0.42, doug: 0.7 }; // seconds between two steps; Linda flies
+const STEPS = { gary: 0.62, msrex: 0.55, kevin: 0.42, doug: 0.7, spino: 0.6, theri: 0.75 }; // seconds between two steps; Linda flies
 
 const before = new Map(); // dinosaur -> what it was doing in the last frame
 const seenBlasts = new WeakSet(), seenGlobs = new WeakSet(), seenArcs = new WeakSet(), seenWarnings = new WeakSet();
@@ -191,12 +191,15 @@ function watchFire() {
   loop('fire', heat > 0.05 ? 'burning' : null, SOUNDS.burning.gain * Math.ceil(Math.min(1, heat / 4) * 5) / 5, 0.4);
 }
 
+// The blows that are not just a slam; the move he is in says which one landed. A crash into a wall leaves him resting.
+const BLOW = { sides: 'boss_tail', slash: 'boss_claw', prune: 'boss_claw', slam: 'boss_stick' };
+const blow = () => (combat.boss?.type === 'spino' && combat.boss.act?.name === 'rest' ? 'boss_crash' : BLOW[combat.boss?.act?.name] ?? 'boss_slam');
 const BLAST = { ice: 'ice_burst', steam: 'steam', water: 'splash', paint: 'splat', fire: 'explosion' };
 function watchBlasts() {
   for (const b of combat.blasts) {
     if (seenBlasts.has(b)) continue;
     seenBlasts.add(b);
-    if (b.boss) { play('boss_slam', from(b.x, b.z)); continue; }
+    if (b.boss) { play(blow(), from(b.x, b.z)); continue; }
     if (!BLAST[b.kind]) continue;
     play(BLAST[b.kind], from(b.x, b.z));
     if (b.kind === 'fire' && b.r === CHOICE.bomb.r) { // shot down among its pack: much heavier

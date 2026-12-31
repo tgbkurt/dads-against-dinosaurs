@@ -49,7 +49,8 @@ function Dino({ enemy, turn }) {
     });
     const mixer = new THREE.AnimationMixer(model);
     const actions = Object.fromEntries(animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
-    for (const name of ['Attack', 'Die']) {
+    for (const name of ['Attack', 'Die', 'Sweep', 'Slash', 'Slam']) {
+      if (!actions[name]) continue;
       actions[name].setLoop(THREE.LoopOnce, 1);
       actions[name].clampWhenFinished = true;
     }
@@ -101,7 +102,7 @@ function Dino({ enemy, turn }) {
       rig.playing = want;
     }
     rig.last = enemy.t;
-    action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? Math.min(3, enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1))) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
+    action.setEffectiveTimeScale(enemy.state === 'move' && enemy.rate !== null && enemy.rate !== undefined ? enemy.rate : charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? Math.min(3, enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1))) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
     rig.owed += Math.min(delta, 0.1);
     if (near || (frame + turn) % 2 === 0) { rig.mixer.update(rig.owed); rig.owed = 0; }
   }, -8.4);

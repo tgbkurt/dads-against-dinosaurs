@@ -1,6 +1,7 @@
 // The bosses' attacks on the ground (rules in game/bosses.js). Red means get out; the one circle the dads go INTO
 // ('together') is pale cyan with arrows pointing inwards. What stays on the floor looks like what it is: Linda's
-// towels and rope line, Kevin's coffee.
+// towels and rope line, Kevin's coffee. Spino's tail and Theri's claws also leave their stroke behind, and a charge
+// into a wall throws rubble.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -12,7 +13,10 @@ import { settings } from '../game/settings.js';
 
 const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const KIND = { circle: 0, lane: 1, apart: 2, together: 3, towel: 4, rope: 5, coffee: 6 };
-const WARNINGS = 20, FLASHES = 12, FLASH = 0.45;
+const WARNINGS = 20, FLASHES = 12, FLASH = 0.45, STROKES = 4, RUBBLE = 22;
+const LASTS = { swoosh: 0.55, claws: 0.9, slam: MOVE.slam.open, crash: 1.4 };
+const chunk = new THREE.Object3D();
+const rubbleShape = new THREE.BoxGeometry(1, 1, 1);
 
 const vertex = 'varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const common = /* glsl */ `
@@ -161,6 +165,64 @@ const roar = () => new THREE.ShaderMaterial({
     }`,
 });
 
+// What the blow leaves behind, seen from above: p.y is the way it went. kind 0: the tail's swoosh, 1: three claw
+// cuts, 2: the slam's cracks with two gashes where the claws stick, 3: rubble and cracks thrown back off a wall.
+const stroke = () => new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { kind: { value: 0 }, t: { value: 0 }, k: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, span: { value: 1 }, inner: { value: 0.4 }, fade: { value: 1 } },
+  vertexShader: vertex,
+  fragmentShader: `${common}
+    uniform float span, inner, fade;
+    void main() {
+      col = vec3(0.0); a = 0.0;
+      float q = length(p), w = atan(p.x, p.y), r = size.x;
+      if (q > 1.0) discard;
+      vec3 ink = vec3(0.015, 0.01, 0.008), white = vec3(2.3, 2.1, 1.8), ember = vec3(2.0, 0.75, 0.12);
+      float left = 1.0 - k;
+      if (kind < 1.5) {
+        float along = clamp(w / span * 0.5 + 0.5, 0.0, 1.0);        // 0 to 1 across the arc
+        float head = min(1.0, k * 3.5);                             // the stroke runs across in the first moments
+        float in_ = step(abs(w), span) * step(along, head);
+        float taper = smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.75, along);
+        if (kind < 0.5) { // one broad curved sweep with thin speed lines
+          float mid = (1.0 + inner) * 0.5, half_ = (1.0 - inner) * 0.5;
+          float band = soft((abs(q - mid) - half_ * taper) * r);
+          float wisps = smoothstep(0.55, 0.95, sin(q * r * 7.0 + w * 1.5));
+          paint(white, in_ * band * (0.18 + 0.6 * wisps) * smoothstep(head - 0.8, head, along) * left);
+          paint(ember, in_ * soft((abs(q - mid - half_ * taper) - 0.02) * r) * left);
+        } else { // three cuts side by side
+          for (int i = 0; i < 3; i++) {
+            float at_ = mix(inner, 1.0, 0.2 + 0.3 * float(i));
+            float d = (abs(q - at_ - 0.03 * sin(w * 3.0 + float(i))) * r - 0.24 * taper);
+            paint(ink, in_ * soft(d - 0.1) * 0.85 * min(1.0, left * 2.5));
+            paint(mix(ember, white, left * left), in_ * soft(d + 0.08) * min(1.0, left * 2.0));
+          }
+        }
+      } else {
+        float away = kind > 2.5 ? step(abs(abs(w) - 3.14159), 1.7) : 1.0; // off a wall: only back the way he came
+        float grow = min(1.0, k * 9.0);
+        float crack = abs(fract((w + 0.35 * sin(q * r * 3.1 + w * 4.0)) * 9.0 / 6.28318) - 0.5) * q * r * 0.7;
+        float lasting = min(1.0, left * 4.0);
+        float from = smoothstep(0.24, 0.36, q);
+        paint(ink, from * away * soft(crack - 0.03 - 0.07 * (1.0 - q)) * soft(q - grow * 0.95) * 0.9 * lasting);
+        paint(ember, from * away * soft(crack - 0.035 * (1.0 - q)) * soft(q - grow * 0.6) * left * left);
+        if (kind < 2.5) { // two claws stuck in the ground
+          for (int i = 0; i < 2; i++) {
+            vec2 g = p * r - vec2(float(i) * 1.6 - 0.8, 0.0);
+            float d = abs(g.x) - 0.24 * (1.0 - g.y * g.y / 2.6); // pointed at both ends
+            paint(ember, soft(max(d - 0.1, abs(g.y) - 1.7)) * lasting * (0.6 + 0.4 * sin(t * 9.0)));
+            paint(ink, soft(max(d, abs(g.y) - 1.6)) * lasting);
+          }
+        }
+        float ring = q - min(1.0, 0.3 + k * 4.0);
+        float dust = 0.88 + 0.12 * sin(w * 11.0 + q * 17.0);
+        paint(vec3(0.75, 0.68, 0.58) * dust, away * soft((abs(ring) - 0.16) * r) * max(0.0, 1.0 - k * 2.2) * 0.55);
+      }
+      gl_FragColor = vec4(col, a * fade);
+    }`,
+});
+
 /** Which look a warning has: before it lands, and afterwards if it stays on the floor. */
 function look(w, strike) {
   if (w.kind) return w.kind;
@@ -184,19 +246,22 @@ function shape(mesh, x, z, r, len, angle, width, y, grow = 1) {
 }
 
 export function BossMarks() {
-  const marks = useRef([]), flashes = useRef([]), shout = useRef();
-  const materials = useMemo(() => ({ marks: Array.from({ length: WARNINGS }, warning), flashes: Array.from({ length: FLASHES }, flash), roar: roar() }), []);
-  const state = useRef({ coming: new Set(), landed: [], last: 0 });
+  const marks = useRef([]), flashes = useRef([]), shout = useRef(), strokes = useRef([]), rubble = useRef();
+  const materials = useMemo(() => ({ marks: Array.from({ length: WARNINGS }, warning), flashes: Array.from({ length: FLASHES }, flash), strokes: Array.from({ length: STROKES }, stroke), roar: roar() }), []);
+  const state = useRef({ coming: new Map(), landed: [], strokes: [], crashed: null, last: 0 });
 
   useFrame(() => {
     const now = game.time, s = state.current;
-    if (now < s.last) { s.coming.clear(); s.landed.length = 0; } // a new run
+    if (now < s.last) { s.coming.clear(); s.landed.length = 0; s.strokes.length = 0; } // a new run
     s.last = now;
     const strikes = new Map(combat.strikes?.map((x) => [x.w, x]));
     let n = 0;
     for (const w of combat.warnings) {
       if (!w.boss || n >= WARNINGS) continue;
-      if (now < w.at && strikes.has(w)) s.coming.add(w);
+      if (now < w.at && strikes.has(w) && !s.coming.has(w)) { // remember who struck and from where
+        const b = combat.boss;
+        s.coming.set(w, b && { move: b.act?.name, x: b.x, z: b.z, facing: b.facing });
+      }
       const kind = look(w, strikes.get(w));
       const mesh = marks.current[n++];
       const lasting = kind === 'towel' || kind === 'rope' || kind === 'coffee';
@@ -212,8 +277,65 @@ export function BossMarks() {
     for (let i = n; i < WARNINGS; i++) marks.current[i].visible = false;
 
     // what has just landed (a warning taken back before its time, as at a new phase, gives no flash)
-    for (const w of s.coming) {
-      if (now >= w.at) { s.coming.delete(w); s.landed.push({ x: w.x, z: w.z, r: w.r, len: w.len, angle: w.angle, width: w.width, kind: w.kind, at: w.at }); } else if (!combat.warnings.includes(w)) s.coming.delete(w);
+    const blows = new Map(); // tail and claw circles landing together make one stroke per side
+    for (const [w, by] of s.coming) {
+      if (now < w.at) { if (!combat.warnings.includes(w)) s.coming.delete(w); continue; }
+      s.coming.delete(w);
+      const stroked = by?.move === 'slash' || by?.move === 'prune' || by?.move === 'sides';
+      if (!stroked) s.landed.push({ x: w.x, z: w.z, r: w.r, len: w.len, angle: w.angle, width: w.width, kind: w.kind, at: w.at });
+      if (by?.move === 'slam') s.strokes.push({ kind: 'slam', x: w.x, z: w.z, size: w.r * 1.15, dir: by.facing, at: now });
+      if (!stroked) continue;
+      const dx = w.x - by.x, dz = w.z - by.z;
+      const side = by.move === 'sides' ? Math.sign(dx * Math.cos(by.facing) - dz * Math.sin(by.facing)) : 0;
+      const key = `${w.at} ${side}`;
+      if (!blows.has(key)) blows.set(key, { by, list: [] });
+      blows.get(key).list.push({ a: Math.atan2(dx, dz), far: Math.hypot(dx, dz), r: w.r });
+    }
+    for (const { by, list } of blows.values()) {
+      const dir = Math.atan2(list.reduce((n, c) => n + Math.sin(c.a), 0), list.reduce((n, c) => n + Math.cos(c.a), 0));
+      const { far, r } = list[0];
+      const span = Math.max(...list.map((c) => Math.abs(Math.atan2(Math.sin(c.a - dir), Math.cos(c.a - dir))))) + Math.asin(Math.min(1, r / far)) * 0.7;
+      s.strokes.push({ kind: by.move === 'sides' ? 'swoosh' : 'claws', x: by.x, z: by.z, size: far + r, inner: Math.max(0, far - r) / (far + r), span, dir, at: now });
+    }
+
+    // a charge that ended in a wall (game/bosses.js: act.wall without a hit)
+    const b = combat.boss, act = b?.active ? b.act : null;
+    if (act?.wall && !act.hit && act.name === 'rest' && s.crashed !== act) {
+      s.crashed = act;
+      s.strokes.push({ kind: 'crash', x: b.x + Math.sin(b.facing) * 1.4, z: b.z + Math.cos(b.facing) * 1.4, size: 5.5, dir: b.facing, at: now });
+    }
+    s.strokes = s.strokes.filter((l) => now - l.at < LASTS[l.kind]).slice(-STROKES);
+    strokes.current.forEach((mesh, i) => {
+      const l = s.strokes[i];
+      mesh.visible = !!l;
+      if (!l) return;
+      mesh.position.set(l.x, 0.37, l.z);
+      mesh.rotation.y = l.dir;
+      mesh.scale.setScalar(l.size);
+      const u = mesh.material.uniforms;
+      u.kind.value = { swoosh: 0, claws: 1, slam: 2, crash: 3 }[l.kind];
+      u.size.value.set(l.size, l.size);
+      u.span.value = l.span ?? 3.2;
+      u.inner.value = l.inner ?? 0;
+      u.t.value = now;
+      u.k.value = (now - l.at) / LASTS[l.kind];
+      u.fade.value = 0.5 + 0.5 * settings.effects;
+    });
+    // lumps of the wall fly back and settle
+    const hit = s.strokes.find((l) => l.kind === 'crash');
+    rubble.current.visible = !!hit;
+    if (hit) {
+      const age = now - hit.at;
+      for (let i = 0; i < RUBBLE; i++) {
+        const a = hit.dir + Math.PI + ((i * 0.618) % 1 - 0.5) * 2.6, speed = 2.5 + ((i * 0.377) % 1) * 6, up = 4 + ((i * 0.233) % 1) * 5;
+        const t = Math.min(age, (up + Math.sqrt(up * up + 2 * 18 * 1.2)) / 18); // until it is back on the ground
+        chunk.position.set(hit.x + Math.sin(a) * speed * t, Math.max(0.1, 1.2 + up * t - 9 * t * t), hit.z + Math.cos(a) * speed * t);
+        chunk.rotation.set(t * (3 + i % 5), t * (2 + i % 3), i);
+        chunk.scale.setScalar((0.16 + ((i * 0.71) % 1) * 0.28) * Math.min(1, (LASTS.crash - age) * 3));
+        chunk.updateMatrix();
+        rubble.current.setMatrixAt(i, chunk.matrix);
+      }
+      rubble.current.instanceMatrix.needsUpdate = true;
     }
     s.landed = s.landed.filter((l) => now - l.at < FLASH);
     flashes.current.forEach((mesh, i) => {
@@ -243,6 +365,10 @@ export function BossMarks() {
     <>
       {materials.marks.map((m, i) => <mesh key={i} ref={(r) => { marks.current[i] = r; }} geometry={flat} material={m} frustumCulled={false} visible={false} />)}
       {materials.flashes.map((m, i) => <mesh key={i} ref={(r) => { flashes.current[i] = r; }} geometry={flat} material={m} frustumCulled={false} renderOrder={3} visible={false} />)}
+      {materials.strokes.map((m, i) => <mesh key={i} ref={(r) => { strokes.current[i] = r; }} geometry={flat} material={m} frustumCulled={false} renderOrder={3} visible={false} />)}
+      <instancedMesh ref={rubble} args={[rubbleShape, undefined, RUBBLE]} frustumCulled={false} visible={false}>
+        <meshStandardMaterial color="#8d8378" emissive="#2a231c" roughness={0.9} />
+      </instancedMesh>
       <mesh ref={shout} geometry={flat} material={materials.roar} scale={9} frustumCulled={false} renderOrder={3} visible={false} />
     </>
   );

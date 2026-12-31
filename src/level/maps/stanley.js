@@ -131,18 +131,7 @@ m.prop('flamingo', 0.4, 6, { scale: 1.4, solid: false });
 m.prop('mower', 2.6, -4.4, { rot: 90, solid: false });
 
 // ---- Malkin Bowl: the shell and stage north of the lawn, facing the audience ----
-m.box(27.5, 11.5, 38.5, 16, 0.8, PLANKS);                      // stage
-for (let i = 0; i <= 12; i++) {                                // the curved back of the shell
-  const a = Math.PI + (i * Math.PI) / 12;
-  const x = 33 + Math.cos(a) * 5.4, z = 15 + Math.sin(a) * 4.6;
-  m.box(x - 0.75, z - 0.75, x + 0.75, z + 0.75, 2.6 + Math.sin((i * Math.PI) / 12) * 2.6, i % 2 ? '#cfc6ae' : '#ddd5bf');
-}
-m.box(29.5, 10.6, 36.5, 12.6, 0.35, '#8a4a36', { y: 5.2, ghost: true }); // its hood
-m.box(28.2, 11.6, 37.8, 13, 0.3, '#9c5540', { y: 4.4, ghost: true });
-for (const x of [27.8, 38.2]) {
-  m.box(x - 0.3, 15.2, x + 0.3, 15.8, 3.6, '#8a4a36');
-  m.shape('dome', x, 15.5, [0.35], '#ffcf6e', { y: 3.85 });
-}
+m.prop('spBowl', 33, 13);
 for (const [x, z] of [[19, 19.5], [41, 19.5], [19, 34], [40, 34]]) m.box(x - 1.5, z - 0.3, x + 1.5, z + 0.3, 0.45, '#6b4a30'); // log benches
 m.prop('picnic', 15.8, 24, { rot: 90, height: 0.8 });
 m.prop('picnic', 42.2, 21.5, { rot: 90, height: 0.8 });
@@ -151,14 +140,7 @@ m.prop('recycling', 43, 32.5, { scale: 1.3 });
 
 // ---- the Hollow Tree: a ring of bark with a way in on the camera side ----
 const TREE = { x: -27, z: -34 };
-m.shape('cylinder', TREE.x, TREE.z, [1.7, 1.7, 0.1], '#1d130d', { y: 0.33 });
-for (let i = 0; i < 14; i++) {
-  const a = (i / 14) * Math.PI * 2;
-  if (i === 1 || i === 2) continue; // the opening, south-east
-  m.shape('cylinder', TREE.x + Math.cos(a) * 2.1, TREE.z + Math.sin(a) * 2.1, [0.38, 0.72, 3.4 + ((i * 7) % 5) * 0.55], i % 2 ? '#6b4532' : '#573523');
-  m.shape('cone', TREE.x + Math.cos(a) * 2.9, TREE.z + Math.sin(a) * 2.9, [0.5, 1.1, 7], '#4a2d1e'); // roots
-}
-m.colliders.push({ x: TREE.x, y: 2, z: TREE.z, hy: 2, r: 2.6 });
+m.prop('spHollow', TREE.x, TREE.z, { radius: 2.6 });
 
 // ---- big cedars and fallen logs along the forest paths ----
 for (const [x, z, s] of [[-5.5, -16, 1.5], [-5.5, -22.5, 1.3], [-6, -43, 1.5], [-9, -34.5, 1.4], [-36, -34.5, 1.5], [-42, -34, 1.3],
@@ -191,15 +173,7 @@ m.box(59.6, 44.3, 61.9, 46.3, 0.18, '#7a2e26', { y: 2, ghost: true });
 
 // Brockton Point lighthouse: red and white, on the north-east corner so it hides nothing
 const L = { x: 57, z: -55 };
-const WHITE = '#eae6dc', RED = '#b5302a';
-m.shape('cylinder', L.x, L.z, [1.55, 1.75, 0.5], '#8b8780');
-m.shape('cylinder', L.x, L.z, [1.3, 1.5, 2.6], WHITE, { y: 0.5 });
-m.shape('cylinder', L.x, L.z, [1.2, 1.3, 1.4], RED, { y: 3.1 });
-m.shape('cylinder', L.x, L.z, [1.05, 1.2, 2.2], WHITE, { y: 4.5 });
-m.shape('cylinder', L.x, L.z, [1.55, 1.55, 0.28], RED, { y: 6.7 });
-m.shape('cylinder', L.x, L.z, [0.75, 0.75, 1.1], '#ffe39a', { y: 6.98 });
-m.shape('cone', L.x, L.z, [1.05, 1.2, 16], RED, { y: 8.08 });
-m.colliders.push({ x: L.x, y: 2, z: L.z, hy: 2, r: 1.75 });
+m.prop('spLighthouse', L.x, L.z, { radius: 1.75 });
 // two small pieces of cover on the rim of the arena
 m.prop('crates', 42.3, -49, { rot: 90, height: 1.1 });
 m.prop('picnic', 50, -39, { height: 0.8 });

@@ -156,6 +156,43 @@ function prepare(scene, file) {
 // what stands on the map can hide the dad (flags have no footprint and are skipped)
 const hides = (scene, { cx, cz, w, d, y = 0, scale = 1 }) => addOccluder({ x: cx, z: cz, w, d, y0: y, y1: y + new THREE.Box3().setFromObject(scene).max.y * scale });
 
+// A copy of a model whose `Paint` material has another colour; geometry is shared.
+function painted(scene, paint) {
+  if (!paint) return scene;
+  const copy = scene.clone(true);
+  copy.traverse((o) => {
+    if (!o.isMesh || o.material.name !== 'Paint') return;
+    const source = o.material;
+    o.material = source.clone();
+    o.material.color.set(paint);
+    // the cut-away and rain patches are not copied by clone()
+    o.material.onBeforeCompile = source.onBeforeCompile;
+    o.material.customProgramCacheKey = source.customProgramCacheKey;
+  });
+  copy.updateMatrixWorld(true);
+  return copy;
+}
+
+// A copy of a model with the part named `name` turned about its own middle to face the camera (yaw 45),
+// leaning back a little, and glowing less so that its colour stays.
+function faced(scene, name) {
+  if (!name) return scene;
+  const copy = scene.clone(true);
+  const part = copy.getObjectByName(name);
+  part?.traverse((o) => {
+    if (!o.isMesh) return;
+    const middle = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).getCenter(new THREE.Vector3());
+    o.geometry = o.geometry.clone().translate(-middle.x, -middle.y, -middle.z).rotateX(-0.45).rotateY(Math.PI / 4).translate(middle.x, middle.y, middle.z);
+    const source = o.material;
+    o.material = source.clone();
+    o.material.emissiveIntensity = source.emissiveIntensity * 0.45;
+    o.material.onBeforeCompile = source.onBeforeCompile;
+    o.material.customProgramCacheKey = source.customProgramCacheKey;
+  });
+  copy.updateMatrixWorld(true);
+  return copy;
+}
+
 // What never moves: all placements of a model part in one square of the map are one draw call.
 const SQUARE = 32;
 const BATCH = !new URLSearchParams(window.location.search).has('nobatch'); // ?nobatch: one by one, to compare
@@ -166,7 +203,7 @@ function Scenery({ props }) {
   const [group, scenes] = useMemo(() => {
     const group = new THREE.Group(), scenes = {}, place = new THREE.Object3D(), m = new THREE.Matrix4();
     names.forEach((name, i) => {
-      const scene = scenes[name] = prepare(models[i].scene, PROPS[name].file);
+      const scene = scenes[name] = faced(painted(prepare(models[i].scene, PROPS[name].file), PROPS[name].paint), PROPS[name].face);
       const squares = Map.groupBy(props.filter((p) => p.name === name), (p) => `${Math.floor(p.x / SQUARE)},${Math.floor(p.z / SQUARE)}`);
       scene.traverse((part) => {
         if (!part.isMesh) return;

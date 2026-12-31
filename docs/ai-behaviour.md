@@ -44,12 +44,15 @@ Every boss guards the last flag:
 - It follows the dads up to 11 m from the ring. When they go further away, it walks back to its flag.
 - Shooting at it from far away does not work for free: for 4 seconds after a hit it comes up to 22 m out.
 - When it swings (red circle), compies and raptors jump out of the way. That is also a warning for the player.
+- Spino and Theri's big moves cover so much ground that compies and raptors also get off those red marks.
 
 | Boss | Map | Its own habit |
 |---|---|---|
-| Gary | Trout Lake, Stanley Park | Slow and straight on, through everything, hazards too. |
-| Linda | Kitsilano, Granville Island | Hits, steps back to complain, and comes again from the other side. Prefers the weaker dad. Walks around hazards. |
+| Gary | Trout Lake | Slow and straight on, through everything, hazards too. |
+| Linda | Kitsilano | Hits, steps back to complain, and comes again from the other side. Prefers the weaker dad. Walks around hazards. |
 | Doug | Gastown | Armoured: lumbers up to a dad who is far off, and slows right down once his tail reaches. Walks into hazards. His big moves are tail swings; only an opening gets full damage through. |
+| Spino | Granville Island | Straight at the dads. A charge that ends against a wall leaves him wide open. |
+| Theri | Stanley Park | Slow, long claws. Wide open while they are stuck in the ground after a slam. |
 | Kevin | Chinatown | Too much coffee: a short sprint every 9 seconds. Calls votes, see below. |
 | Ms. Rex | Downtown | Goes for whoever stands in her flag ring. |
 

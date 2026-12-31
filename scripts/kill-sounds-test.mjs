@@ -167,6 +167,25 @@ check('Doug roars in his own voice', count('doug_roar') - own === 1);
 const { SOUNDS } = await load('/src/audio/sounds.js');
 check('none of Doug\'s sounds is borrowed', ['doug_roar', 'doug_attack', 'doug_die'].every((n) => !SOUNDS[n].file));
 
+// Spino and Theri: voices, a cue for every move, and the right blow when it lands
+for (const [type, moves] of [['spino', ['charge', 'sides', 'lanes']], ['theri', ['slash', 'prune', 'slam']]]) {
+  combat.boss = { type, active: true, state: 'move', act: null, x: x + 6, z, speed: 0 }; const hello = count(`${type}_roar`);
+  tick(3); check(`${type} arrives in his own voice`, count(`${type}_roar`) - hello === 1);
+  for (const name of moves) {
+    tick(3); const had = count(`warn_${name}`);
+    combat.boss.act = { name }; tick(); tick();
+    check(`${type}: ${name}`, count(`warn_${name}`) - had === 1);
+    const blow = { sides: 'boss_tail', slash: 'boss_claw', prune: 'boss_claw', slam: 'boss_stick' }[name];
+    if (!blow) continue;
+    const n = count(blow); combat.blasts.push({ x: x + 3, z, r: 2.4, at: game.time, kind: 'fire', boss: true }); tick();
+    check(`${type}: the ${name} lands as ${blow}`, count(blow) - n === 1);
+  }
+}
+tick(3); combat.boss = { type: 'spino', active: true, state: 'move', act: { name: 'rest' }, x: x + 6, z, speed: 0 };
+const crashes = count('boss_crash'); combat.blasts.push({ x: x + 6, z, r: 3, at: game.time, kind: 'fire', boss: true }); tick();
+check('Spino crashes into the wall', count('boss_crash') - crashes === 1);
+check('nothing of theirs is borrowed', ['spino', 'theri'].every((t) => ['roar', 'attack', 'die'].every((k) => !SOUNDS[`${t}_${k}`].file)));
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

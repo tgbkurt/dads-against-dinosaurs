@@ -125,6 +125,18 @@ if (BOSSES[BOSS].armour) {
   check('his armour takes part of a hit', Math.abs(hp - boss.hp - 100 * BOSSES[BOSS].armour) < 0.01, (hp - boss.hp).toFixed(1));
 }
 
+// Spino: a charge that ends against a wall leaves him open for longer than one that only misses
+if (BOSSES[BOSS].charge?.crash) {
+  fight();
+  let crashed = 0, lanes = 0;
+  run(90, () => {
+    if (boss.act?.name === 'charge' && boss.act.wall) lanes++;
+    if (boss.act?.name === 'rest' && boss.act.after === BOSSES[BOSS].charge.crash) crashed++;
+    if (boss.state === 'chase') { place(one, 6, 0); place(two, -6, 0); }
+  });
+  check('he runs into walls and stands open for it', crashed > 0, `walls ahead in ${lanes} frames, crashed ${crashed}`);
+}
+
 // the two-dad moves
 if (BOSS === 'msrex') {
   const { updateStrikes } = await load('game/bosses');

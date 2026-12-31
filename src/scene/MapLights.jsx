@@ -34,6 +34,7 @@ const FRONT = {
   midRise: front(WARM, 45, 2.8, 4), skyscraper: front(COOL, 45, 2.8, 4),
   skytrainStation: front(COOL, 80, 5, 8),
   excavator: front(WORK, 60, 3, 4),
+  spBowl: front(WARM, 80, 3.5, 6),
   shopProduce: front(SHOP, 28, 2.4, 3.2), shopBBQ: front('#ff9a6a', 28, 2.4, 3.2), shopRestaurant: front(SHOP, 28, 2.4, 3.2),
   balconyA: front(WARM, 26, 2.2, 2.8), balconyB: front(WARM, 26, 2.2, 2.8), balconyC: front(WARM, 26, 2.2, 2.8),
   gate: front('#ff8a5a', 90, 5, 8), gardenArena: front(WARM, 90, 4, 9), memorial: front(WARM, 90, 4, 6), foodCart: front(COOL, 24, 2.2, 2.6),

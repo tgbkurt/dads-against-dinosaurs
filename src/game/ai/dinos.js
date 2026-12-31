@@ -22,6 +22,9 @@ export const HABITS = {
   caller: { flee: 1.15 },
   boss: { leash: 11, provoked: 22, memory: 4, home: 1.5 }, // how far a boss goes from its flag, and once it is shot at
   linda: { stepBack: 1.1 },
+  // `room`: during their big moves the small ones get this far off the red marks, so that the dads can read them
+  spino: { room: 0.5 },
+  theri: { room: 0.5 },
   doug: { far: 8, hurry: 1.25, near: 5, brace: 0.55 }, // lumbers up to a dad who is out of reach, plants himself near one
   // wanting to walk and getting nowhere for `after` seconds: forgets its habits for `plain` seconds and just takes the way
   stuck: { after: 1, moved: 0.5, plain: 1.8 },
@@ -158,6 +161,8 @@ const KINDS = {
     out.pace = (game.time + ai.n) % h.every < h.rush ? h.pace : 0.9;
   },
   msrex() {},
+  spino() {}, // straight at him; his moves are in bosses.js, the crowd makes room for them (beware)
+  theri() {},
   // Site foreman in plate armour: nothing hurries him once he is where his tail reaches (the moves are in bosses.js)
   doug(e, ai, px, pz, dist) {
     const h = HABITS.doug;
@@ -200,6 +205,16 @@ function beware(e) {
   }
   const { boss } = combat;
   if (SMALL.has(e.type) && boss?.active && boss.state === 'attack' && !boss.struck) from(boss.x, boss.z, DINOS[boss.type].range + REACH);
+  const room = SMALL.has(e.type) && boss?.active ? HABITS[boss.type]?.room : 0;
+  if (room) for (const w of combat.warnings) {
+    if (!w.boss) continue;
+    if (w.r !== undefined) { from(w.x, w.z, w.r + room); continue; }
+    // a lane: to the side of it that it is on already
+    const ox = e.x - w.x, oz = e.z - w.z, sin = Math.sin(w.angle), cos = Math.cos(w.angle), along = ox * sin + oz * cos, off = ox * cos - oz * sin;
+    if (along < -room || along > w.len + room || Math.abs(off) > w.width + room) continue;
+    const side = off >= 0 ? 1 : -1;
+    ax += side * cos; az -= side * sin;
+  }
   if (!ax && !az) return;
   const len = Math.hypot(out.dx, out.dz) || 1;
   out.dx = out.dx / len + ax * 1.6;

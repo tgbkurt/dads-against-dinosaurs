@@ -368,6 +368,10 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .plan h2 { font: 400 46px/54px var(--title); text-transform: uppercase; }
 .plan li b { font-weight: 800; }
 .places { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+/* seven maps: on a wide window the text column is wider, so that the map screen needs no scroll */
+.plan .places { gap: 6px; margin: 10px 0; }
+.plan .places a { padding: 3px 9px; }
+@media (min-width: 1100px) { .plan > svg + aside { max-width: 410px; } }
 .places a { padding: 6px 12px; background: #4b2a1c; color: var(--cream); text-decoration: none; }
 .places a.on, .places a:hover { background: var(--fire); color: var(--ink); }
 nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/24px var(--text); }
