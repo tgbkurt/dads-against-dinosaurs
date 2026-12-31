@@ -138,7 +138,7 @@ export const PROPS = {
   flag: { file: 'DAD_PRP_TerritoryFlag_Planted', box: [-0.28, 1.16, -0.28, 0.28] },
 };
 
-// Landmarks of Gastown, Granville Island and Stanley Park (Med's models; no weathered copies).
+// Landmarks of Gastown, Granville Island and Stanley Park (hand-made models; no weathered copies).
 const LANDMARKS = {
   giShed: ['GI_MarketShed', [-9, 9, -5.03, 5.03]],
   gtStation: ['GT_WaterfrontStation', [-15, 15, -4.5, 4.5]],
