@@ -32,7 +32,7 @@ const music = (name, fade) => loop('music', MUSIC[name].stem, MUSIC[name].level,
 const DIE = { compy: ['compy_die'], raptor: ['raptor_die'], pachy: ['pachy_die'], dilo: ['raptor_die', 1.3], caller: ['pachy_die', 0.8] }; // the bomber dies with its blast
 const ATTACK = { compy: ['compy_chirp'], raptor: ['raptor_attack'], pachy: ['pachy_grunt'], bomber: ['boil'] }; // the spitter: when it spits; the caller: see watchMarks
 const HEAVY = ['pachy', 'caller'];
-const STEPS = { gary: 0.62, msrex: 0.55, kevin: 0.42 }; // seconds between two steps; Linda flies
+const STEPS = { gary: 0.62, msrex: 0.55, kevin: 0.42, doug: 0.7 }; // seconds between two steps; Linda flies
 
 const before = new Map(); // dinosaur -> what it was doing in the last frame
 const seenBlasts = new WeakSet(), seenGlobs = new WeakSet(), seenArcs = new WeakSet(), seenWarnings = new WeakSet();

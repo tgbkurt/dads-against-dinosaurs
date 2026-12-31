@@ -96,10 +96,12 @@ export function MapHud() {
 
   useEffect(() => { game.paused = !!open; }, [open]);
 
+  const shown = MAPS.filter((m) => !m.unlisted || m === MAP);
   const places = (
     <>
-      {MAPS.map((m) => <a key={m.id} className={MAP === m ? 'on' : ''} href={link(m.id)}>{m.name}</a>)}
-      <a className={MAP ? '' : 'on'} href={link(null)}>Gastown</a>
+      {shown.map((m) => <a key={m.id} className={MAP === m ? 'on' : ''} href={link(m.id)}>{m.name}</a>)}
+      {/* the first test area gives up its link once the Gastown map is in the list */}
+      {!shown.some((m) => m.id === 'gastown') && <a className={MAP ? '' : 'on'} href={link(null)}>Gastown</a>}
     </>
   );
 

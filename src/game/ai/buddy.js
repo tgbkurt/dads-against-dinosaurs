@@ -1,6 +1,7 @@
 // How the second dad thinks while nobody plays him. The rules in words are in docs/ai-behaviour.md.
 // He only answers with what a player could press: a direction, dash and ability. A second player replaces this file's answer.
 import { PLAYER } from '../../config.js';
+import { BOSSES } from '../bosses.js';
 import { DASH } from '../skills.js';
 import { game } from '../state.js';
 import { hazard, vents } from '../world.js';
@@ -24,6 +25,7 @@ export const BUDDY = {
   stuck: 0.5, sidestep: 0.25, detour: 1.5,
   revive: 1.2, // how close he stands to help him up
   crowd: { blower: 4, cooler: 5 }, // dinosaurs his ability has to catch
+  opening: 8, // a boss who stands open counts this much closer when he picks whom to shoot
 };
 
 const mind = { side: 1, resting: false, sideAt: 0, thinkAt: 0, ox: 0, oz: 0, tx: 0, tz: 0, crowded: false, mx: 0, mz: 0, at: 0, wasX: 0, wasZ: 0, movedAt: 0, plainUntil: 0, around: 1, aroundUntil: 0 };
@@ -132,7 +134,8 @@ function go(x, z, strength = 1) {
 function wantsAbility(self) {
   const { x, z } = self.position;
   if (game.time < self.nextAbility || !chasers.length) return false;
-  const { boss } = combat, big = boss?.active && boss.state !== 'die' && Math.hypot(boss.x - x, boss.z - z) < 7;
+  // against armour he keeps the ability for an opening
+  const { boss } = combat, big = boss?.active && boss.state !== 'die' && Math.hypot(boss.x - x, boss.z - z) < 7 && (!BOSSES[boss.type]?.armour || boss.openUntil > game.time);
   if (self.id === 'hank') { // the blower: whoever is close, and bombers and salesmen above all
     let n = 0;
     for (const { e, d } of chasers) if (d < 5.5) n += e.type === 'bomber' || e.type === 'pachy' || e.elite ? 2 : 1;
@@ -264,6 +267,7 @@ export function buddyTarget(lead, { down, target }, e) {
   const d = Math.hypot(e.x - lead.position.x, e.z - lead.position.z);
   if (d < 3) score -= down ? 4 : 2;
   if (e === target && !DINOS[e.type].boss && !e.elite) score += 1.5; // not both on the same small one
+  if (DINOS[e.type].boss && e.openUntil > game.time) score -= BUDDY.opening;
   return score;
 }
 

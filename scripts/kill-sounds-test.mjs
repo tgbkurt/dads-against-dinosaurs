@@ -155,6 +155,18 @@ for (const e of bitten) e.smackAt = game.time;
 tick();
 check('twelve tong hits at once make one click click', count('sandal_smack') - clicks === 1, `${count('sandal_smack') - clicks}`);
 
+// Doug: his own voice, and a cue for every one of his moves
+boss.type = 'doug'; boss.state = 'move'; boss.act = null; combat.boss = { ...boss }; tick(3); tick(0.5);
+for (const name of ['sweep', 'spin', 'stomp', 'charge']) {
+  tick(2); const had = count(`warn_${name}`);
+  combat.boss.act = { name }; tick(); tick();
+  check(`Doug: ${name}`, count(`warn_${name}`) - had === 1);
+}
+tick(2); combat.boss.state = 'roar'; combat.boss.act = null; const own = count('doug_roar'); tick(); tick();
+check('Doug roars in his own voice', count('doug_roar') - own === 1);
+const { SOUNDS } = await load('/src/audio/sounds.js');
+check('none of Doug\'s sounds is borrowed', ['doug_roar', 'doug_attack', 'doug_die'].every((n) => !SOUNDS[n].file));
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

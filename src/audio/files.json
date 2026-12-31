@@ -261,6 +261,21 @@
   "tongs_1",
   "tongs_2"
  ],
+ "doug_roar": [
+  "doug_roar"
+ ],
+ "doug_attack": [
+  "doug_attack"
+ ],
+ "doug_die": [
+  "doug_die"
+ ],
+ "warn_sweep": [
+  "warn_sweep"
+ ],
+ "warn_spin": [
+  "warn_spin"
+ ],
  "kill_pop": [
   "kill_pop_1",
   "kill_pop_2",

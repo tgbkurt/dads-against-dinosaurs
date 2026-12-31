@@ -9,7 +9,7 @@ const server = await createServer({ server: { port: 5195, hmr: false, watch: nul
 await server.listen();
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const picked = process.argv.slice(2);
-const maps = picked.length ? picked : ['trout-lake', 'kitsilano', 'downtown', 'chinatown'];
+const maps = picked.length ? picked : ['trout-lake', 'kitsilano', 'downtown', 'chinatown', 'gastown', 'granville', 'stanley'];
 let failed = 0;
 
 await Promise.all(maps.map(async (map, n) => {
@@ -89,7 +89,8 @@ await Promise.all(maps.map(async (map, n) => {
       }
       const { job } = world;
       const zone = MAP.zones.find((z) => !z.final && !game.flags[z.id].raised && path(z.x, z.z)[cell(p.x, p.z)] >= 0) ?? MAP.zones.find((z) => !game.flags[z.id].raised);
-      const stash = rewards.find((r) => !r.taken && path(r.x, r.z)[cell(p.x, p.z)] >= 0 && Math.hypot(r.x - p.x, r.z - p.z) < 26);
+      // by the way there, not in a straight line: across a fence a stash can be a long walk, and he would dither
+      const stash = rewards.find((r) => { const steps = r.taken ? -1 : path(r.x, r.z)[cell(p.x, p.z)]; return steps >= 0 && steps * 0.5 < 36; });
       log.stashes = rewards.filter((r) => r.taken).length;
       const goal = (partner?.self.down && partner.body.position) || (combat.escape ?? stash ?? (job && !job.elite && log.jobs < 2 ? job : zone));
       log.jobs = world.done;

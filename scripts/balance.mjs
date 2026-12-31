@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const [, self, runs = '10', dad, id] = process.argv;
 
 if (!dad) {
-  const jobs = ['alex', 'murat'].flatMap((d) => ['trout-lake', 'kitsilano', 'chinatown', 'downtown'].map((m) => [d, m]));
+  const jobs = ['alex', 'murat'].flatMap((d) => ['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley'].map((m) => [d, m]));
   await Promise.all(jobs.map(([d, m]) => new Promise((done) => {
     let out = '';
     const child = spawn(process.execPath, [self, runs, d, m], { stdio: ['ignore', 'pipe', 'inherit'] });

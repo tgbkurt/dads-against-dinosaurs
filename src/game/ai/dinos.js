@@ -22,6 +22,7 @@ export const HABITS = {
   caller: { flee: 1.15 },
   boss: { leash: 11, provoked: 22, memory: 4, home: 1.5 }, // how far a boss goes from its flag, and once it is shot at
   linda: { stepBack: 1.1 },
+  doug: { far: 8, hurry: 1.25, near: 5, brace: 0.55 }, // lumbers up to a dad who is out of reach, plants himself near one
   // wanting to walk and getting nowhere for `after` seconds: forgets its habits for `plain` seconds and just takes the way
   stuck: { after: 1, moved: 0.5, plain: 1.8 },
   kevin: { every: 9, rush: 1.6, pace: 1.3 },
@@ -157,6 +158,11 @@ const KINDS = {
     out.pace = (game.time + ai.n) % h.every < h.rush ? h.pace : 0.9;
   },
   msrex() {},
+  // Site foreman in plate armour: nothing hurries him once he is where his tail reaches (the moves are in bosses.js)
+  doug(e, ai, px, pz, dist) {
+    const h = HABITS.doug;
+    out.pace = dist > h.far ? h.hurry : dist < h.near ? h.brace : 1;
+  },
 };
 
 const toPost = new Int32Array((HALF * 2) ** 2); // distances to the last flag, for the boss on its way back

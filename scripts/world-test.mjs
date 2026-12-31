@@ -35,7 +35,7 @@ async function open(query) {
   return page;
 }
 
-for (const map of ['trout-lake', 'kitsilano', 'downtown', 'chinatown']) {
+for (const map of ['trout-lake', 'kitsilano', 'downtown', 'chinatown', 'gastown', 'granville', 'stanley']) {
   // first load finds where a hazard is, second load starts right next to it
   let page = await open(`map=${map}&fx=low`);
   const spots = await page.evaluate(() => window.__world.vents.map((v) => [v.x, v.z]));

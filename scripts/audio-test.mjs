@@ -57,21 +57,24 @@ const run = async (map, dad) => {
     for (const { stats: s } of window.__dad.dads) Object.assign(s, { damage: 0, push: 0 }); // a pushed runner never arrives
     combat.queue.length = 0;
     for (const e of enemies) Object.assign(e, { active: false, state: 'off' });
+    // the side of the spawn with a clear run: in Chinatown a fence stands 4 m to the east
+    const { clearWalk } = await import('/src/game/combat.js');
+    const side = [[1, 0], [0, -1], [-1, 0], [0, 1]].find(([i, k]) => clearWalk(x, z, x + i * 9, z + k * 9)) ?? [1, 0];
     const put = (type, d, more) => {
       const e = enemies.find((q) => !q.active && q.type === type);
-      return e && Object.assign(e, { active: true, state: 'chase', stun: 0, hp: 1e5, t: 0, gang: -1, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, burnUntil: 0, rageUntil: 0, struck: false, elite: false, x: x + d, z, ...more });
+      return e && Object.assign(e, { active: true, state: 'chase', stun: 0, hp: 1e5, t: 0, gang: -1, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, burnUntil: 0, rageUntil: 0, struck: false, elite: false, x: x + side[0] * d, z: z + side[1] * d, ...more });
     };
     const kill = (e) => { if (e?.active) { e.state = 'die'; e.t = 0; } };
-    const boss = enemies.find((e) => ['gary', 'linda', 'kevin', 'msrex'].includes(e.type)).type;
+    const boss = enemies.find((e) => ['gary', 'linda', 'kevin', 'msrex', 'doug'].includes(e.type)).type;
     for (const [type, d] of [['compy', 1], ['raptor', 2], ['pachy', 6], ['dilo', 5], ['bomber', 2], ['caller', 8]]) {
       const e = put(type, d);
       await wait(type === 'dilo' ? 2600 : type === 'caller' ? 2200 : 1500);
       kill(e);
       await wait(150);
     }
-    combat.boss = put(boss, 9); await wait(3000); combat.boss.x = x + 2; combat.boss.z = z; await wait(2500);
+    combat.boss = put(boss, 9); await wait(3000); combat.boss.x = x + side[0] * 2; combat.boss.z = z + side[1] * 2; await wait(2500);
     // a boss may step back or be on its way to the second dad: give it a little longer to take its swing
-    for (let i = 0; i < 20 && !window.__audio.audio.played[`_attack`]; i++) { combat.boss.x = x + 1.5; combat.boss.z = z; await wait(300); }
+    for (let i = 0; i < 20 && !window.__audio.audio.played[`_attack`]; i++) { combat.boss.x = x + side[0] * 1.5; combat.boss.z = z + side[1] * 1.5; await wait(300); }
     const bossTrack = window.__audio.audio.track;
     kill(combat.boss); await wait(300);
     const mapTrack = window.__audio.audio.track;
@@ -123,7 +126,7 @@ const run = async (map, dad) => {
   });
   const want = [dad === 'alex' ? 'alex_shotgun_fire' : 'murat_blast_fire', 'hit_small', 'hit_heavy', 'compy_chirp', 'compy_die', 'raptor_attack', 'raptor_die', 'pachy_grunt', 'pachy_die', 'spit', 'splat', 'boil', 'explosion', 'caller',
     `${played.boss}_roar`, `${played.boss}_attack`, `${played.boss}_die`, 'dash', dad === 'alex' ? 'leaf_blower' : 'cooler_throw', 'grill_burst', 'joke_rimshot', 'joke_crickets', 'sandal_smack', 'zap', 'ice_burst', 'steam', 'splash',
-    'pickup_cap', 'pickup_sandwich', 'level_up', 'ui_select', 'ui_open', 'ui_close', 'flag_start', 'flag_rope', 'flag_raised', 'monitor_squeal', 'wave_horn', 'dad_hurt', 'ignite', 'heartbeat', 'van_start', 'van_horn', ...(map === 'trout-lake' ? [] : ['rumble']), ...(played.gates ? ['gate'] : []), ...(played.rewards ? ['stash'] : [])];
+    'pickup_cap', 'pickup_sandwich', 'level_up', 'ui_select', 'ui_open', 'ui_close', 'flag_start', 'flag_rope', 'flag_raised', 'monitor_squeal', 'wave_horn', 'dad_hurt', 'ignite', 'heartbeat', 'van_start', 'van_horn', ...(['trout-lake', 'stanley'].includes(map) ? [] : ['rumble']) /* mud does not erupt */, ...(played.gates ? ['gate'] : []), ...(played.rewards ? ['stash'] : [])];
   const silent = want.filter((name) => !played[name]);
   check(`${label} every event is heard`, !silent.length, silent.length ? `without sound: ${silent.join(', ')}` : `${want.length} sounds`);
   check(`${label} boss music and back`, played.bossTrack === 'music_boss' && played.mapTrack === MUSIC[map].stem, `${played.bossTrack}, ${played.mapTrack}`);
@@ -181,7 +184,7 @@ const run = async (map, dad) => {
 };
 
 const only = process.argv[2];
-const RUNS = [['trout-lake', 'alex'], ['kitsilano', 'murat'], ['downtown', 'alex'], ['chinatown', 'murat']].filter(([map]) => !only || only.split(',').includes(map));
+const RUNS = [['trout-lake', 'alex'], ['kitsilano', 'murat'], ['downtown', 'alex'], ['chinatown', 'murat'], ['gastown', 'alex'], ['granville', 'murat'], ['stanley', 'alex']].filter(([map]) => !only || only.split(',').includes(map));
 for (let i = 0; i < RUNS.length; i += 2) await Promise.all(RUNS.slice(i, i + 2).map((r) => run(...r).catch((e) => check(r.join(), false, e.message))));
 if (!only || only.split(',').includes('select')) {
   const { page, errors } = await open('select', () => window.__audio && document.querySelector('.dads'));

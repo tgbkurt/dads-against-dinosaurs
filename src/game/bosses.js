@@ -1,4 +1,4 @@
-// The four bosses: phases by health, and big moves with a warning on the ground and an opening afterwards.
+// The bosses: phases by health, and big moves with a warning on the ground and an opening afterwards.
 // Plain logic, runs in Node. combat.js hands in what it needs with setupBosses(), so there is no import loop.
 // The simple melee swing and Kevin's vote stay in combat.js.
 import { game } from './state.js';
@@ -13,6 +13,8 @@ export const BOSSES = {
   linda: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['towels'], ['rope', 'towels'], ['rope', 'towels', 'charge']] },
   kevin: { phases: [0.66, 0.33], every: [4.5, 4, 3.5], moves: [['stomp'], ['spill', 'stomp'], ['spill', 'charge', 'stomp']] },
   msrex: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['charge', 'march'], ['march', 'apart', 'charge'], ['together', 'march', 'apart', 'charge']] },
+  // armour: the share of damage that gets through while he is not open
+  doug: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['sweep'], ['stomp', 'sweep'], ['spin', 'sweep', 'charge']], armour: 0.65 },
 };
 
 export const MOVE = {
@@ -24,6 +26,9 @@ export const MOVE = {
   rope: { len: 20, width: 0.9, wind: 1.4, damage: 1, stay: 7, tick: 5, open: 1.5 },
   spill: { r: 2, ring: 4.2, n: 5, wind: 1.2, damage: 0.8, stay: 6, tick: 7, open: 1.5 },
   march: { r: 2.4, n: 4, step: 3.2, wind: 1.1, gap: 0.3, damage: 1, open: 1.8 },
+  // Doug's tail: an arc of blows at the dad he turns his back on, and all the way round with one gap to stand in
+  sweep: { r: 2.3, far: 3.9, n: 5, spread: 0.62, wind: 1.2, gap: 0.14, damage: 1, open: 2.2 },
+  spin: { r: 2, far: 4.4, n: 8, wind: 1.3, gap: 0.14, damage: 0.9, open: 2.6 },
   // the two that need both dads; skipped when only one is standing
   apart: { r: 4, wind: 2, damage: 24, open: 1.5 }, // each dad's circle hurts the other one: split up
   together: { r: 3.2, wind: 2.4, alone: 40, shared: 10, missed: 26, open: 2.2 }, // one circle, the damage is shared: regroup
@@ -48,6 +53,8 @@ export function clearBoss() {
 /** Damage stops at the next phase's line, so that a strong build still sees every phase. */
 export function bossDamage(e, amount) {
   if (e.state === 'roar') return 0;
+  const armour = BOSSES[e.type]?.armour;
+  if (armour && !(e.openUntil > game.time)) amount *= armour;
   const line = BOSSES[e.type]?.phases[(e.phase ?? 1) - 1];
   if (line === undefined) return amount;
   const at = api.DINOS[e.type].hp * line;
@@ -164,6 +171,23 @@ const BEGIN = {
       strike(e, circle(e.x + Math.sin(a) * far, e.z + Math.cos(a) * far, m.r), { wind: m.wind + i * m.gap, damage: m.damage * api.DINOS[e.type].damage });
     }
     hold(e, 'march', m.wind + (m.n - 1) * m.gap, m.open);
+  },
+  sweep(e) { // he turns his back, and the tail comes round from one side to the other
+    const m = MOVE.sweep, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z), way = e.turn % 2 ? 1 : -1;
+    e.facing = a + Math.PI;
+    for (let i = 0; i < m.n; i++) {
+      const b = a + way * (i - (m.n - 1) / 2) * m.spread;
+      strike(e, circle(e.x + Math.sin(b) * m.far, e.z + Math.cos(b) * m.far, m.r), { wind: m.wind + i * m.gap, damage: m.damage * api.DINOS[e.type].damage });
+    }
+    hold(e, 'sweep', m.wind + (m.n - 1) * m.gap, m.open);
+  },
+  spin(e) { // the whole way round; the place left out, opposite the dad he watches, is safe
+    const m = MOVE.spin, { x, z } = pos(target(e)), a = Math.atan2(x - e.x, z - e.z) + Math.PI;
+    for (let i = 1; i < m.n; i++) {
+      const b = a + (i / m.n) * Math.PI * 2;
+      strike(e, circle(e.x + Math.sin(b) * m.far, e.z + Math.cos(b) * m.far, m.r), { wind: m.wind + i * m.gap, damage: m.damage * api.DINOS[e.type].damage });
+    }
+    hold(e, 'spin', m.wind + (m.n - 1) * m.gap, m.open);
   },
   apart(e) {
     const m = MOVE.apart;

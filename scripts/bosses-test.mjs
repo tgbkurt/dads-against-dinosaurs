@@ -1,9 +1,9 @@
-// The four boss fights in plain Node: phases, big moves, warnings and openings. node scripts/bosses-test.mjs
+// The boss fights of all seven maps in plain Node: phases, big moves, warnings and openings. node scripts/bosses-test.mjs
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const [, self, id] = process.argv;
-const MAPS = ['trout-lake', 'kitsilano', 'chinatown', 'downtown'];
+const MAPS = ['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley'];
 
 if (!id) {
   let bad = 0;
@@ -116,6 +116,14 @@ run(0.2);
 const before = boss.hp;
 C.hit(boss, 10);
 check('an opening doubles damage', boss.mark === 'open' && Math.abs(before - boss.hp - 20) < 0.01, (before - boss.hp).toFixed(1));
+
+// armour: only part of a hit gets through until he stands open
+if (BOSSES[BOSS].armour) {
+  fight();
+  const hp = boss.hp;
+  C.hit(boss, 100);
+  check('his armour takes part of a hit', Math.abs(hp - boss.hp - 100 * BOSSES[BOSS].armour) < 0.01, (hp - boss.hp).toFixed(1));
+}
 
 // the two-dad moves
 if (BOSS === 'msrex') {

@@ -42,7 +42,7 @@ const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 180000
 
 // PAGES=2 opens at most two game pages at once, for when memory is short
 const runs = [
-...['trout-lake', 'kitsilano', 'chinatown', 'downtown'].map((id) => async () => {
+...['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley'].map((id) => async () => {
   const page = await open(`map=${id}`);
   const start = await state(page);
   check(`${id}: gangs wait on the route`, start.waiting >= 15 && start.chasing === 0, `${start.waiting} waiting`);

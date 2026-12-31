@@ -13,6 +13,10 @@ export const HAZARDS = {
   kitsilano: { kind: 'water', name: 'Burst water main', r: 2.3, every: 7, warn: 1.3, hurt: 6, damage: 30, touch: (e) => chill(e, 3) },
   downtown: { kind: 'steam', name: 'Steam vent', r: 2.2, every: 6.5, warn: 1.2, hurt: 8, damage: 40, touch: (e) => stun(e, 1.2) },
   chinatown: { kind: 'fire', name: 'Firecracker crate', r: 2.4, every: 7.5, warn: 1.3, hurt: 8, damage: 34, touch: ignite },
+  // the three newer maps reuse these kinds
+  gastown: { kind: 'steam', name: 'Steam vent', r: 2.2, every: 6.5, warn: 1.2, hurt: 8, damage: 40, touch: (e) => stun(e, 1.2) },
+  granville: { kind: 'water', name: 'Burst water main', r: 2.3, every: 7, warn: 1.3, hurt: 6, damage: 30, touch: (e) => chill(e, 3) },
+  stanley: { kind: 'mud', name: 'Deep mud', r: 2.6, slow: 0.55 },
 };
 export const hazard = HAZARDS[MAP?.id];
 export const vents = []; // {x, z, next, struck}

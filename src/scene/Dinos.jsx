@@ -101,7 +101,7 @@ function Dino({ enemy, turn }) {
       rig.playing = want;
     }
     rig.last = enemy.t;
-    action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1)) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
+    action.setEffectiveTimeScale(charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? Math.min(3, enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1))) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
     rig.owed += Math.min(delta, 0.1);
     if (near || (frame + turn) % 2 === 0) { rig.mixer.update(rig.owed); rig.owed = 0; }
   }, -8.4);

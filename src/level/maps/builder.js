@@ -106,6 +106,15 @@ export function createMap({ id, name, spawn, ground, seed }) {
   map.gates = [];
   map.gate = (gateId, x0, z0, x1, z1, { opens = null, group = null, slide = [0, 0], models = [] } = {}) =>
     map.gates.push({ id: gateId, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, opens, group, slide, models });
+  // A gate drawn as a row of barricades from one end of a gap to the other (along X or along Z).
+  map.barrier = (gateId, x0, z0, x1, z1, options) => {
+    const alongX = z0 === z1, length = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(length / 3));
+    const models = Array.from({ length: n }, (_, i) => ({
+      name: 'dtlBorderBarricade', rot: alongX ? 0 : 90, scale: length / n / 3,
+      x: alongX ? x0 + (length * (i + 0.5)) / n : x0, z: alongX ? z0 : z0 + (length * (i + 0.5)) / n,
+    }));
+    map.gate(gateId, alongX ? x0 : x0 - 0.75, alongX ? z0 - 0.75 : z0, alongX ? x1 : x1 + 0.75, alongX ? z1 + 0.75 : z1, { ...options, models });
+  };
   // Something worth a detour, at the end of a dead end. `gang` is the index of the gang that guards it.
   map.rewards = [];
   map.reward = (rewardId, x, z, gang = null) => map.rewards.push({ id: rewardId, x, z, gang });

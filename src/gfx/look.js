@@ -12,6 +12,9 @@ const LOOKS = {
   chinatown: { wet: 1, puddle: 0.54, fog: 0.14, fogTop: 7, mist: '#6c7796', surf: 0, wetOn: null },
   'trout-lake': { wet: 0.95, puddle: 0.57, fog: 0.15, fogTop: 7, mist: '#64809a', surf: 0.12, wetOn: ['#8d8a85', '#a9a59d', '#4a4d55'] },
   kitsilano: { wet: 0.95, puddle: 0.58, fog: 0.14, fogTop: 7, mist: '#587699', surf: 1, wetOn: ['#cfc6b4', '#9a7650'] },
+  gastown: { wet: 1, puddle: 0.53, fog: 0.16, fogTop: 7, mist: '#737591', surf: 0, wetOn: null },
+  granville: { wet: 0.95, puddle: 0.55, fog: 0.15, fogTop: 7, mist: '#5f7ba6', surf: 0.3, wetOn: null },
+  stanley: { wet: 0.9, puddle: 0.6, fog: 0.17, fogTop: 7, mist: '#5d7f86', surf: 0.15, wetOn: ['#a9a59d', '#c9c3b6', '#43464e', '#3f424a', '#9a7650'] },
 };
 export const LOOK = LOOKS[MAP?.id] ?? LOOKS.downtown;
 

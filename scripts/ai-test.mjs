@@ -66,7 +66,7 @@ async function start(map, { quiet = true } = {}) {
 
 try {
   // ---- bosses ----
-  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown']) {
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley']) {
     const g = await start(map), last = g.MAP.zones.find((q) => q.final), boss = g.enemies.find((e) => e.type === g.BOSS);
     const far = (e) => Math.hypot(e.x - last.x, e.z - last.z);
     g.raise(...g.MAP.zones.filter((q) => !q.final).map((q) => q.id));
@@ -163,7 +163,7 @@ try {
   }
 
   // ---- everything arrives: from each raid direction to each flag, on all maps ----
-  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown']) {
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley']) {
     const g = await start(map), boss = g.enemies.find((e) => e.type === g.BOSS);
     Object.assign(boss, { active: false, state: 'off' });
     for (const gate of g.gates) gate.open = true;
@@ -189,6 +189,29 @@ try {
       for (const e of sent) if (!came.has(e)) lost.push(`${zone.id}: ${e.type} ${e.state} at ${e.x.toFixed(0)},${e.z.toFixed(0)}, ${g.field[g.index(e.x, e.z)]} steps, speed ${e.speed.toFixed(1)}`);
     }
     check(`${map}: every dinosaur finds the dads at every flag`, !late, `${all - late} of ${all} ${lost.join('; ')}`);
+  }
+
+  // ---- Doug: the second dad against the tail, and his openings ----
+  {
+    const g = await start('gastown'), last = g.MAP.zones.find((q) => q.final), boss = g.enemies.find((e) => e.type === g.BOSS);
+    g.raise(...g.MAP.zones.filter((q) => !q.final).map((q) => q.id));
+    g.updateFlags(g.MAP, 0);
+    for (const gate of g.gates) gate.open = true;
+    g.refreshGrid();
+    g.putBoth(last.x + 4, last.z + 4);
+    g.combat.moreAt = Infinity;
+    let moves = 0, was = null, open = 0, onHim = 0, seen = 0;
+    g.run(90, () => {
+      g.heal();
+      g.combat.queue.length = 0;
+      for (const e of g.enemies) if (e !== boss && e.active) Object.assign(e, { active: false, state: 'off' });
+      boss.hp = Math.max(boss.hp, 500);
+      seen += g.partner.self.hurtBy.doug ?? 0; g.partner.self.hurtBy.doug = 0;
+      if (boss.act && boss.act !== was && boss.act.name !== 'rest') { was = boss.act; moves++; }
+      if (boss.openUntil > g.game.time && g.away(boss, g.partner) < 9) { open++; if (g.partner.self.target === boss) onHim++; }
+    });
+    check('second dad gets through Doug\'s moves', moves >= 8 && seen < 60, `${moves} moves, ${seen.toFixed(0)} damage taken`);
+    check('second dad shoots at him while he stands open', open > 30 && onHim > open * 0.7, `${onHim} of ${open} frames`);
   }
 
   // ---- the second dad ----
@@ -239,7 +262,7 @@ try {
     g.put(g.partner, g.lead.body.position.x - 9, g.lead.body.position.z);
     check('second dad helps the other one up', g.run(8, () => !g.lead.self.down));
   }
-  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown']) { // follows a lead who runs past every flag and back
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley']) { // follows a lead who runs past every flag and back
     const g = await start(map);
     for (const gate of g.gates) gate.open = true;
     g.refreshGrid();

@@ -38,6 +38,7 @@ export const GOALS = {
   chemistry: { name: 'Garage Chemistry', text: 'Set off 25 steam, ice or electric bursts', of: 'bursts', count: 25, unlocks: 'weather' },
   tour: { name: 'Family Road Trip', text: 'Escape from all four maps', of: 'tour', count: 4, unlocks: 'moustache' },
 };
+const TOUR = ['trout-lake', 'kitsilano', 'chinatown', 'downtown']; // the maps the road trip is about
 const lockedBy = Object.fromEntries(Object.entries(GOALS).map(([id, g]) => [g.unlocks, id]));
 
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
@@ -108,7 +109,7 @@ export function count(what, n = 1) {
 export function finish({ won, map, kills, flags, jobs, stashes }) {
   if (meta.earned) return;
   if (won) {
-    if (!meta.maps.includes(map)) { meta.maps.push(map); count('tour'); }
+    if (!meta.maps.includes(map)) { meta.maps.push(map); if (TOUR.includes(map)) count('tour'); }
     count('home');
   }
   const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

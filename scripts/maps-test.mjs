@@ -50,7 +50,7 @@ const reachable = (page) => page.evaluate(async () => {
   return MAP.zones.map((z) => ({ id: z.id, x: z.x, z: z.z, final: z.final, ok: seen.has(at(z.x) * N + at(z.z)) }));
 });
 
-for (const id of ['trout-lake', 'kitsilano', 'downtown', 'chinatown']) {
+for (const id of ['trout-lake', 'kitsilano', 'downtown', 'chinatown', 'gastown', 'granville', 'stanley']) {
   const start = await open(`map=${id}`);
   const zones = await reachable(start);
   check(`${id}: all flags reachable`, zones.every((z) => z.ok), zones.filter((z) => !z.ok).map((z) => z.id).join(','));

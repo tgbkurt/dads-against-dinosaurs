@@ -33,6 +33,8 @@ export const DINOS = {
   linda: { file: 'Boss_Linda', boss: 'Linda', hp: 3600, speed: 4.6, damage: 13, threat: 2.5, range: 2.4, radius: 0.9, scale: 1.3, run: 6, hit: 0.715, attack: 1.3, die: 1.6, pool: 1 },
   kevin: { file: 'Boss_Kevin', boss: 'Kevin', hp: 5400, speed: 4.4, damage: 14.3, threat: 2.5, range: 2.6, radius: 1.1, scale: 2, run: 3.18, hit: 0.308, attack: 0.73, die: 1.2, pool: 1 },
   msrex: { file: 'Boss_MsRex', boss: 'Ms. Rex', hp: 4600, speed: 3.8, damage: 19.5, threat: 2.5, range: 4.2, radius: 1.8, scale: 0.8, run: 2.98, hit: 0.504, attack: 1.2, die: 1.7, pool: 1 },
+  // Ankylosaurus: slow, armoured (bosses.js) and most dangerous at the tail end
+  doug: { file: 'Boss_Doug', boss: 'Doug', hp: 3800, speed: 2.7, damage: 19, threat: 2.5, range: 3.6, radius: 1.7, scale: 0.9, run: 0.89, hit: 0.715, attack: 1.3, die: 1.7, pool: 1 },
 };
 // A boss hit is in slow motion: you can walk out until the red circle on the ground fills up (Gear.jsx).
 export const BOSS_SLOW = 1.8;
@@ -55,7 +57,9 @@ export const ESCAPE = { radius: 4.5, seconds: 2.5, every: 1.6, pack: 14, most: 9
 // A dad without health is down. The other one gets him up by standing next to him; the map is lost when both are down.
 export const REVIVE = { radius: 2.4, seconds: 3, hp: 0.4 };
 export const HITBOX = 0.25; // the dad's own size for paint, charges and blasts: smaller than he looks
-export const BOSS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin' }[MAP?.id];
+// Who guards the last flag of each map. Granville Island and Stanley Park borrow Linda and Gary until they get their own.
+export const GUARDS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin', gastown: 'doug', granville: 'linda', stanley: 'gary' };
+export const BOSS = GUARDS[MAP?.id];
 
 // Small packs that keep coming from outside the map; every raised flag thins them out.
 export const TRICKLE = { first: 8, every: 6.5, perFlag: 0.1, pack: 4, growEvery: 40, maxPack: 8, distance: 23 };

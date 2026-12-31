@@ -163,11 +163,20 @@ for (const dad of ['alex', 'murat']) {
   await page.keyboard.press('1');
   await page.waitForSelector('.levelup', { state: 'detached' });
   await clear();
+  // Back to the spawn point, which has room on all sides: the steps above walk him to wherever the frame rate
+  // takes him, and next to a wall some of the targets stand behind it.
+  await page.evaluate(async () => {
+    const { placeWalker } = await import('/src/game/physics.js');
+    const { MAP } = await import('/src/level/maps/index.js');
+    placeWalker(0, MAP.spawn[0], MAP.spawn[2]);
+  });
+  await page.waitForTimeout(300);
   await page.evaluate((mine) => {
     const { stats, takeUpgrade } = window.__dad;
     for (const id of mine) takeUpgrade(id);
     stats.damage = 6; stats.grill = 0; stats.joke = 0;
-    for (const [r, u] of [[4, 0], [5, 1.2], [5, -1.4], [6.4, 0.3], [7, 2], [-4, 0], [-5, 1]]) window.__put('raptor', r, u, { stun: 1e9, hp: 400 });
+    // the two behind are further off than the nearest in front, so which group he faces is not a toss-up
+    for (const [r, u] of [[4, 0], [5, 1.2], [5, -1.4], [6.4, 0.3], [7, 2], [-5, 0], [-6, 1]]) window.__put('raptor', r, u, { stun: 1e9, hp: 400 });
   }, evolutions);
   await page.waitForTimeout(700);
   await shot('evolved', () => { const { combat, game } = window.__dad, age = game.time - combat.volley.at; return age > 0.03 && age < 0.09; });

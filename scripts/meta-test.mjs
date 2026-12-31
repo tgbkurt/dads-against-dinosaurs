@@ -50,8 +50,10 @@ const spent = 1e5 - m.meta.points;
 check('all levels can be bought, none above its limit', Object.keys(m.TREE).every((id) => m.level(id) === m.TREE[id].max && m.price(id) === null), `${spent} points, about ${Math.round(spent / total)} good runs`);
 p.resetProgress();
 check('rerolls and banishes start higher', p.progress.rerolls === start.rerolls + 2 && p.progress.banishes === start.banishes + 2);
-for (const map of ['a', 'b', 'b', 'c']) { m.meta.earned = null; m.finish({ ...run, map }); }
-check('all four maps are needed, each counts once', m.reached('tour') && m.meta.maps.length === 4);
+for (const map of ['gastown', 'granville', 'stanley']) { m.meta.earned = null; m.finish({ ...run, map }); }
+check('the newer maps are not part of the road trip', !m.reached('tour'));
+for (const map of ['trout-lake', 'kitsilano', 'kitsilano', 'chinatown']) { m.meta.earned = null; m.finish({ ...run, map }); }
+check('all four maps are needed, each counts once', m.reached('tour') && m.meta.maps.length === 7);
 m.count('kills', 1000); m.count('jobs', 5); m.count('stashes', 3); m.count('bursts', 25);
 check('all cards unlock in the end', offered().length === cards.length, offered().join(' '));
 check('the save fits in a cookie', jar.length < 3500, jar.length);

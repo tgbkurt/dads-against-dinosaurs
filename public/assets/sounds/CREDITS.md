@@ -8,14 +8,14 @@
 | murat_blast_fire_1, murat_blast_fire_2, murat_blast_fire_3, grill_burst_1, grill_burst_2, explosion_1, explosion_2, explosion_3, boss_slam_1, boss_slam_2 | [Sci-fi Sounds by Kenney](https://opengameart.org/content/sci-fi-sounds) | CC0 |
 | hit_small_1, hit_small_2, hit_small_3, hit_small_4, hit_heavy_1, hit_heavy_2, hit_heavy_3, ice_burst_1, ice_burst_2, ice_burst_3 | [75-cc0-breaking-falling-hit-sfx by rubberduck](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | CC0 |
 | compy_chirp_1, compy_chirp_2, compy_chirp_3, compy_chirp_4, compy_die_1, compy_die_2, compy_die_3, pickup_sandwich_1, pickup_sandwich_2, surge_1, surge_2, caller, call_cut | [80-cc0-creature-sfx by rubberduck](https://opengameart.org/content/80-cc0-creature-sfx) | CC0 |
-| raptor_attack_1, raptor_attack_2, raptor_attack_3, raptor_die_1, raptor_die_2, raptor_die_3, pachy_grunt_1, pachy_grunt_2, pachy_grunt_3, pachy_die, boss_step, dad_hurt_1, dad_hurt_2, dad_hurt_3, kevin_roar, kevin_attack_1, kevin_attack_2, kevin_die, warn_charge | [80-cc0-creture-sfx-2 by rubberduck](https://opengameart.org/content/80-cc0-creture-sfx-2) | CC0 |
+| raptor_attack_1, raptor_attack_2, raptor_attack_3, raptor_die_1, raptor_die_2, raptor_die_3, pachy_grunt_1, pachy_grunt_2, pachy_grunt_3, pachy_die, boss_step, dad_hurt_1, dad_hurt_2, dad_hurt_3, kevin_roar, kevin_attack_1, kevin_attack_2, kevin_die, warn_charge, doug_roar, doug_die | [80-cc0-creture-sfx-2 by rubberduck](https://opengameart.org/content/80-cc0-creture-sfx-2) | CC0 |
 | pickup_cap_1, pickup_cap_2, pickup_cap_3, ui_select, ui_open, ui_close, ui_locked, flag_raised, kill_pop_1, kill_pop_2, kill_pop_3 | [Interface Sounds by Kenney](https://opengameart.org/content/interface-sounds) | CC0 |
 | level_up_1, level_up_2, zap_1, zap_2, zapper_1, zapper_2 | [63 Digital sound effects by Kenney](https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc) | CC0 |
 | flag_start | [100-cc0-metal-and-wood-sfx by rubberduck](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | CC0 |
 | loop_rain, splash_1, splash_2, spit_1, spit_2, splat_1, splat_2, splat_3, warn_spill_1, warn_spill_2 | [40-cc0-water-splash-slime-sfx by rubberduck](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | CC0 |
-| dash, cooler_throw, steam, step_mud_1, step_mud_2, step_mud_3 | [100-cc0-sfx-2 by rubberduck](https://opengameart.org/content/100-cc0-sfx-2) | CC0 |
+| dash, cooler_throw, steam, step_mud_1, step_mud_2, step_mud_3, warn_sweep, warn_spin | [100-cc0-sfx-2 by rubberduck](https://opengameart.org/content/100-cc0-sfx-2) | CC0 |
 | leaf_blower, boil, rumble, warn_stomp, warn_apart, patch | [30-cc0-sfx-loops by rubberduck](https://opengameart.org/content/30-cc0-sfx-loops) | CC0 |
-| gate_1, gate_2, stash, van_door_1, van_door_2, kill_big_1, kill_big_2, open_bell | [100-cc0-sfx by rubberduck](https://opengameart.org/content/100-cc0-sfx) | CC0 |
+| gate_1, gate_2, stash, van_door_1, van_door_2, kill_big_1, kill_big_2, open_bell, doug_attack | [100-cc0-sfx by rubberduck](https://opengameart.org/content/100-cc0-sfx) | CC0 |
 | van_start | [Car engine Start Up 02 by looneybits](https://opengameart.org/content/car-engine-start-up-02) | CC0 |
 | van_horn | [Car Sound Effects Pack by GGBotNet](https://opengameart.org/content/car-sound-effects-pack-low-quality) | CC0 |
 | heartbeat | [Heartbeat sounds by bart](https://opengameart.org/content/heartbeat-sounds) | CC0 |

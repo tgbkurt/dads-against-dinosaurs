@@ -47,8 +47,9 @@ Every boss guards the last flag:
 
 | Boss | Map | Its own habit |
 |---|---|---|
-| Gary | Trout Lake | Slow and straight on, through everything, hazards too. |
-| Linda | Kitsilano | Hits, steps back to complain, and comes again from the other side. Prefers the weaker dad. Walks around hazards. |
+| Gary | Trout Lake, Stanley Park | Slow and straight on, through everything, hazards too. |
+| Linda | Kitsilano, Granville Island | Hits, steps back to complain, and comes again from the other side. Prefers the weaker dad. Walks around hazards. |
+| Doug | Gastown | Armoured: lumbers up to a dad who is far off, and slows right down once his tail reaches. Walks into hazards. His big moves are tail swings; only an opening gets full damage through. |
 | Kevin | Chinatown | Too much coffee: a short sprint every 9 seconds. Calls votes, see below. |
 | Ms. Rex | Downtown | Goes for whoever stands in her flag ring. |
 
@@ -90,7 +91,7 @@ What he does, most important first:
 3. **His place.** About 2.4 m beside the player, at a right angle to where the dinosaurs come from, so both have a free line. In a narrow street he walks behind. With little health he stays on the far side of the player.
 4. **Elbow room.** He steps away from dinosaurs that come too close, but never more than 5 m from the player.
 
-- **Shooting:** the player aims with the mouse, the second dad aims by himself. He looks all around, picks a target within his weapon's range, turns towards it and fires once it is inside his weapon's cone, so somebody behind him is not hit at once. The nearest dinosaur comes first, dangerous kinds count as nearer. Dinosaurs within 3 m of the other dad come before others, and he does not waste shots on the small one the player is already shooting.
+- **Shooting:** the player aims with the mouse, the second dad aims by himself. A boss who stands open comes before small ones; against armour he keeps his ability for that moment. He looks all around, picks a target within his weapon's range, turns towards it and fires once it is inside his weapon's cone, so somebody behind him is not hit at once. The nearest dinosaur comes first, dangerous kinds count as nearer. Dinosaurs within 3 m of the other dad come before others, and he does not waste shots on the small one the player is already shooting.
 - **Dash:** to get out of a red mark, or to catch up when he is more than 7 m behind.
 - **Ability:** Alex uses the Leaf Blower when about four dinosaurs are close, bombers and pachys count double. Murat throws the Ice Cooler when it catches at least five. Both also use it when a boss is close.
 - **Keeping up:** he walks 12 to 30% faster when he falls behind. Around corners and through gaps he follows the player's own footsteps. If he is still lost, he is put back next to the player.

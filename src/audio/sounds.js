@@ -61,6 +61,12 @@ export const SOUNDS = {
   kevin_roar: { gain: 0.8, most: 1, order: 8, vary: 0.03 },
   kevin_attack: { gain: 0.6, most: 1, order: 7, vary: 0.05 },
   kevin_die: { gain: 0.8, most: 1, order: 8, vary: 0 },
+  // Doug, the armoured one: grunts into a roar, a tail that lands like a sack of bricks
+  doug_roar: { gain: 0.85, most: 1, order: 8, vary: 0.03 },
+  doug_attack: { gain: 0.7, most: 1, order: 7, vary: 0.05 },
+  doug_die: { gain: 0.85, most: 1, order: 8, vary: 0 },
+  warn_sweep: { gain: 0.7, most: 1, order: 8, vary: 0.04 },
+  warn_spin: { gain: 0.7, most: 1, order: 8, vary: 0.03 },
   // going down: a heavy blow for the big ones; a small dry pop for the rest, spaced out so a crowd stays clear
   kill_big: { gain: 0.75, most: 2, gap: 0.12, order: 7, vary: 0.05 },
   kill_pop: { gain: 0.22, most: 2, gap: 0.09, order: 1, vary: 0.18 },
@@ -124,10 +130,17 @@ export const MUSIC = {
   kitsilano: { stem: 'music_kitsilano', level: 0.42 },
   downtown: { stem: 'music_downtown', level: 0.36 },
   chinatown: { stem: 'music_chinatown', level: 0.45 },
+  // no music of their own yet
+  gastown: { stem: 'music_chinatown', level: 0.45 },
+  granville: { stem: 'music_kitsilano', level: 0.42 },
+  stanley: { stem: 'music_trout_lake', level: 0.42 },
 };
 export const BACKGROUND = {
   'trout-lake': { stem: 'amb_trout_lake', level: 0.22 },
   kitsilano: { stem: 'amb_kitsilano', level: 0.22 },
   downtown: { stem: 'amb_downtown', level: 0.35 },
   chinatown: { stem: 'loop_rain', level: 0.2 },
+  gastown: { stem: 'loop_rain', level: 0.2 },
+  granville: { stem: 'amb_kitsilano', level: 0.22 },
+  stanley: { stem: 'amb_trout_lake', level: 0.22 },
 };
