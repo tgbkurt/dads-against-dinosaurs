@@ -21,7 +21,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 - **Get out alive.** After the last flag, run back to the minivan to win the map.
 - **Come back stronger.** Every run earns Dad Points for permanent upgrades in The Garage, and goals unlock new cards. Your progress is saved in your browser.
 
-Maps: Trout Lake, Kitsilano, Downtown, Chinatown and a small Gastown test area.
+Maps: Trout Lake, Kitsilano, Downtown, Chinatown, Gastown, Granville Island and Stanley Park.
 
 ### Controls
 
