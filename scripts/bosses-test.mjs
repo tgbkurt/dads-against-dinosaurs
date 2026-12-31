@@ -128,13 +128,40 @@ if (BOSSES[BOSS].armour) {
 // Spino: a charge that ends against a wall leaves him open for longer than one that only misses
 if (BOSSES[BOSS].charge?.crash) {
   fight();
-  let crashed = 0, lanes = 0;
-  run(90, () => {
-    if (boss.act?.name === 'charge' && boss.act.wall) lanes++;
-    if (boss.act?.name === 'rest' && boss.act.after === BOSSES[BOSS].charge.crash) crashed++;
-    if (boss.state === 'chase') { place(one, 6, 0); place(two, -6, 0); }
+  boss.turn = 0; boss.nextMove = 0;
+  const home = { x: boss.x, z: boss.z };
+  while (C.openGround(boss.x + 0.5, boss.z)) boss.x += 0.5;
+  const edge = boss.x;
+  boss.x = edge - 9;
+  for (const d of [one, two]) d.body.position.set(edge - 1.5, 0, boss.z);
+  let crashed = false, stepped = false;
+  run(5, () => {
+    if (!stepped && boss.act?.name === 'charge') { stepped = true; for (const d of [one, two]) d.body.position.set(edge - 1.5, 0, boss.z + 4); }
+    if (boss.act?.name === 'rest' && boss.act.after === BOSSES[BOSS].charge.crash) crashed = true;
   });
-  check('he runs into walls and stands open for it', crashed > 0, `walls ahead in ${lanes} frames, crashed ${crashed}`);
+  check('he runs into walls and stands open for it', stepped && crashed, `charged ${stepped}, crashed ${crashed}`);
+  Object.assign(boss, home);
+}
+
+// ...and one that starts against a wall is not made at all
+if (BOSSES[BOSS].charge?.short) {
+  const least = BOSSES[BOSS].charge.short;
+  let shortest = Infinity, instead = 0;
+  for (let n = 0; n < 8; n++) {
+    fight();
+    boss.phase = 3; boss.hp = 1;
+    // walk him east until the wall is close, with a dad just beyond him
+    const home = { x: boss.x, z: boss.z };
+    while (C.openGround(boss.x + 1.5, boss.z)) boss.x += 0.5;
+    boss.turn = 0; boss.nextMove = 0;
+    for (const d of [one, two]) d.body.position.set(boss.x + 1, 0, boss.z + (n - 4) * 0.1);
+    let began = null;
+    run(1, () => { if (!began && boss.state === 'move') began = { ...boss.act }; });
+    if (began?.name === 'charge') shortest = Math.min(shortest, began.len);
+    if (began?.name === 'sides') instead++;
+    Object.assign(boss, home);
+  }
+  check('against a wall he does not charge a few steps', shortest >= least && instead > 0, `shortest charge ${shortest}, tail instead ${instead}`);
 }
 
 // the two-dad moves

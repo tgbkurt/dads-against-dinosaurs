@@ -283,7 +283,7 @@ export function BossMarks() {
       s.coming.delete(w);
       const stroked = by?.move === 'slash' || by?.move === 'prune' || by?.move === 'sides';
       if (!stroked) s.landed.push({ x: w.x, z: w.z, r: w.r, len: w.len, angle: w.angle, width: w.width, kind: w.kind, at: w.at });
-      if (by?.move === 'slam') s.strokes.push({ kind: 'slam', x: w.x, z: w.z, size: w.r * 1.15, dir: by.facing, at: now });
+      if (by?.move === 'slam') s.strokes.push({ kind: 'slam', x: w.x, z: w.z, size: w.r * 1.15, dir: by.facing, at: now, stuck: combat.boss });
       if (!stroked) continue;
       const dx = w.x - by.x, dz = w.z - by.z;
       const side = by.move === 'sides' ? Math.sign(dx * Math.cos(by.facing) - dz * Math.sin(by.facing)) : 0;
@@ -304,7 +304,9 @@ export function BossMarks() {
       s.crashed = act;
       s.strokes.push({ kind: 'crash', x: b.x + Math.sin(b.facing) * 1.4, z: b.z + Math.cos(b.facing) * 1.4, size: 5.5, dir: b.facing, at: now });
     }
-    s.strokes = s.strokes.filter((l) => now - l.at < LASTS[l.kind]).slice(-STROKES);
+    // the claws stay only while he is stuck: a new phase or his death pulls them out
+    const free = (e) => !e.active || e.state === 'roar' || e.state === 'die';
+    s.strokes = s.strokes.filter((l) => now - l.at < LASTS[l.kind] && !(l.stuck && free(l.stuck))).slice(-STROKES);
     strokes.current.forEach((mesh, i) => {
       const l = s.strokes[i];
       mesh.visible = !!l;

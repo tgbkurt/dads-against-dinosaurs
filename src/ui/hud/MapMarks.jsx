@@ -4,7 +4,7 @@ import { gates, rewards } from '../../game/gates.js';
 import { HALF } from '../../level/maps/builder.js';
 import { MAP } from '../../level/maps/index.js';
 
-const PAINTED = ['trout-lake', 'kitsilano', 'downtown', 'chinatown']; // maps with a painted picture; any other is drawn from the map data
+const PAINTED = ['trout-lake', 'kitsilano', 'downtown', 'chinatown', 'gastown', 'granville', 'stanley']; // maps with a painted picture; any other is drawn from the map data
 
 /** The painted map, exactly as big as the map itself; null if there is none. Goes inside the turned group. */
 export const mapPicture = (map) => PAINTED.includes(map.id) && <image href={`/assets/ui/maps/${map.id}.webp`} x={-HALF} y={-HALF} width={2 * HALF} height={2 * HALF} />;

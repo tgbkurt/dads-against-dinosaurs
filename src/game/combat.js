@@ -75,7 +75,7 @@ export const SURGE = { warn: 2.5, gap: 0.16, grow: 1.45, rush: 9, clear: 12, sid
 export const FIRST = { from: 12, gap: 0.42 };
 // From the second flag on, one or two small dinosaurs in the ring only slow the flag instead of stopping it; in a
 // stand that has dragged on for `long` seconds, up to four.
-export const DRAG = { few: 2, many: 4, long: 35, rate: 0.5, small: 60 }; // small: health below this
+export const DRAG = { few: 2, many: 4, long: 35, rate: 0.5, small: 60 * DUO.hp }; // small: health below this; a partner scales it like the dinosaurs'
 // Aiming as a choice: three dinosaurs that pay off when the player points at them at the right moment.
 export const CHOICE = {
   most: 2, near: 30, // no more than this many of the three up and after the dads at once; a bomber's mark shows this near

@@ -17,7 +17,7 @@ export const BOSSES = {
   doug: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['sweep'], ['stomp', 'sweep'], ['spin', 'sweep', 'charge']], armour: 0.65 },
   // charge: what differs from MOVE.charge. `full`: the whole lane up to the first wall, and running into the wall
   // leaves him open for `crash` seconds
-  spino: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['charge', 'sides'], ['lanes', 'charge', 'sides'], ['double', 'lanes', 'sides']], charge: { full: true, len: 22, speed: 14, crash: 3.2, rate: 2.5 } },
+  spino: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['charge', 'sides'], ['lanes', 'charge', 'sides'], ['double', 'lanes', 'sides']], charge: { full: true, short: 4, len: 22, speed: 14, crash: 3.2, rate: 2.5 } },
   theri: { phases: [0.66, 0.33], every: [4, 3.5, 3], moves: [['slash', 'slam'], ['slash', 'prune', 'slam'], ['prune', 'slash', 'slam']] },
 };
 
@@ -144,6 +144,8 @@ function startCharge(e, more) {
   const d = target(e), { x, z } = pos(d), m = chargeOf(e);
   e.facing = Math.atan2(x - e.x, z - e.z);
   const len = m.full ? reach(e, e.facing, m.len) : Math.min(m.len, Math.hypot(x - e.x, z - e.z) + 4);
+  // right up against a wall there is no run to make, only a free opening: the tail instead
+  if (m.full && len < m.short) { BEGIN.sides(e); return; }
   e.rate = null;
   Object.assign(e, { state: 'move', t: 0, anim: 'Idle', act: { name: 'charge', len, hit: false, wall: m.full && len < m.len, ...more } });
   warn({ x: e.x, z: e.z, angle: e.facing, len, width: m.width }, m.wind, (len / m.speed) * 0.6);
