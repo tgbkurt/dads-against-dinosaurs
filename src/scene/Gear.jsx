@@ -102,7 +102,7 @@ function placePickup(p) {
   dummy.scale.setScalar(size * Math.min(1, (game.time - p.born) * 5));
 }
 
-// Med's models come in several materials. Their colours are written into the vertices, so that each model (or each arm
+// The hand-made models come in several materials. Their colours are written into the vertices, so that each model (or each arm
 // of the tongs) is one instanced mesh and one draw.
 function bake(scene, pick = () => true) {
   const parts = [];
