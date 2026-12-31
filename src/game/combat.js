@@ -997,7 +997,7 @@ function gear({ stats, self, body: { position: { x: px, z: pz } } }) {
     s.z = pz + Math.cos(a) * reach;
     around(s.x, s.z, 0.35, (e) => {
       if (game.time - e.smackAt < 0.45) return;
-      e.smackAt = game.time;
+      e.smackAt = s.snapAt = game.time; // the pair that caught it snaps shut (Gear.jsx)
       hit(e, 7 + sandals * 2, 0.7);
     });
   }

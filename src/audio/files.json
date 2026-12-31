@@ -257,6 +257,10 @@
  "patch": [
   "patch"
  ],
+ "tongs": [
+  "tongs_1",
+  "tongs_2"
+ ],
  "kill_pop": [
   "kill_pop_1",
   "kill_pop_2",
@@ -318,11 +322,6 @@
  "herd_stampede": [
   "herd_stampede_1",
   "herd_stampede_2"
- ],
- "sandal_smack": [
-  "sandal_smack_1",
-  "sandal_smack_2",
-  "sandal_smack_3"
  ],
  "joke_rimshot": [
   "joke_rimshot_1",

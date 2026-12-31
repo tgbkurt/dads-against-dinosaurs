@@ -21,7 +21,7 @@ const NUMBERS = [
   ['damage', 'Damage', (n) => `${Math.round(n)}`], ['interval', 'Shots a second', (n) => tidy(1 / n)], ['range', 'Range', (n) => `${tidy(n)} m`],
   ['angle', 'Cone', (n) => `${Math.round(n * 2)}°`], ['targets', 'Dinos a shot', tidy], ['speed', 'Run speed', share], ['maxHp', 'Max health', tidy],
   ['regen', 'Healing', (n) => `${tidy(n)}/s`], ['regenDelay', 'Delay', (n) => `${tidy(n)} s`], ['magnet', 'Cap reach', (n) => `${tidy(n)} m`],
-  ['sandals', 'Sandals', tidy], ['armor', 'Damage taken', share], ['caps', 'Cap value', share], ['luck', 'Triple hits', share],
+  ['sandals', 'Tongs', tidy], ['armor', 'Damage taken', share], ['caps', 'Cap value', share], ['luck', 'Triple hits', share],
   ['burst', 'Burst damage', share], ['leech', 'Health per knockout', tidy],
 ];
 function changes(u, stats) {

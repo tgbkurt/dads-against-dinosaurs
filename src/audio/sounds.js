@@ -77,7 +77,8 @@ export const SOUNDS = {
   boss_step: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
 
   // extra weapons and blasts
-  sandal_smack: { gain: 0.3, most: 2, gap: 0.12, order: 2, vary: 0.12 },
+  // the BBQ tongs (the card's id is still sandals): a quiet metal "click click"; several pairs hit at once, so few are let through
+  sandal_smack: { file: 'tongs', gain: 0.22, most: 2, gap: 0.22, order: 1, vary: 0.1 },
   grill_burst: { gain: 0.45, most: 1, order: 4 },
   joke_rimshot: { gain: 0.6, most: 1, order: 6, vary: 0 },
   joke_crickets: { gain: 0.3, most: 1, order: 3, vary: 0 },

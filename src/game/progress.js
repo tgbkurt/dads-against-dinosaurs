@@ -36,7 +36,7 @@ export const UPGRADES = {
   dadbod: { name: 'Dad Bod', text: '+45 max health, heals 45 now', max: 2, apply: (s, self) => { s.maxHp += 45; if (!self.down) self.hp = Math.min(s.maxHp, self.hp + 45); } },
   coffee: { name: 'Second Coffee', text: 'Recover health faster and sooner', max: 2, apply: (s) => { s.regen += 5; s.regenDelay -= 1; } },
   grabber: { name: 'Grabber Tool', text: 'Collect bottle caps from further away', max: 2, apply: (s) => { s.magnet *= 1.85; } },
-  sandals: { name: 'Flying Sandals', text: 'Sandals circle you and smack dinos', more: 'One more sandal, harder smack', gear: true, max: 3, apply: (s) => { s.sandals += s.sandals ? 1 : 2; } },
+  sandals: { name: 'BBQ Tongs', text: 'Tongs circle you and snap at dinos', more: 'One more pair, harder snap', gear: true, max: 3, apply: (s) => { s.sandals += s.sandals ? 1 : 2; } },
   grill: { name: 'Backyard Grill', text: 'A burst of fire around you every few seconds', more: 'Bigger, hotter, more often', gear: true, max: 3, apply: (s) => { s.grill += s.grill ? 1.5 : 1; } },
   joke: { name: 'Dad Joke', text: 'Tell a joke so bad that nearby dinos freeze', more: 'Louder joke, longer silence', gear: true, max: 3, apply: (s) => { s.joke += s.joke ? 1.5 : 1; } },
 
@@ -53,7 +53,7 @@ export const UPGRADES = {
   barrels: { name: 'Both Barrels', text: 'Every shot also fires behind you', evolution: true, dad: 'hank', needs: { hands: 1, birds: 1 }, max: 1, apply: (s) => { s.back = 1; } },
   chain: { name: 'Jumper Cables', text: 'Bolts jump on to four more dinos', evolution: true, dad: 'jerry', needs: { shells: 1, birds: 1 }, max: 1, apply: (s) => { s.chain = 4; } },
   freezer: { name: 'Garage Freezer', text: 'Bolts chill dinos, and chilled ones shatter when they fall', evolution: true, dad: 'jerry', needs: { hands: 1, joke: 1 }, max: 1, apply: (s) => { s.freeze = 1; } },
-  storm: { name: 'Sandalstorm', text: 'A second, wider ring of sandals', evolution: true, needs: { sandals: 2, sneakers: 1 }, max: 1, apply: (s) => { s.storm = 1; } },
+  storm: { name: 'Click Click', text: 'A second, wider ring of tongs', evolution: true, needs: { sandals: 2, sneakers: 1 }, max: 1, apply: (s) => { s.storm = 1; } },
   feast: { name: 'Eternal Barbecue', text: 'The grill sets everything it touches on fire', evolution: true, needs: { grill: 2, coffee: 1 }, max: 1, apply: (s) => { s.embers = 1; } },
   worst: { name: 'Worst Joke Ever', text: 'It actually hurts', evolution: true, needs: { joke: 2, dadbod: 1 }, max: 1, apply: (s) => { s.punchline = 40; } },
 

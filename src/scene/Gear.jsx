@@ -1,6 +1,8 @@
 // Draws the target and range marks, pickups and extra weapons. The logic lives in game/combat.js and game/progress.js.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { game } from '../game/state.js';
 import { combat, DINOS, REACH } from '../game/combat.js';
@@ -86,51 +88,112 @@ function fill(mesh, list, place) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
+// (the camera looks from +x +z: tipping about this axis turns the top of a pickup towards it)
+const TIP = new THREE.Vector3(1, 0, -1).normalize(), UP = new THREE.Vector3(0, 1, 0), spin = new THREE.Quaternion();
 function placePickup(p) {
   // it hops out of the dinosaur, lies there bobbing, and arcs over once the dad is near
   const age = game.time - p.born, hop = Math.sin(Math.min(1, age / 0.35) * Math.PI) * 0.8;
   const arc = p.pull ? Math.sin(Math.min(1, (p.pull - 1) / 10) * Math.PI) * 0.9 : 0;
-  dummy.position.set(p.x, 0.5 + Math.sin(game.time * 4 + p.x * 3) * 0.08 + hop + arc, p.z);
-  dummy.rotation.set(0, game.time * 2.5 + p.z, 0);
-  const size = p.kind !== 'cap' ? 1 : p.value >= 8 ? 1.7 : p.value >= 3 ? 1.3 : 1;
+  const cap = p.kind === 'cap';
+  dummy.position.set(p.x, (cap ? 0.32 : 0.42) + Math.sin(game.time * 4 + p.x * 3) * 0.08 + hop + arc, p.z);
+  // tipped towards the camera while it turns, so that the top of the cap and the layers of the sandwich show
+  dummy.quaternion.setFromAxisAngle(TIP, cap ? 0.65 : 0.35).multiply(spin.setFromAxisAngle(UP, game.time * 2.5 + p.z));
+  const size = !cap ? 1.15 : p.value >= 8 ? 1.6 : p.value >= 3 ? 1.3 : 1; // 0.25, 0.33 and 0.4 m across
   dummy.scale.setScalar(size * Math.min(1, (game.time - p.born) * 5));
 }
+
+// Med's models come in several materials. Their colours are written into the vertices, so that each model (or each arm
+// of the tongs) is one instanced mesh and one draw.
+function bake(scene, pick = () => true) {
+  const parts = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    if (!o.isMesh || !pick(o)) return;
+    const from = o.geometry, out = new THREE.BufferGeometry(), count = from.attributes.position.count;
+    for (const name of ['position', 'normal']) {
+      const a = from.attributes[name], values = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) values.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); // also reads packed numbers
+      out.setAttribute(name, new THREE.BufferAttribute(values, 3));
+    }
+    const colour = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) o.material.color.toArray(colour, i * 3);
+    out.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    out.setIndex(from.index ? Array.from(from.index.array) : Array.from({ length: count }, (_, i) => i));
+    out.applyMatrix4(o.matrixWorld);
+    parts.push(out);
+  });
+  return mergeGeometries(parts);
+}
+
+// A share of each part's own colour shines by itself, so that small things read on dark, wet ground.
+function painted(glow, metalness, roughness) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness, roughness });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vColor.rgb * ${glow.toFixed(3)};`);
+  };
+  material.customProgramCacheKey = () => `painted-${glow}`;
+  return material;
+}
+
+const model = (name) => `${import.meta.env.BASE_URL}assets/dad-models/${name}.glb`;
+const CAP = model('DAD_PRP_BottleCap'), SANDWICH = model('DAD_PRP_Sandwich'), TONGS = model('DAD_WPN_BBQTongs');
+for (const url of [CAP, SANDWICH, TONGS]) useGLTF.preload(url);
 
 function Pickups() {
   const caps = useRef();
   const food = useRef();
-  const [cap, sandwich] = useMemo(() => [
-    new THREE.CylinderGeometry(0.2, 0.25, 0.09, 12).rotateX(Math.PI / 2),
-    new THREE.CylinderGeometry(0.4, 0.4, 0.3, 3),
-  ], []);
+  const capModel = useGLTF(CAP).scene, sandwichModel = useGLTF(SANDWICH).scene;
+  const [cap, sandwich, gold, fresh] = useMemo(() => [bake(capModel), bake(sandwichModel), painted(0.75, 0.3, 0.35), painted(0.65, 0, 0.6)], [capModel, sandwichModel]);
   useFrame(() => {
     fill(caps.current, pickups.filter((p) => p.kind === 'cap'), placePickup);
     fill(food.current, pickups.filter((p) => p.kind === 'sandwich'), placePickup);
   }, -8.2);
   return (
     <>
-      <instancedMesh ref={caps} args={[cap, undefined, MAX_PICKUPS]} frustumCulled={false}>
-        <meshStandardMaterial color="#ffb81f" emissive="#ff9500" emissiveIntensity={0.9} metalness={0.3} roughness={0.35} />
-      </instancedMesh>
-      <instancedMesh ref={food} args={[sandwich, undefined, MAX_PICKUPS]} frustumCulled={false}>
-        <meshStandardMaterial color="#7be08a" emissive="#2fae4a" emissiveIntensity={0.8} />
-      </instancedMesh>
+      <instancedMesh ref={caps} args={[cap, gold, MAX_PICKUPS]} frustumCulled={false} />
+      <instancedMesh ref={food} args={[sandwich, fresh, MAX_PICKUPS]} frustumCulled={false} />
     </>
   );
 }
 
-function Sandals({ d }) {
-  const ref = useRef();
-  const geometry = useMemo(() => new THREE.CapsuleGeometry(0.2, 0.42, 4, 10).rotateX(Math.PI / 2).scale(1, 0.35, 1), []);
-  useFrame(() => fill(ref.current, d.self.sandals, (s, i) => {
-    dummy.position.set(s.x, 0.9, s.z);
-    dummy.rotation.set(0, game.time * 14 + i, 0.3);
-    dummy.scale.setScalar(1.25);
-  }), -8.2);
+// The BBQ tongs that circle a dad (stats.sandals in the rules). Each arm turns at the hinge: a lazy "click click"
+// while they go round, and two hard snaps when they catch a dinosaur.
+const MOST = 8, SIZE = 1.3, OPEN = 0.12, SHUT = -0.17, WIDE = 0.34, SNAP = 0.36;
+const arm = new THREE.Object3D(), hinge = new THREE.Matrix4();
+function Tongs({ d }) {
+  const left = useRef(), right = useRef(), pivot = useRef();
+  const { scene } = useGLTF(TONGS);
+  const [geometry, steel] = useMemo(() => [
+    [bake(scene, (o) => /Left/.test(o.name) || /Left/.test(o.parent.name)), bake(scene, (o) => /Right/.test(o.name) || /Right/.test(o.parent.name)), bake(scene, (o) => !/Left|Right/.test(o.name + o.parent.name))],
+    painted(0.35, 0.35, 0.35),
+  ], [scene]);
+  useFrame(() => {
+    const list = d.self.sandals, { x: px, z: pz } = d.body.position, inner = d.stats.sandals;
+    list.forEach((s, i) => {
+      const since = game.time - (s.snapAt ?? -10), snapping = since >= 0 && since < SNAP;
+      const beat = (game.time * 0.9 + i * 0.37) % 1; // two small clicks, then a rest
+      const click = beat < 0.3 ? Math.abs(Math.sin((beat / 0.3) * Math.PI * 2)) : 0;
+      const angle = snapping ? WIDE + (SHUT - WIDE) * Math.abs(Math.sin((since / SNAP) * Math.PI * 2)) : OPEN + (SHUT - OPEN) * click;
+      // tips outwards and a little ahead, the jaws where the rules hit (s)
+      const facing = Math.atan2(s.x - px, s.z - pz) + (i >= inner ? -0.7 : 0.7), size = SIZE * (snapping ? 1.3 : 1);
+      dummy.position.set(s.x - Math.sin(facing) * 0.55 * size, 0.9, s.z - Math.cos(facing) * 0.55 * size);
+      dummy.rotation.set(0, facing, 0);
+      dummy.scale.set(size * 1.25, size * 1.5, size); // a little stouter than life, to read from up here
+      dummy.updateMatrix();
+      pivot.current.setMatrixAt(i, dummy.matrix);
+      for (const [mesh, side] of [[left.current, -1], [right.current, 1]]) {
+        arm.rotation.set(0, side * angle, 0);
+        arm.updateMatrix();
+        mesh.setMatrixAt(i, hinge.multiplyMatrices(dummy.matrix, arm.matrix));
+      }
+    });
+    for (const mesh of [left.current, right.current, pivot.current]) { mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; }
+  }, -8.2);
   return (
-    <instancedMesh ref={ref} args={[geometry, undefined, 8]} frustumCulled={false} castShadow>
-      <meshStandardMaterial color="#38b6d8" roughness={0.6} />
-    </instancedMesh>
+    <>
+      {[left, right, pivot].map((ref, i) => <instancedMesh key={i} ref={ref} args={[geometry[i], steel, MOST]} count={0} frustumCulled={false} castShadow />)}
+    </>
   );
 }
 
@@ -186,7 +249,7 @@ export function Gear() {
       <BossWarning />
       {dads.map((d) => (
         <group key={d.kind}>
-          <Sandals d={d} />
+          <Tongs d={d} />
           <Burst d={d} since="grillAt" radius="grillRadius" seconds={0.5} color={[3, 0.9, 0.15]} opacity={0.9} />
           <Burst d={d} since="jokeAt" radius="jokeRadius" seconds={0.8} color="#ffffff" opacity={0.6} />
         </group>

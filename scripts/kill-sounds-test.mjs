@@ -147,6 +147,14 @@ check('a patch simmers while it stays', engine.audio.loops.patch === 'patch');
 tick(3);
 check('and stops with it', !engine.audio.loops.patch);
 
+// the BBQ tongs: many hits at once, few clicks
+tick(0.5);
+const clicks = count('sandal_smack'), bitten = Array.from({ length: 12 }, () => { const e = dino('raptor', 3); e.smackAt = -1; return e; });
+tick();
+for (const e of bitten) e.smackAt = game.time;
+tick();
+check('twelve tong hits at once make one click click', count('sandal_smack') - clicks === 1, `${count('sandal_smack') - clicks}`);
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);
