@@ -18,7 +18,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 - **Beat the bosses.** Each boss changes phase as its health drops. Big attacks are marked on the ground first and leave an opening afterwards. Some of the final boss's attacks need both dads to split up or stick together.
 - **Use your special.** Alex's leaf blower pushes a whole pack away. Murat throws an ice cooler that chills everything around it.
 - **Mix fire, ice and electricity.** Hit a chilled dinosaur with fire, for example, and it bursts into steam.
-- **Level up.** Collect bottle caps and choose one of three cards. Upgrades are few but big, about eight to ten in a run, and each card shows what it changes. Some are weapons, such as BBQ Tongs, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
+- **Level up.** Collect bottle caps and choose one of three cards. The cards wait until the fight is over, and each comes as Common, Rare or Epic. Upgrades are few but big, about eight to ten in a run, and each card shows what it changes. Some are weapons, such as BBQ Tongs, Backyard Grill or a Dad Joke so bad that dinosaurs freeze. At level 5 you pick a role, such as Grill Master or Ice Fisher.
 - **Get out alive.** After the last flag, run back to the minivan to win the map.
 - **Come back stronger.** Every run earns Dad Points for permanent upgrades in The Garage, and goals unlock new cards. Your progress is saved in your browser. The end screen shows how close you came, what hurt you most, and your time against your best.
 

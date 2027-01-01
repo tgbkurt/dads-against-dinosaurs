@@ -5,7 +5,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { game } from '../game/state.js';
-import { BOSS_SLOW, CHARGE, combat, DINOS, enemies, KILL, updateCombat } from '../game/combat.js';
+import { BOSS_SLOW, CAMP_SPOTS, CHARGE, combat, DINOS, enemies, KILL, updateCombat } from '../game/combat.js';
 import { settings } from '../game/settings.js';
 import { ELITE } from '../game/world.js';
 import { MAP } from '../level/maps/index.js';
@@ -152,7 +152,7 @@ export function Dinos() {
   return (
     <>
       {enemies.map((e, i) => <Dino key={i} enemy={e} turn={i} />)}
-      {MAP.gangs.map((spot, i) => <GangTag key={i} gang={i} spot={spot} />)}
+      {[...MAP.gangs, ...CAMP_SPOTS].map((spot, i) => <GangTag key={i} gang={i} spot={spot} />)}
       <Shots />
       <Pops />
       <SkillEffects />

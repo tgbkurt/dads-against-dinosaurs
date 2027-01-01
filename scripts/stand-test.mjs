@@ -40,6 +40,7 @@ const step = (clear = true) => {
   }
 };
 for (const e of enemies) e.active = false; // the gangs stay out of this
+combat.camps.length = 0; // and so do the other waiting groups
 
 const results = [];
 for (const [i, zone] of zones.entries()) {

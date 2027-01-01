@@ -216,6 +216,16 @@ for (const [won, name] of [[true, 'flag_won'], [false, 'ui_locked']]) {
 }
 game.paused = false;
 
+// the calm moments: an upgrade saved for later, and an area cleared
+tick(5); n = count('saved');
+progress.banked = 1; tick(); tick(); tick(1);
+progress.banked = 0; tick(); // spent: silent
+check('a saved upgrade is heard once', count('saved') - n === 1, `${count('saved') - n}`);
+n = count('area_clear'); combat.clearedAt = game.time; tick(); tick();
+check('a cleared area is heard once', count('area_clear') - n === 1, `${count('area_clear') - n}`);
+tick(6); n = count('area_clear'); game.flags[zone].raised = false; tick(); game.flags[zone].raised = true; combat.clearedAt = game.time; tick(); tick();
+check('no chime on top of a flag fanfare', count('area_clear') === n);
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

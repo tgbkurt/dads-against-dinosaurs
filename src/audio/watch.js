@@ -38,7 +38,7 @@ const before = new Map(); // dinosaur -> what it was doing in the last frame
 const seenBlasts = new WeakSet(), seenGlobs = new WeakSet(), seenArcs = new WeakSet(), seenWarnings = new WeakSet();
 const was = {
   gates: new Set(), stashes: 0, volley: -1, hurt: -10, dead: false, won: false, grill: 0, joke: 0, dash: -10, ability: -10, cooler: null, boss: null,
-  flags: {}, waves: 0, overtime: null, escape: null, job: null, done: 0, xp: 0, level: 1, choices: null, locked: null, owned: 0, menu: false,
+  flags: {}, waves: 0, banked: 0, clearedAt: 0, flagAt: -10, overtime: null, escape: null, job: null, done: 0, xp: 0, level: 1, choices: null, locked: null, owned: 0, menu: false,
   x: null, z: null, walked: 0, shots: 0, caps: 0, capAt: 0, chirpAt: 0, stepAt: 0, ropeAt: 0, alarmAt: 0, beatAt: 0, inVan: false, atLocked: false, sandwiches: [],
 };
 const later = []; // sounds waiting for their moment in game time: {at, name, options}
@@ -256,7 +256,7 @@ function watchFlags() {
 function watchStand() {
   for (const zone of MAP?.zones ?? []) {
     const { raised } = game.flags[zone.id], b = (was.flags[zone.id] ??= { progress: 0, raised: false });
-    if (raised && !b.raised) { play('flag_raised'); play('flag_won'); }
+    if (raised && !b.raised) { play('flag_raised'); play('flag_won'); was.flagAt = game.time; }
     b.raised = raised;
   }
   const { surge } = combat;
@@ -268,6 +268,11 @@ function watchStand() {
   const result = combat.overtimeResult; // how Overtime ended: the fanfare again, or the sound of a lost side job
   if (result && result !== was.overtime) play(result.won ? 'flag_won' : 'ui_locked', result.won ? {} : { rate: 0.7 });
   was.overtime = result;
+  // an upgrade put by for the next calm moment, and the calm moment itself (not on top of a flag's fanfare)
+  const banked = progress.banked ?? 0, clearedAt = combat.clearedAt ?? 0;
+  if (banked > was.banked) play('saved');
+  if (clearedAt > was.clearedAt && game.time - was.flagAt > 2.5 && !combat.dead && !combat.won) play('area_clear');
+  was.banked = banked; was.clearedAt = clearedAt;
 }
 
 // The three worth aiming at. The call is heard as long as it lasts and stops the moment it does not.

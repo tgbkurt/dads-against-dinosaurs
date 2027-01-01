@@ -548,3 +548,20 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
   .levelup .overtime kbd { display: none; }
 }
 .levelup.reward.twice .sub { display: block; }
+
+/* Upgrades saved for the next calm moment, beside the caps */
+.health .caps.saved .bar { width: 128px; }
+.health .caps .banked { white-space: nowrap; padding: 0 9px; font: 400 16px/22px var(--title); font-style: normal; letter-spacing: .5px; text-transform: uppercase; background: var(--gold); color: var(--ink); transform: skewX(-8deg); box-shadow: 0 0 10px var(--gold); }
+
+/* Card rarity: a Rare card is blue, an Epic one purple and breathing; a common card stays as it was */
+.levelup .poster.tier1 { background: linear-gradient(#cfe8ff, #eef7ff 55%, var(--cream)); box-shadow: 0 0 0 5px #2f8fe0, 0 0 30px 6px rgba(75, 170, 255, .75), 0 10px 0 5px rgba(22, 11, 8, .7); }
+.levelup .poster.tier2 { background: linear-gradient(#e3c8ff, #f6ecff 55%, var(--cream)); box-shadow: 0 0 0 6px #9d46e8, 0 0 40px 10px rgba(184, 100, 255, .85), 0 10px 0 6px rgba(22, 11, 8, .7); animation: epic 1.2s ease-in-out infinite alternate; }
+.levelup .poster.tier1 .art { background: radial-gradient(circle at 50% 78%, #cdeeff, #2f8fe0 55%, #0b2c55); }
+.levelup .poster.tier2 .art { background: radial-gradient(circle at 50% 78%, #f1d6ff, #9d46e8 55%, #2c0b52); }
+.levelup .poster.tier1 b { color: #12599c; }
+.levelup .poster.tier2 b { color: #6a1bae; }
+.levelup .poster.tier1 small, .poster.tier1 .tier { background: #1f6fbf; color: #fff; }
+.levelup .poster.tier2 small, .poster.tier2 .tier { background: #7d2cc4; color: #fff; }
+.poster .tier { padding: 0 10px; font: 800 17px/26px var(--text); font-style: normal; text-transform: uppercase; }
+@keyframes epic { to { filter: brightness(1.12); } }
+@media (prefers-reduced-motion: reduce) { .levelup .poster.tier2 { animation: none; } }

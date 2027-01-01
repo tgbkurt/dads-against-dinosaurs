@@ -298,10 +298,11 @@ export function CombatHud() {
         <div className="name"><b className="gold-text">{DAD_NAME}</b><span>{UPGRADES[progress.subclass] && <i>{UPGRADES[progress.subclass].name}</i>}LEVEL {progress.level}</span></div>
         <div className="bar hp"><u style={{ width: hp }} /><i style={{ width: hp }} /></div>
         <div className="value">{Math.ceil(combat.hp)} HP</div>
-        <div className="caps">
+        <div className={`caps${progress.banked > 0 ? ' saved' : ''}`}>
           <svg className="cap" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="#ffc53d" strokeWidth="3" strokeDasharray="2.2 1.4" /><circle cx="10" cy="10" r="7.4" fill="#ffc53d" /><circle cx="10" cy="10" r="4.4" fill="none" stroke="#2a0d05" strokeWidth="1.2" /></svg>
           <div className="bar"><i style={{ width: xp }} /></div>
           {progress.xp} / {xpNeed(progress.level)}
+          {progress.banked > 0 && <em className="banked" title="Upgrades saved for the next calm moment">+{progress.banked} saved</em>}
         </div>
       </div>
       <Weapons />

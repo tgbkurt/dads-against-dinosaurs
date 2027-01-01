@@ -322,6 +322,12 @@
  "warn_slam": [
   "warn_slam"
  ],
+ "saved": [
+  "saved"
+ ],
+ "area_clear": [
+  "area_clear"
+ ],
  "kill_pop": [
   "kill_pop_1",
   "kill_pop_2",

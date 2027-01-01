@@ -26,7 +26,7 @@ async function start(map, { quiet = true } = {}) {
   g.resetCombat();
   g.lead.body.position.set(...g.MAP.spawn);
   g.partner.body.position.set(g.MAP.spawn[0] + 1.5, 0, g.MAP.spawn[2]);
-  if (quiet) { for (const e of g.enemies) if (e.type !== g.BOSS) Object.assign(e, { active: false, state: 'off' }); g.combat.trickleAt = Infinity; g.world.nextJob = Infinity; g.vents.length = 0; }
+  if (quiet) { for (const e of g.enemies) if (e.type !== g.BOSS) Object.assign(e, { active: false, state: 'off' }); g.combat.trickleAt = Infinity; g.combat.camps = []; g.world.nextJob = Infinity; g.vents.length = 0; }
   for (const d of g.dads) d.stats.damage = 0; // nobody falls unless a check wants it
   const open = (x, z) => { const k = g.index(x, z); return k >= 0 && !!g.walk[k]; };
   const walkDad = (d, x, z, speed) => {
@@ -86,6 +86,41 @@ try {
     [boss.x, boss.z] = start0;
     const home = g.run(25, () => { g.heal(); return far(boss) < 2.2; });
     check(`${map}: boss wakes up and goes back to its flag`, awake && home, `${far(boss).toFixed(1)} m from it`);
+  }
+
+  // ---- waiting gangs ----
+  for (const map of ['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley']) {
+    const g = await start(map, { quiet: false }), gangs = g.enemies.filter((e) => e.active && e.gang >= 0 && e.state === 'wait');
+    const home = gangs.map((e) => [e.x, e.z]), walked = gangs.map(() => 0);
+    for (const d of g.dads) d.body.position.set(500, 0, 500); // nobody anywhere near
+    let far = 0, stuck = 0, last = home.map((p) => [...p]);
+    g.run(30, () => {
+      for (const d of g.dads) d.body.position.set(500, 0, 500);
+      gangs.forEach((e, i) => {
+        walked[i] += Math.hypot(e.x - last[i][0], e.z - last[i][1]); last[i] = [e.x, e.z];
+        far = Math.max(far, Math.hypot(e.x - home[i][0], e.z - home[i][1]));
+        if (!g.walk[g.index(e.x, e.z)]) stuck++;
+      });
+    });
+    const moved = walked.filter((d) => d > 1).length;
+    check(`${map}: waiting gangs mill about their spot`, gangs.length > 0 && moved > gangs.length * 0.8 && far < 3.2 && !stuck && gangs.every((e) => e.state === 'wait'),
+      `${moved} of ${gangs.length} walked about, at most ${far.toFixed(1)} m away${stuck ? `, ${stuck} frames inside a wall` : ''}`);
+  }
+  {
+    const g = await start('trout-lake', { quiet: false }), gang = g.enemies.filter((e) => e.active && e.gang === 0);
+    g.run(3);
+    g.putBoth(gang[0].x + 6, gang[0].z);
+    let woke = null;
+    g.partner.skills.nextAbility = 1e9;
+    for (const e of gang) e.hp = 1e9; // so that all of them live to run
+    const ran = gang.map(() => null);
+    g.run(6, () => {
+      g.heal();
+      if (woke === null && gang[0].state !== 'wait') woke = g.game.time;
+      gang.forEach((e, i) => { if (woke !== null && ran[i] === null && e.state === 'chase' && e.speed > 1.2) ran[i] = g.game.time - woke; });
+    });
+    const times = ran.filter((t) => t !== null), first = Math.min(...times);
+    check('a woken gang looks up for a moment before it runs', woke !== null && times.length === gang.length && first > 0.4 && first < 1.2, `first one runs after ${first.toFixed(2)} s, last after ${Math.max(...times).toFixed(2)} s, ${times.length} of ${gang.length} seen running`);
   }
 
   // ---- gangs ----

@@ -71,7 +71,7 @@ The numbers are in `VOTE` in `src/game/combat.js`, not in `src/game/ai/`.
 |---|---|
 | Open ground | Compies fan out, raptors come from the side. |
 | Narrow streets and alleys | No room to go around: they come as a stream. Nobody waits or steps back for a run-up, so that the street is never blocked. |
-| Gang camps | A gang notices a dad it can see at 18 m, or hears him at 9 m even around a corner. It does not wake up behind a closed barricade. It wakes from the leader outwards. The leader is the first raptor or pachy. When the leader falls, the compies of the gang run away for a second. |
+| Gang camps | A gang notices a dad it can see at 18 m, or hears him at 9 m even around a corner. It does not wake up behind a closed barricade. While it has noticed nobody it strolls around its spot, stops and looks around. Woken, each one stops and turns to the dad for about half a second before it runs, from the leader outwards. The leader is the first raptor or pachy. When the leader falls, the compies of the gang run away for a second. |
 | Flag ring | Some compies go for the flag itself. |
 | Safe zone | Spitters and callers wait outside while a dad rests in it. The others come in at half speed. |
 | Hazards | Raptors, spitters, callers and Linda see one that is about to go off and walk around it, and around deep mud. Compies, pachys, bombers and the other bosses run right in, so the dads can lure them. |

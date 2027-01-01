@@ -69,7 +69,7 @@ function updateVents(px, pz) {
       v.next = game.time + hazard.every * (0.8 + Math.random() * 0.4);
       combat.blasts.push({ x: v.x, z: v.z, r: hazard.r, at: game.time, kind: hazard.kind });
       for (const d of dads) if (distanceTo(d, v.x, v.z) < hazard.r + HITBOX) hurt(hazard.hurt, 'hazard', d);
-      around(v.x, v.z, hazard.r, (e) => { hit(e, hazard.damage, 0.8); hazard.touch(e); });
+      around(v.x, v.z, hazard.r, (e) => { if (e.state === 'wait') return; hit(e, hazard.damage, 0.8); hazard.touch(e); }); // a waiting group is left waiting
     } else if (v.struck && game.time >= v.next) {
       if (Math.hypot(px - v.x, pz - v.z) > NEAR) { v.next = game.time + 1; continue; }
       v.struck = false;
@@ -130,7 +130,7 @@ function updateJob(dt, px, pz) {
   }
   const who = nearestPlayer(job.x, job.z);
   if (!who.self.down && distanceTo(who, job.x, job.z) < job.r) job.progress += dt / job.seconds;
-  if (job.pack && !combat.overtime && game.time >= job.packAt) { job.packAt = game.time + 12; spawnPack(px, pz, job.pack); }
+  if (job.pack && !combat.overtime && game.time >= job.packAt && distanceTo(who, job.x, job.z) < job.r + 10) { job.packAt = game.time + 12; spawnPack(px, pz, job.pack); }
   if (job.progress >= 1) { reward(job); over(); } else if (game.time > job.until) { say('Too late for that job', 2); over(); }
 }
 

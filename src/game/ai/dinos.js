@@ -13,6 +13,9 @@ import { ahead, canStand, canWalk, downhill, flagAt, placeAt } from './nav.js';
 export const HABITS = {
   think: 0.3, // how often a dinosaur looks around
   wakeRipple: 0.09, // a gang wakes up from the leader outwards: seconds per metre
+  // A waiting gang strolls up to `reach` from its spot, stands for `pause` seconds and looks somewhere else.
+  // Woken, each stands and turns to the dad for `beat` (plus the ripple) before it runs.
+  wait: { reach: 1.5, speed: 0.9, pause: [0.8, 2.8], turn: 3, room: 0.8, beat: 0.55 },
   panic: 1.1, panicNear: 12, // the small ones run when their gang leader falls
   compy: { fan: 3.4, shyFrom: 4, shyTo: 8.5, shyWait: 0.8, friends: 2, hogs: 6 }, // every `hogs`th one goes for the flag
   raptor: { angle: 0.9, ring: 3, from: 3.2, to: 11, stepBack: 0.35, pace: 1.15 },
@@ -43,10 +46,7 @@ function notes(e) {
   if (e.ai) return e.ai;
   const n = born++;
   const ai = e.ai = { n, side: n % 2 ? 1 : -1, lane: ((n * 0.618) % 1) * 2 - 1, thinkAt: 0, preyAt: 0, friends: 9, closer: 9, place: 'open', holdUntil: 0, backUntil: 0, panicUntil: 0, waited: 0, leader: null, post: null, zone: null };
-  if (e.gang >= 0) {
-    ai.leader = enemies.find((q) => q.active && q.gang === e.gang && !['compy', 'bomber'].includes(q.type)) ?? null;
-    if (ai.leader && ai.leader !== e) ai.holdUntil = game.time + Math.hypot(e.x - ai.leader.x, e.z - ai.leader.z) * HABITS.wakeRipple + (n % 5) * 0.05;
-  }
+  if (e.gang >= 0) ai.leader = enemies.find((q) => q.active && q.gang === e.gang && !['compy', 'bomber'].includes(q.type)) ?? null;
   if (DINOS[e.type].boss) ai.post = MAP.zones.find((q) => q.final) ?? null;
   return ai;
 }
@@ -62,6 +62,40 @@ function lookAround(e, ai, dist, px, pz) {
     if (Math.hypot(q.x - e.x, q.z - e.z) < 7) ai.friends++;
     if (Math.hypot(q.x - px, q.z - pz) < dist) ai.closer++;
   }
+}
+
+const between = ([from, to]) => from + Math.random() * (to - from);
+
+/** One frame of a gang dinosaur that has noticed nobody: a few steps, a stop, a look round. Never at a dad on purpose. */
+function loiter(e, ai) {
+  const h = HABITS.wait, dt = Math.min(0.1, game.time - (ai.loiterAt ?? game.time));
+  ai.loiterAt = game.time;
+  if (!ai.waiting) Object.assign(ai, { waiting: true, homeX: e.x, homeZ: e.z, to: null, look: e.facing, until: game.time + Math.random() * h.pause[1] });
+  e.speed = 0;
+  if (e.stun > 0) return;
+  if (!ai.to && game.time >= ai.until) {
+    ai.until = game.time + between(h.pause);
+    const a = Math.random() * Math.PI * 2, r = h.reach * (0.4 + Math.random() * 0.6);
+    const x = ai.homeX + Math.sin(a) * r, z = ai.homeZ + Math.cos(a) * r;
+    const free = !enemies.some((q) => q !== e && q.active && q.gang === e.gang && Math.hypot(q.x - x, q.z - z) < h.room);
+    if (Math.random() < 0.6 && free && canWalk(e.x, e.z, x, z)) ai.to = { x, z };
+    else ai.look = Math.random() * Math.PI * 2;
+  }
+  if (ai.to) {
+    const dx = ai.to.x - e.x, dz = ai.to.z - e.z, d = Math.hypot(dx, dz), step = h.speed * dt;
+    // pushed off its line, or there already
+    if (d <= step + 0.05 || !canStand(e.x + (dx / d) * step, e.z + (dz / d) * step)) { ai.to = null; ai.until = game.time + between(h.pause); }
+    else { e.x += (dx / d) * step; e.z += (dz / d) * step; e.speed = h.speed; ai.look = Math.atan2(dx, dz); }
+  }
+  const turn = Math.atan2(Math.sin(ai.look - e.facing), Math.cos(ai.look - e.facing));
+  e.facing += Math.sign(turn) * Math.min(Math.abs(turn), h.turn * dt);
+}
+
+/** It was waiting until now: it stops, turns to the dad (pace 0) and only then runs, the leader first. */
+function notice(e, ai) {
+  ai.waiting = false;
+  const ripple = ai.leader && ai.leader !== e ? Math.hypot(e.x - ai.leader.x, e.z - ai.leader.z) * HABITS.wakeRipple : 0;
+  ai.holdUntil = game.time + HABITS.wait.beat + ripple + (ai.n % 5) * 0.05;
 }
 
 const towards = (e, x, z) => { out.dx = x - e.x; out.dz = z - e.z; };
@@ -242,6 +276,7 @@ export function steerDino(e, dt, px, pz, dist, foe, sees) {
   const ai = notes(e);
   ai.dt = dt;
   out.pace = 1;
+  if (ai.waiting) notice(e, ai);
   if (game.time < ai.holdUntil) { stop(); return out; }
   if (game.time >= ai.thinkAt) lookAround(e, ai, dist, px, pz);
   if (e.struck) { // it has just hit something
@@ -292,6 +327,8 @@ function countHunters(dads) {
 /** Which dad this dinosaur goes for: the nearest one on his feet, bent a little by what each kind likes. */
 export function pickPrey(e, dads) {
   const h = HABITS.prey, ai = notes(e);
+  // combat.js asks this every frame, also for a sleeper, and then leaves it where it is
+  if (e.state === 'wait' && e.gang >= 0) loiter(e, ai);
   if (e.foe && !e.foe.self.down && game.time < ai.preyAt) return e.foe;
   ai.preyAt = game.time + h.every;
   countHunters(dads);
@@ -312,6 +349,6 @@ export function pickPrey(e, dads) {
   return best;
 }
 
-/** How a waiting gang notices a dad: sees him from afar, hears him close by. */
-export const NOTICE = { sees: 18, hears: 9 };
+/** How a waiting gang notices a dad: well inside the screen, so that it is seen waiting first. */
+export const NOTICE = { sees: 10, hears: 7 };
 export const notices = (dist, steps, seen) => steps >= 0 && steps < NOTICE.sees * 2 && (dist < NOTICE.hears || (dist < NOTICE.sees && seen));

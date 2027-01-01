@@ -24,29 +24,41 @@ export const SUBCLASS_LEVEL = 5;
 export const progress = Object.assign(lead.build, { level: 1, xp: 0, owned: {}, choices: null, ...START, banished: [], locked: null, subclass: null, last: null });
 // Few, big choices: a normal map ends around level 9 to 11, so 8 to 10 cards, the role included.
 export const xpNeed = (level) => 12 + level * 14;
+// Level-up cards are saved until the fight is over (`progress.banked`). gap: seconds at least between two such
+// breaks; most: with this many saved they come up even in a fight, so that the dads do not fall behind.
+export const PICKS = { gap: 25, most: 3 };
+// A card comes in one of three strengths: `k` times the plain effect (`gear`: for the weapons that work by themselves).
+export const TIERS = [
+  { name: 'Common', k: 1, gear: 1, odds: 0.68 },
+  { name: 'Rare', k: 1.5, gear: 1.25, odds: 0.25 },
+  { name: 'Epic', k: 2, gear: 1.5, odds: 0.07 },
+];
+const roll = () => { let r = Math.random(); return Math.max(0, TIERS.findIndex((t) => (r -= t.odds) < 0)); };
+const pct = (n) => `${Math.round(n)}%`;
 
 // Each upgrade can be taken at most `max` times. `gear` marks extra weapons that work by themselves.
 export const UPGRADES = {
-  shells: { name: 'Bigger Shells', text: '+45% damage', max: 3, apply: (s) => { s.damage *= 1.45; } },
-  hands: { name: 'Quick Hands', text: 'Shoot 28% faster', max: 3, apply: (s) => { s.interval *= 0.78; } },
-  barrel: { name: 'Long Barrel', text: '+23% range', max: 2, apply: (s) => { s.range *= 1.23; } },
-  vision: { name: 'Eyes in the Back', text: '+50% wider shots', max: 2, apply: (s) => { if (s.line) s.width *= 1.5; s.angle = Math.min(170, s.angle * 1.5); } },
-  birds: { name: 'Two Birds', text: 'Each shot hits two more dinos', max: 2, apply: (s) => { s.targets += 2; } },
-  sneakers: { name: 'White Sneakers', text: 'Run 12% faster', max: 2, apply: (s) => { s.speed *= 1.12; } },
-  dadbod: { name: 'Dad Bod', text: '+45 max health, heals 45 now', max: 2, apply: (s, self) => { s.maxHp += 45; if (!self.down) self.hp = Math.min(s.maxHp, self.hp + 45); } },
-  coffee: { name: 'Second Coffee', text: 'Recover health faster and sooner', max: 2, apply: (s) => { s.regen += 5; s.regenDelay -= 1; } },
-  grabber: { name: 'Grabber Tool', text: 'Collect bottle caps from further away', max: 2, apply: (s) => { s.magnet *= 1.85; } },
-  sandals: { name: 'BBQ Tongs', text: 'Tongs circle you and snap at dinos', more: 'One more pair, harder snap', gear: true, max: 3, apply: (s) => { s.sandals += s.sandals ? 1 : 2; } },
-  grill: { name: 'Backyard Grill', text: 'A burst of fire around you every few seconds', more: 'Bigger, hotter, more often', gear: true, max: 3, apply: (s) => { s.grill += s.grill ? 1.5 : 1; } },
-  joke: { name: 'Dad Joke', text: 'Tell a joke so bad that nearby dinos freeze', more: 'Louder joke, longer silence', gear: true, max: 3, apply: (s) => { s.joke += s.joke ? 1.5 : 1; } },
+  // `apply(stats, self, k, tier)`: k is the card's strength (TIERS); `tell(k)` is its text at that strength.
+  shells: { name: 'Bigger Shells', text: '+45% damage', tell: (k) => `+${pct(45 * k)} damage`, max: 3, apply: (s, self, k = 1) => { s.damage *= 1 + 0.45 * k; } },
+  hands: { name: 'Quick Hands', text: 'Shoot 28% faster', tell: (k) => `Shoot ${pct(100 / (1 - 0.22 * k) - 100)} faster`, max: 3, apply: (s, self, k = 1) => { s.interval *= 1 - 0.22 * k; } },
+  barrel: { name: 'Long Barrel', text: '+23% range', tell: (k) => `+${pct(23 * k)} range`, max: 2, apply: (s, self, k = 1) => { s.range *= 1 + 0.23 * k; } },
+  vision: { name: 'Eyes in the Back', text: '+50% wider shots', tell: (k) => `+${pct(50 * k)} wider shots`, max: 2, apply: (s, self, k = 1) => { if (s.line) s.width *= 1 + 0.5 * k; s.angle = Math.min(170, s.angle * (1 + 0.5 * k)); } },
+  birds: { name: 'Two Birds', text: 'Each shot hits two more dinos', tell: (k) => `Each shot hits ${['two', 'three', 'four'][Math.round(2 * k) - 2]} more dinos`, max: 2, apply: (s, self, k = 1) => { s.targets += Math.round(2 * k); } },
+  sneakers: { name: 'White Sneakers', text: 'Run 12% faster', tell: (k) => `Run ${pct(12 * k)} faster`, max: 2, apply: (s, self, k = 1) => { s.speed *= 1 + 0.12 * k; } },
+  dadbod: { name: 'Dad Bod', text: '+45 max health, heals 45 now', tell: (k) => `+${Math.round(45 * k)} max health, heals ${Math.round(45 * k)} now`, max: 2, apply: (s, self, k = 1) => { const n = Math.round(45 * k); s.maxHp += n; if (!self.down) self.hp = Math.min(s.maxHp, self.hp + n); } },
+  coffee: { name: 'Second Coffee', text: 'Recover health faster and sooner', max: 2, apply: (s, self, k = 1) => { s.regen += 5 * k; s.regenDelay = Math.max(0.5, s.regenDelay - k); } },
+  grabber: { name: 'Grabber Tool', text: 'Collect bottle caps from further away', max: 2, apply: (s, self, k = 1) => { s.magnet *= 1 + 0.85 * k; } },
+  sandals: { name: 'BBQ Tongs', text: 'Tongs circle you and snap at dinos', more: 'One more pair, harder snap', gear: true, max: 3, apply: (s, self, k = 1, tier = 0) => { s.sandals += (s.sandals ? 1 : 2) + tier; } },
+  grill: { name: 'Backyard Grill', text: 'A burst of fire around you every few seconds', more: 'Bigger, hotter, more often', gear: true, max: 3, apply: (s, self, k = 1) => { s.grill += (s.grill ? 1.5 : 1) * k; } },
+  joke: { name: 'Dad Joke', text: 'Tell a joke so bad that nearby dinos freeze', more: 'Louder joke, longer silence', gear: true, max: 3, apply: (s, self, k = 1) => { s.joke += (s.joke ? 1.5 : 1) * k; } },
 
   // These come up once their goal in meta.js is reached.
   sparetire: { name: 'Spare Tire', text: 'Get back up once, with half your health', max: 1, apply: (s) => { s.revive = 1; } },
-  ducttape: { name: 'Duct Tape', text: 'Take 14% less damage', max: 2, apply: (s) => { s.armor *= 0.86; } },
-  coupons: { name: 'Coupon Book', text: 'Bottle caps are worth 35% more', max: 2, apply: (s) => { s.caps *= 1.35; } },
-  socks: { name: 'Lucky Socks', text: '+15% chance that a hit does triple damage', max: 2, apply: (s) => { s.luck += 0.15; } },
-  weather: { name: 'Weather Dad', text: 'Steam, ice and electric bursts hit 50% harder', max: 2, apply: (s) => { s.burst *= 1.5; } },
-  moustache: { name: 'Thick Moustache', text: 'Every dino you knock out heals you a little', max: 2, apply: (s) => { s.leech += 0.6; } },
+  ducttape: { name: 'Duct Tape', text: 'Take 14% less damage', tell: (k) => `Take ${pct(14 * k)} less damage`, max: 2, apply: (s, self, k = 1) => { s.armor *= 1 - 0.14 * k; } },
+  coupons: { name: 'Coupon Book', text: 'Bottle caps are worth 35% more', tell: (k) => `Bottle caps are worth ${pct(35 * k)} more`, max: 2, apply: (s, self, k = 1) => { s.caps *= 1 + 0.35 * k; } },
+  socks: { name: 'Lucky Socks', text: '+15% chance that a hit does triple damage', tell: (k) => `+${pct(15 * k)} chance that a hit does triple damage`, max: 2, apply: (s, self, k = 1) => { s.luck += 0.15 * k; } },
+  weather: { name: 'Weather Dad', text: 'Steam, ice and electric bursts hit 50% harder', tell: (k) => `Steam, ice and electric bursts hit ${pct(50 * k)} harder`, max: 2, apply: (s, self, k = 1) => { s.burst *= 1 + 0.5 * k; } },
+  moustache: { name: 'Thick Moustache', text: 'Every dino you knock out heals you a little', max: 2, apply: (s, self, k = 1) => { s.leech += 0.6 * k; } },
 
   // Evolutions change how a weapon works. They only show up once the cards in `needs` are at that level.
   dragon: { name: "Dragon's Breath", text: 'Shells set dinos on fire, and fire spreads when they fall', evolution: true, dad: 'hank', needs: { shells: 1, grill: 1 }, max: 1, apply: (s) => { s.fire = 1; } },
@@ -70,6 +82,16 @@ export const UPGRADES = {
   coach: { name: 'Little League Coach', text: 'Your dash knocks dinos over and is ready a third sooner', subclass: true, max: 1, apply: (s) => { s.tackle = 1; s.dash *= 0.67; } },
 };
 
+const FIXED = (u) => u.evolution || u.subclass || u.reward || u === UPGRADES.sparetire;
+/** The strength of a card on the screen: 0, 1 or 2 (TIERS). */
+export const tierOf = (id) => progress.rarity[id] ?? 0;
+/** What the card says at that strength. `n`: how many of it the dad has. */
+export function cardText(id, tier, n = 0) {
+  const u = UPGRADES[id];
+  if (n > 0 && u.more) return u.more;
+  return tier && u.tell ? u.tell(TIERS[tier].k) : u.text;
+}
+
 export function resetProgress() {
   for (const d of dads) Object.assign(d.stats, GUNS[d.kind], {
     speed: 1, maxHp: 100, regen: 5, regenDelay: 3, magnet: 6, sandals: 0, grill: 0, joke: 0,
@@ -78,7 +100,7 @@ export function resetProgress() {
     fire: 0, back: 0, chain: 0, freeze: 0, storm: 0, embers: 0, punchline: 0, // evolutions
     heat: 1, frost: 1, shock: 0, tackle: 0, // subclasses: burn damage, damage to chilled ones, bolts that set off fire and ice, dash that hits
   });
-  Object.assign(progress, { picks: 1, pick: 1, golden: null, second: null });
+  Object.assign(progress, { picks: 1, pick: 1, golden: null, second: null, banked: 0, closedAt: -PICKS.gap, sitting: false, rarity: {} });
   Object.assign(progress, { level: 1, xp: 0, owned: {}, choices: null, turn: null, ...START, banished: [], locked: null, subclass: null, last: null });
   waiting.length = 0;
   if (partner) Object.assign(partner.build, { owned: {}, ...START, banished: [], locked: null, subclass: null, last: null });
@@ -127,6 +149,7 @@ function offer(not = [], d = chooser()) {
   // an evolution that is ready comes at once (a reroll may still turn it away)
   const evolved = !not.length && open.find((id) => UPGRADES[id].evolution);
   if (evolved && !pick.includes(evolved)) pick[pick[0] === locked && pick.length > 1 ? 1 : 0] = evolved;
+  for (const id of pick) if (id !== locked || progress.rarity[id] === undefined) progress.rarity[id] = FIXED(UPGRADES[id]) ? 0 : roll();
   return pick;
 }
 
@@ -138,6 +161,7 @@ export const fixedChoices = () => choosingSubclass() || (!!progress.choices && !
 
 /** Opens the next pick that is waiting; with none left the fight goes on. */
 function nextTurn() {
+  if (progress.choices) progress.closedAt = game.time;
   progress.choices = null;
   progress.turn = null;
   game.choosing = false;
@@ -180,20 +204,32 @@ export function offerBonus() {
   if (!progress.choices) nextTurn();
 }
 
-/** Pauses the game and opens three cards once enough caps are collected. */
-export function checkLevel() {
-  if (progress.choices || progress.xp < xpNeed(progress.level)) return;
-  progress.xp -= xpNeed(progress.level);
-  progress.level++;
-  if (partner && !coop.on) autoPick(partner);
-  for (const dad of players()) waiting.push({ dad, bonus: false });
+/**
+ * Counts the level once enough caps are collected, and saves its cards until the fight is over (`calm`), then opens
+ * all the saved ones in one go.
+ */
+export function checkLevel(calm) { // without `calm` (tests): at once
+  while (progress.xp >= xpNeed(progress.level)) {
+    progress.xp -= xpNeed(progress.level);
+    progress.level++;
+    progress.banked++;
+  }
+  if (progress.choices) return;
+  const due = calm === undefined || progress.sitting || (game.time - progress.closedAt >= PICKS.gap && (calm || progress.banked >= PICKS.most));
+  progress.sitting = false;
+  if (!due || !progress.banked) return;
+  for (; progress.banked > 0; progress.banked--) {
+    if (partner && !coop.on) autoPick(partner);
+    for (const dad of players()) waiting.push({ dad, bonus: false });
+  }
   nextTurn();
 }
 
-export function takeUpgrade(id, d = lead) {
-  const { stats, build } = d, { apply, subclass, gives } = UPGRADES[id];
+// The second dad's own cards are always plain ones.
+export function takeUpgrade(id, d = lead, tier = 0) {
+  const { stats, build } = d, { apply, subclass, gives, gear } = UPGRADES[id];
   build.owned[id] = (build.owned[id] ?? 0) + 1;
-  apply(stats, d.self);
+  apply(stats, d.self, TIERS[tier][gear ? 'gear' : 'k'], tier);
   if (subclass) build.subclass = id;
   if (gives && (build.owned[gives] ?? 0) < UPGRADES[gives].max) takeUpgrade(gives, d);
   // a locked card that a role has just filled up is let go
@@ -231,7 +267,9 @@ export function banish(id) {
   build.banishes--;
   build.banished.push(id);
   if (build.locked === id) build.locked = null;
-  progress.choices = next.length ? progress.choices.map((q) => (q === id ? next[Math.floor(Math.random() * next.length)] : q)) : rest;
+  const other = next[Math.floor(Math.random() * next.length)];
+  if (other) progress.rarity[other] = FIXED(UPGRADES[other]) ? 0 : roll();
+  progress.choices = other ? progress.choices.map((q) => (q === id ? other : q)) : rest;
   return true;
 }
 
@@ -249,7 +287,7 @@ export function choose(id) {
   if (d.build.locked === id) d.build.locked = null;
   // the first of two rewards: the rest come back once this one has taken effect (combat.js)
   if (UPGRADES[progress.choices[0]].reward && progress.pick < progress.picks) progress.second = progress.choices.filter((q) => q !== id);
-  takeUpgrade(id, d);
+  takeUpgrade(id, d, tierOf(id));
   nextTurn();
   return true;
 }

@@ -1,7 +1,7 @@
 // On a new level the game pauses and one of up to three little film posters is picked (click or 1-2-3).
 // At some levels the cards are roles, which cannot be steered. The others can: reroll (R), lock one for later, banish one for the whole run.
 import { useEffect, useState } from 'react';
-import { banish, choose, chooser, lock, progress, reroll, UPGRADES } from '../game/progress.js';
+import { banish, cardText, choose, chooser, lock, progress, reroll, TIERS, tierOf, UPGRADES } from '../game/progress.js';
 import { OVERTIME, overtimeOffered, startOvertime } from '../game/combat.js';
 import { coop, lead } from '../game/dads.js';
 import { game } from '../game/state.js';
@@ -26,10 +26,10 @@ const NUMBERS = [
   ['sandals', 'Tongs', tidy], ['armor', 'Damage taken', share], ['caps', 'Cap value', share], ['luck', 'Triple hits', share],
   ['burst', 'Burst damage', share], ['leech', 'Health per knockout', tidy],
 ];
-function changes(u, stats) {
+function changes(u, stats, tier) {
   if (u.evolution || u.subclass) return [];
   const after = { ...stats };
-  u.apply(after, { hp: 0, down: true }); // on copies: nothing happens to the dad
+  u.apply(after, { hp: 0, down: true }, TIERS[tier][u.gear ? 'gear' : 'k'], tier); // on copies: nothing happens to the dad
   return NUMBERS.filter(([key, , read]) => read(after[key]) !== read(stats[key])).map(([key, words, read]) => ({ words, from: read(stats[key]), to: read(after[key]) }));
 }
 
@@ -63,15 +63,15 @@ export function LevelUp() {
       <div className="sub">{roles ? `${turn ? 'Choose your role. ' : ''}Level ${progress.level}: your role stays for the whole run` : flagUp ? (picks > 1 ? `Pick ${pick} of ${picks}` : 'The kids are safe. Pick your reward') : turn ? `Level ${progress.level}: pick one` : 'Now showing: pick one'}</div>
       <div className="cards">
         {choices.map((id, i) => {
-          const u = UPGRADES[id], gold = id === golden, prize = flagUp && !gold, n = build.owned[id] ?? 0, locked = build.locked === id, next = leadsTo(id, d), numbers = changes(u, d.stats);
+          const u = UPGRADES[id], gold = id === golden, prize = flagUp && !gold, n = build.owned[id] ?? 0, locked = build.locked === id, next = leadsTo(id, d), tier = tierOf(id), numbers = changes(u, d.stats, tier);
           return (
             <div className={`slot${locked ? ' locked' : ''}`} key={id}>
-              <button type="button" className={`poster${roles ? ' role' : gold ? ' prize golden' : flagUp ? ' prize' : u.evolution ? ' evolution' : u.gear ? ' gear' : ''}`} onClick={() => { if (choose(id)) setChoices(null); }}>
-                <small>{roles ? 'Role' : gold ? 'Golden evolution' : prize ? 'Reward' : n > 0 ? `Level ${n} to ${n + 1}` : u.evolution ? 'Evolution' : u.gear ? 'New weapon' : 'Upgrade'}</small>
+              <button type="button" className={`poster${roles ? ' role' : gold ? ' prize golden' : flagUp ? ' prize' : u.evolution ? ' evolution' : u.gear ? ' gear' : ''}${tier ? ` tier${tier}` : ''}`} onClick={() => { if (choose(id)) setChoices(null); }}>
+                <small>{roles ? 'Role' : gold ? 'Golden evolution' : prize ? 'Reward' : n > 0 ? `Level ${n} to ${n + 1}` : u.evolution ? 'Evolution' : u.gear ? 'New weapon' : 'Upgrade'}{tier > 0 && <i className="tier"> · {TIERS[tier].name}</i>}</small>
                 <span className="art"><Icon name={prize ? id : u.icon ?? id} /></span>
                 {next && <em>{next.ready ? 'Unlocks' : 'Leads to'} {next.name}</em>}
                 <b>{u.name}</b>
-                {n > 0 && u.more ? u.more : u.text}
+                {cardText(id, tier, n)}
                 {numbers.length > 0 && <span className="change">{numbers.map((c) => <span key={c.words}>{c.words} {c.from} → <strong>{c.to}</strong></span>)}</span>}
                 <kbd>{i + 1}</kbd>
               </button>

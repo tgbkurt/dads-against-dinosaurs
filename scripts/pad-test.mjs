@@ -61,7 +61,7 @@ check('View opens the map', await until(() => !!document.querySelector('.plan'))
 await tap(0, 1);
 check('B closes the map', await until(() => !document.querySelector('.plan')));
 
-const level = () => get(async () => { const P = await import('/src/game/progress.js'); P.progress.xp = P.xpNeed(P.progress.level); });
+const level = () => get(async () => { const P = await import('/src/game/progress.js'); P.progress.xp = P.xpNeed(P.progress.level); P.progress.closedAt = -99; }); // no waiting for the gap between breaks
 await level();
 check('cards open', await until(() => !!document.querySelector('.levelup .poster')));
 await frames(6);

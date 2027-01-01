@@ -11,7 +11,7 @@ import { count, finish, GOALS, meta } from './meta.js';
 import { checkLevel, closeRewards, drop, goldenCards, offerBonus, offerRewards, progress, pullAll, resetProgress, stats, UPGRADES, updatePickups } from './progress.js';
 import { CAMERA } from '../config.js';
 import { settings } from './settings.js';
-import { notices, pickPrey, steerDino } from './ai/dinos.js';
+import { NOTICE, notices, pickPrey, steerDino } from './ai/dinos.js';
 import { coop, dads, distanceTo, freshSelf, lead, nearestPlayer, partner, players, viewCentre } from './dads.js';
 import { updateTalk } from './talk.js';
 import { bossDamage, clearBoss, setupBosses, updateBoss, updateStrikes, wakeBoss } from './bosses.js';
@@ -64,8 +64,15 @@ export const HITBOX = 0.25; // the dad's own size for paint, charges and blasts:
 export const GUARDS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin', gastown: 'doug', granville: 'spino', stanley: 'theri' };
 export const BOSS = GUARDS[MAP?.id];
 
-// Small packs that keep coming from outside the map; every raised flag thins them out.
-export const TRICKLE = { first: 8, every: 6.5, perFlag: 0.1, pack: 4, growEvery: 40, maxPack: 8, distance: 23 };
+// Nothing roams between the flags: groups stand waiting along the route, so that a cleared place stays quiet.
+// apart: metres between two groups; spawnAt, flag: how far from where the night starts and from a flag's ring the
+// nearest one stands; appear: a group is put there when a dad comes this near (further than the screen shows).
+export const CAMPS = { apart: 24, spawnAt: 22, flag: 12, appear: 44 };
+const CAMP_KINDS = [ // taken in turn, so that the next group is not the last one again
+  { compy: 7, raptor: 2 }, { compy: 5, raptor: 1, dilo: 1 }, { compy: 4, raptor: 3 }, { compy: 7, bomber: 1 }, { compy: 5, raptor: 2, pachy: 1 },
+];
+// A fight is over when nothing that is after the dads is this near and no wave is on its way, for `for` seconds.
+export const CALM = { near: 15, for: 1.2 };
 // Standing by a flag: how long it takes (the last one is shorter, its boss is the test), at which part of it each surge
 // starts, seconds of warning, sides per surge for the first, second and later flags, and how close nothing may appear.
 export const STAND = { seconds: 25, final: 10, surgeAt: [0, 0.3, 0.62] };
@@ -100,7 +107,6 @@ export const SHOTS = 10; // most bullet trails drawn at once
 // How a kill feels. Small ones are thrown back and puff into dust; a big one also holds the dinosaurs still for a
 // moment (the dads keep moving), at most once every `every` seconds. `fling` is the speed of the throw.
 export const KILL = { fling: 13, eliteFling: 8, pops: 40, popSeconds: 0.35, hold: 0.04, every: 0.6, bigHp: 120 };
-const WAKE = 18; // a gang wakes up at this distance
 const CAP = Math.round(28 * DUO.more); // most dinosaurs attacking at once (waves wait)
 // While the last flag goes up, more keep coming once the wave is through. The boss waits there from the start.
 const REINFORCE = { every: 8, size: 7 };
@@ -277,7 +283,8 @@ export const enemies = [];
 export const combat = Object.assign(lead.self, freshSelf(), {
   dead: false, won: false, kills: 0, goals: 0, // dead: every dad is down; goals: how many of meta.fresh were announced
   message: '', messageUntil: 0, started: new Set(), woken: new Set(), queue: [], boss: null,
-  trickleAt: TRICKLE.first, moreAt: 0, packAt: 0, raised: 0, // packAt: when the last small pack came
+  trickleAt: 0, moreAt: 0, packAt: 0, raised: 0, // trickleAt: the next pack on the run to the minivan; packAt: when the last one came
+  camps: [], calmFor: 0, clearedAt: -99, fought: false, // groups not yet put on the map; the quiet after a fight
   escape: null, // the run to the minivan: {x, z, r, name, progress 0-1, since}
   arcs: [], // jumps of the jumper cables to draw: {x0, z0, x, z, at}
   warnings: [], // marks on the ground before something hits: {x, z, r, from, until, by} or a lane {x, z, angle, len, width, ...}
@@ -318,9 +325,58 @@ export function resetCombat() {
       if (k >= 0) spawn(type, ...centre(k), 'wait', gang);
     });
   });
+  combat.camps = CAMP_SPOTS.map((c) => ({ ...c }));
   const last = MAP.zones.find((q) => q.final), at = BOSS && last ? nearestOpen(last.x, last.z) : -1;
   if (at >= 0) spawn(BOSS, ...centre(at), 'wait', 'boss');
 }
+// Where the other waiting groups stand: along the map's walking route, worked out once.
+function campSpots() {
+  if (!COMBAT) return [];
+  const taken = [...MAP.gangs], spots = [];
+  const clearOf = (x, z) => Math.hypot(x - MAP.spawn[0], z - MAP.spawn[2]) >= CAMPS.spawnAt
+    && MAP.zones.every((q) => Math.hypot(x - q.x, z - q.z) >= q.r + CAMPS.flag)
+    && taken.every((q) => Math.hypot(x - q.x, z - q.z) >= CAMPS.apart);
+  for (const { points } of MAP.paths) {
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1], [bx, bz] = points[i], len = Math.hypot(bx - ax, bz - az);
+      for (let d = 0; d < len; d += 2) {
+        const x = ax + ((bx - ax) * d) / len, z = az + ((bz - az) * d) / len;
+        if (!clearOf(x, z)) continue;
+        const spot = { x, z, gang: MAP.gangs.length + spots.length, kind: spots.length % CAMP_KINDS.length };
+        taken.push(spot);
+        spots.push(spot);
+      }
+    }
+  }
+  return spots;
+}
+export const CAMP_SPOTS = campSpots();
+
+// Puts a group on the map once a dad is on the way to it, which leaves the pools to the fight that is on.
+function updateCamps() {
+  combat.camps = combat.camps.filter((c) => {
+    if (dads.every((d) => distanceTo(d, c.x, c.z) >= CAMPS.appear)) return true;
+    const members = Object.entries(CAMP_KINDS[c.kind]).flatMap(([type, n]) => Array(Math.round(n * (type === 'compy' || type === 'raptor' ? DUO.more : 1))).fill(type));
+    members.forEach((type, i) => {
+      const a = i * 2.4, r = 0.8 + Math.sqrt(i) * 0.75; // a loose round crowd
+      const k = nearestOpen(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r);
+      if (k >= 0) spawn(type, ...centre(k), 'wait', c.gang);
+    });
+    return false;
+  });
+}
+
+// Level-up cards wait for this: true once the dads have nothing on them for a moment.
+function calm(dt) {
+  const busy = combat.queue.length > 0 || combat.waiting.length > 0
+    || enemies.some((e) => e.active && e.state !== 'die' && e.state !== 'wait' && dads.some((d) => distanceTo(d, e.x, e.z) < CALM.near));
+  if (busy) { combat.calmFor = 0; combat.fought = true; return false; }
+  combat.calmFor += dt;
+  if (combat.calmFor < CALM.for) return false;
+  if (combat.fought) { combat.fought = false; combat.clearedAt = game.time; }
+  return true;
+}
+
 export const MAP_END = MAP?.zones.find((q) => q.final); // the boss's flag
 const bossAlive = () => enemies.some((e) => e.type === BOSS && e.active && e.state !== 'die');
 /** The boss sleeps on the last flag until the others are up; nothing wakes or hurts him before. */
@@ -525,16 +581,11 @@ export function flow(zone) {
 /** True while the flag stands still. */
 export const contested = (zone) => flow(zone) === 0;
 
-// Keep up the pressure between waves: packs around the player, from more sides with every raised flag.
+// The run to the minivan: everyone is awake, and packs keep coming.
 function trickle(px, pz, chasing) {
-  if (game.time < combat.trickleAt) return;
-  const { escape } = combat;
-  const left = 1 - TRICKLE.perFlag * (combat.raised / Math.max(1, MAP.zones.length - 1));
-  combat.trickleAt = game.time + (escape ? ESCAPE.every : TRICKLE.every / left);
-  if (combat.queue.length || combat.standing || combat.overtime || chasing > (escape ? ESCAPE.most : CAP - 8)) return;
-  const size = escape ? ESCAPE.pack : Math.round(DUO.more * Math.min(TRICKLE.maxPack, TRICKLE.pack + combat.raised + Math.floor(game.time / TRICKLE.growEvery)));
-  const sides = escape ? 2 : combat.raised < 2 ? combat.raised + 1 : 2 + Math.floor(Math.random() * 2);
-  spawnPack(px, pz, size, sides);
+  if (!combat.escape || game.time < combat.trickleAt) return;
+  combat.trickleAt = game.time + ESCAPE.every;
+  if (chasing <= ESCAPE.most) spawnPack(px, pz, ESCAPE.pack, 2);
 }
 
 export function spawnPack(px, pz, size, count = 1) {
@@ -542,7 +593,7 @@ export function spawnPack(px, pz, size, count = 1) {
   const sides = pickSides(px, pz, count);
   let special = game.time > 45 && Math.random() < 0.45 ? (Math.random() < 0.5 ? 'dilo' : 'bomber') : null;
   if (special === 'bomber' && choosyOut() >= CHOICE.most) special = null;
-  const spots = sides.map((s) => spotFrom(px, pz, s, TRICKLE.distance - 5)).filter(Boolean);
+  const spots = sides.map((s) => spotFrom(px, pz, s, 18)).filter(Boolean);
   if (!spots.length) { const at = anywhere(); if (!at) return; spots.push(at); }
   for (let i = 0; i < size; i++) {
     const [x, z] = spots[i % spots.length];
@@ -743,6 +794,7 @@ function fell(e, spec, px, pz) {
 
 // Hands out what a raised flag pays: the cards open, and what was picked takes effect.
 function rewards_(d) {
+  if (combat.reward) progress.sitting = true; // saved level-ups come up in the same break
   if (combat.reward === 'aidkit') for (const q of dads) { if (q.self.down) getUp(q); q.self.hp = q.stats.maxHp; }
   if (combat.reward === 'zapper') combat.zapUntil = game.time + ZAPPER.seconds;
   if (combat.reward === 'bonus') offerBonus();
@@ -878,7 +930,7 @@ function updateEnemy(e, dt) {
     const steps = field[index(e.x, e.z)]; // a closed barricade keeps them asleep
     if (e.gang === 'boss') {
       if (!asleep(e) && dist < GUARD && steps >= 0 && steps < GUARD * 1.5) wake(e.gang);
-    } else if (notices(dist, steps, dist < WAKE && clear(wall, 0, e.x, e.z, px, pz))) { if (wake(e.gang)) say('The gang is awake!'); }
+    } else if (notices(dist, steps, dist < NOTICE.sees && clear(wall, 0, e.x, e.z, px, pz))) { if (wake(e.gang)) say('The gang is awake!'); }
     return;
   }
   const toPlayer = Math.atan2(px - e.x, pz - e.z);
@@ -995,6 +1047,7 @@ function markChoices() {
 const leftForPlayer = (d, e, far) => d !== lead && !coop.on && !DINOS[e.type].boss && (e.type === 'bomber' || e.mark) && !lead.self.down && far > CHOICE.close
   && game.time - Math.max(e.nearAt, e.coneAt, e.markAt) < CHOICE.leave;
 
+const computers = (d) => d !== lead && !coop.on; // the second dad, played by the computer
 function shoot(d, dt) {
   const { stats, self, input, body: { heading, position: { x: px, z: pz } } } = d;
   self.cooldown -= dt;
@@ -1002,6 +1055,7 @@ function shoot(d, dt) {
   let target = null, best = Infinity;
   for (const e of enemies) {
     if (!e.active || e.state === 'die' || asleep(e)) continue;
+    if (e.state === 'wait' && computers(by)) continue; // waiting groups are for the player to start
     const spec = DINOS[e.type], d = Math.hypot(e.x - px, e.z - pz) - spec.radius;
     if (d > stats.range || leftForPlayer(by, e, d) || !clear(wall, 0, px, pz, e.x, e.z)) continue;
     const off = offAim(e, px, pz, heading);
@@ -1118,7 +1172,7 @@ function gear({ stats, self, body: { position: { x: px, z: pz } } }) {
     let any = false;
     around(px, pz, radius, () => { any = true; });
     if (any) { // does not go off for nothing, only when a dinosaur is close
-      self.nextGrill = game.time + 5 - grill * 0.6;
+      self.nextGrill = game.time + Math.max(1.8, 5 - grill * 0.6);
       self.grillAt = game.time;
       self.grillRadius = radius;
       around(px, pz, radius, (e) => { hit(e, 12 + grill * 8, 1); if (stats.embers) ignite(e); });
@@ -1129,7 +1183,7 @@ function gear({ stats, self, body: { position: { x: px, z: pz } } }) {
     let near = 0;
     around(px, pz, radius, () => { near++; });
     if (near >= 3 || (combat.boss?.active && near)) {
-      self.nextJoke = game.time + 11 - joke;
+      self.nextJoke = game.time + Math.max(5, 11 - joke);
       self.jokeAt = game.time;
       self.jokeRadius = radius;
       self.joke = JOKES[Math.floor(Math.random() * JOKES.length)];
@@ -1212,6 +1266,7 @@ export function updateCombat(dt) {
         combat.waitingAt = game.time + 1.5;
         if (spawnFromRaid(combat.waiting[0])) combat.waiting.shift();
       }
+      updateCamps();
       trickle(px, pz, chasing);
     }
     markChoices();
@@ -1227,7 +1282,7 @@ export function updateCombat(dt) {
       updateRewards(dt);
       updatePickups(dt, collect);
     }
-    if (!combat.won) checkLevel();
+    if (!combat.won) checkLevel(calm(dt));
   }
   for (const e of enemies) if (e.active) updateEnemy(e, dt);
   updateStrikes();

@@ -1,7 +1,7 @@
 // What the player triggers himself: the dash and one ability per dad. Numbers to tune are at the top.
 import { game } from './state.js';
 import { take } from './input.js';
-import { dads, lead } from './dads.js';
+import { coop, dads, lead } from './dads.js';
 import { around, chill, combat, DINOS, enemies, hit, stun } from './combat.js';
 
 // safe: seconds without damage, a little longer than the dash itself
@@ -53,11 +53,13 @@ function blow({ skills, stats, ability, self: { target }, input, body }, px, pz)
 }
 
 // Thrown at the spot within reach where it catches the most dinosaurs.
-function throwCooler({ skills, ability, body: { heading } }, px, pz) {
+function throwCooler(d, px, pz) {
+  const { skills, ability, body: { heading } } = d;
+  const computer = d !== lead && !coop.on; // the second dad does not start a waiting group
   let best = 0;
   let x = px + Math.sin(heading) * 6, z = pz + Math.cos(heading) * 6;
   for (const e of enemies) {
-    if (!e.active || e.state === 'die' || Math.hypot(e.x - px, e.z - pz) > ability.range) continue;
+    if (!e.active || e.state === 'die' || (computer && e.state === 'wait') || Math.hypot(e.x - px, e.z - pz) > ability.range) continue;
     let n = DINOS[e.type].boss ? 6 : 0;
     around(e.x, e.z, ability.radius, () => { n++; });
     if (n > best) { best = n; x = e.x; z = e.z; }

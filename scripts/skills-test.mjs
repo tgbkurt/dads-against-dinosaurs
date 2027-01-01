@@ -155,6 +155,7 @@ for (const dad of ['alex', 'murat']) {
     const { xpNeed } = await import('/src/game/progress.js');
     for (const id of mine) window.__dad.takeUpgrade(id);
     window.__dad.progress.xp = xpNeed(window.__dad.progress.level);
+    window.__dad.progress.sitting = true; // the cards at once, not in the next quiet moment
   }, parts);
   await page.waitForSelector('.levelup button');
   const offered = await page.evaluate(() => [...window.__dad.progress.choices]);

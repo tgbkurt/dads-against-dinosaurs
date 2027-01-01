@@ -81,6 +81,9 @@ export const SOUNDS = {
   warn_slash: { gain: 0.75, most: 1, order: 8, vary: 0.04 },
   warn_prune: { gain: 0.75, most: 1, order: 8, vary: 0.04 },
   warn_slam: { gain: 0.75, most: 1, order: 8, vary: 0.03 },
+  // the calm moments: both soft
+  saved: { gain: 0.4, most: 1, gap: 0.5, order: 6, vary: 0 },
+  area_clear: { gain: 0.35, most: 1, gap: 4, order: 7, vary: 0 },
   warn_sweep: { gain: 0.7, most: 1, order: 8, vary: 0.04 },
   warn_spin: { gain: 0.7, most: 1, order: 8, vary: 0.03 },
   // going down: a heavy blow for the big ones; a small dry pop for the rest, spaced out so a crowd stays clear

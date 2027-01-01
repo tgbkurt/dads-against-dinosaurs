@@ -57,7 +57,11 @@ async () => {
   check('gang wakes up', await until(page, () => window.__dad.enemies.some((e) => e.active && e.state === 'chase')));
   check('dad kills', await until(page, () => window.__dad.combat.kills >= 2));
   await page.screenshot({ path: 'screenshots/combat/gang.png' });
-  await page.evaluate(() => { window.__dad.stats.damage = 0; });
+  await page.evaluate(async () => {
+    window.__dad.stats.damage = 0;
+    const { spawn } = await import('/src/game/combat.js'), p = window.__dad.game.player.position;
+    for (let i = 0; i < 4; i++) spawn('compy', p.x + 3, p.z + i); // the gang may be gone by now, and nothing else roams
+  });
   check('dinosaurs hit back', await until(page, () => window.__dad.combat.hurtAt > 0), `health ${(await state(page)).hp.toFixed(0)}`);
   check('console clean (fight)', !page.errors.length, page.errors.join(' | '));
   await page.close();
