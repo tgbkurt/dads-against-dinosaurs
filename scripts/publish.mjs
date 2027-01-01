@@ -44,7 +44,7 @@ try {
   };
   await Promise.all([
     check('/?select', '.dads img'),
-    ...['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley'].map((m) => check(`/?fx=low&dad=alex&map=${m}`, '.health')),
+    ...['trout-lake', 'kitsilano', 'chinatown', 'downtown', 'gastown', 'granville', 'stanley', 'art-gallery'].map((m) => check(`/?fx=low&dad=alex&map=${m}`, '.health')),
   ]);
 } catch (e) { failed = e.message; }
 await browser?.close();

@@ -119,6 +119,15 @@ export function createMap({ id, name, spawn, ground, seed }) {
   map.rewards = [];
   map.reward = (rewardId, x, z, gang = null) => map.rewards.push({ id: rewardId, x, z, gang });
 
+  // Wave mode (game/waves.js): the ways in, and the barricade sections that close them until they are broken.
+  // `post`: where the computer dad holds that side. A barricade's models are drawn by state, so not in map.props.
+  map.mode = null;
+  map.entrances = {};
+  map.barricades = [];
+  map.entrance = (side, { name, dir, post, spawns }) => { map.entrances[side] = { side, name, dir, post, spawns }; };
+  map.barricade = (side, x0, z0, x1, z1, { models = {} } = {}) =>
+    map.barricades.push({ id: `${side}-${map.barricades.length}`, side, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, models });
+
   // one model laid over the whole map (kerbs, road marks, trees)
   map.layer = (name) => map.prop(name, 0, 0, { solid: false });
 

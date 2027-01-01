@@ -1,6 +1,7 @@
 // What the minimap and the map screen share: the painted maps, hedges, closed barricades and stashes nobody has taken yet.
 // Everything here goes inside an svg whose units are metres.
 import { gates, rewards } from '../../game/gates.js';
+import { barricades } from '../../game/waves.js';
 import { HALF } from '../../level/maps/builder.js';
 import { MAP } from '../../level/maps/index.js';
 
@@ -19,6 +20,10 @@ export function MapMarks({ turn, size = 1 }) {
         {(MAP?.walls ?? []).map((w, i) => {
           const wide = Math.max(w.w, 1.6 * size), deep = Math.max(w.d, 1.6 * size);
           return <rect key={i} x={w.x - wide / 2} y={w.z - deep / 2} width={wide} height={deep} fill="#10240f" stroke="#9fbf8a" strokeWidth={0.3 * size} />;
+        })}
+        {barricades.map((b, i) => {
+          const w = Math.max(b.w, 1.8 * size), d = Math.max(b.d, 1.8 * size), down = b.state === 'wrecked';
+          return <rect key={`b${i}`} x={b.x - w / 2} y={b.z - d / 2} width={w} height={d} fill={down ? '#160b08' : b.state === 'damaged' ? '#ff7a1a' : '#ffc53d'} stroke={down ? '#ff3b2f' : '#160b08'} strokeWidth={(down ? 0.6 : 0.3) * size} />;
         })}
         {gates.filter((g) => !g.open).map((g) => {
           const w = Math.max(g.w, THICK * size), d = Math.max(g.d, THICK * size);

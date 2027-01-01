@@ -226,6 +226,37 @@ check('a cleared area is heard once', count('area_clear') - n === 1, `${count('a
 tick(6); n = count('area_clear'); game.flags[zone].raised = false; tick(); game.flags[zone].raised = true; combat.clearedAt = game.time; tick(); tick();
 check('no chime on top of a flag fanfare', count('area_clear') === n);
 
+// the wave map: barricades, the rest between waves, a wave's late warning and the win without a minivan
+const { barricades, SIEGE, waves } = await load('/src/game/waves.js');
+combat.dead = combat.won = false; tick(5);
+const post = { x: x + 4, z, w: 1, d: 3, hp: SIEGE.hp, state: 'whole', repair: 0, hitAt: -1 };
+barricades.push(post); tick();
+n = count('wood_hit'); for (let i = 0; i < 60; i++) { post.hitAt = game.time; tick(); }
+check('a barricade hit every frame for a second knocks a few times', count('wood_hit') - n >= 2 && count('wood_hit') - n <= 4, `${count('wood_hit') - n}`);
+tick(1); n = count('wood_down'); const knocks = count('wood_hit');
+Object.assign(post, { state: 'wrecked', hp: 0, hitAt: game.time }); tick(); tick();
+check('a wrecked section crashes once, without a knock', count('wood_down') - n === 1 && count('wood_hit') === knocks);
+tick(1); n = count('mend');
+for (let i = 1; i <= 120; i++) { post.repair = i / 130; tick(); }
+check('repairing is hammering', count('mend') - n >= 3 && count('mend') - n <= 5, `${count('mend') - n}`);
+n = count('mended'); Object.assign(post, { hp: SIEGE.hp, state: 'whole', repair: 0 }); tick(); tick();
+check('a finished repair is heard once', count('mended') - n === 1);
+tick(6); waves.state = 'fight'; tick(); n = count('area_clear'); MAP.mode = 'waves';
+waves.state = 'rest'; tick(); combat.clearedAt = game.time + 0.01; tick(); tick();
+check('the rest begins with one chime', count('area_clear') - n === 1, `${count('area_clear') - n}`);
+tick(3); n = count('surge');
+combat.surge = { at: game.time + 20, zone: null, n: 2, of: 10, sides: [{ x: -1, z: 0 }] }; tick(); tick(5);
+check('no wave warning at the start of the rest', count('surge') === n);
+tick(13); tick(); tick();
+check('the warning sounds just before the wave', count('surge') - n === 1);
+tick(3); n = count('van_door'); const fanfare = count('flag_won'); combat.won = true; tick(); tick();
+check('the night is won with a fanfare, not a minivan', count('flag_won') - fanfare === 1 && count('van_door') === n);
+const { MUSIC, BACKGROUND } = await load('/src/audio/sounds.js'), { readdirSync } = await import('node:fs');
+for (const [kind, table] of [['music', MUSIC], ['background', BACKGROUND]]) {
+  const stem = table['art-gallery']?.stem;
+  check(`Art Gallery has ${kind}`, !!stem && readdirSync('public/assets/sounds').some((f) => f.startsWith(stem)), stem);
+}
+
 await server.close();
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

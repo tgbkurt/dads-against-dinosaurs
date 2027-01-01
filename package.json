@@ -28,6 +28,7 @@
     "publish-game": "node scripts/publish.mjs",
     "test:select": "node scripts/select-test.mjs",
     "balance": "node scripts/balance.mjs",
+    "test:waves": "node scripts/waves-test.mjs",
     "test:maps": "node scripts/maps-test.mjs",
     "data": "node scripts/vancouver/fetch.mjs && node scripts/vancouver/build.mjs",
     "shots": "node scripts/vancouver/shots.mjs --gpu"

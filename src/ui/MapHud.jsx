@@ -8,9 +8,13 @@ import { combat } from '../game/combat.js';
 import { dads } from '../game/dads.js';
 import { world } from '../game/world.js';
 import { Settings } from './Settings.jsx';
+import { WAVES } from '../game/waves.js';
 import { Crate, MapMarks, mapPicture } from './hud/MapMarks.jsx';
 import { gates, rewards } from '../game/gates.js';
 import { changeDadLink } from './DadSelect.jsx';
+
+// Survive the wave at the Art Gallery: true puts it on this screen. Keep false until its test round has passed.
+const WAVE_MODE_OPEN = true;
 
 const link = (id) => {
   const p = new URLSearchParams(window.location.search);
@@ -114,12 +118,14 @@ export function MapHud() {
           <Plan map={MAP} player={game.player.position} partner={dads[1]} van={combat.escape} job={world.job} />
           <aside>
             <h2 className="gold-text">{MAP.name}</h2>
-            <ol>
+            {WAVES && <p>Survive ten waves. Dinos come up the marked streets and break the barricades. Between waves, stand beside a damaged one to repair it. The run is lost when both dads are down.</p>}
+            {WAVES && <p>Barricades on the map: gold whole, orange damaged, red outline down.</p>}
+            {!WAVES && <ol>
               {MAP.zones.map((z) => (
                 <li key={z.id}><b className={z.kind}>{z.name}</b> {z.kind === 'tight' ? '(tight spot)' : '(open plaza)'}: {z.note}</li>
               ))}
-            </ol>
-            <p><span className="key plaza" /> plaza flag <span className="key tight" /> tight-spot flag <span className="key hatch" /> narrow passage</p>
+            </ol>}
+            {!WAVES && <p><span className="key plaza" /> plaza flag <span className="key tight" /> tight-spot flag <span className="key hatch" /> narrow passage</p>}
             {MAP.paths.length > 0 && <p>Dashed white line: route · <b className="tight">G</b>: gang waiting on the road · <b className="tight">red arrow</b>: wave direction</p>}
             {(gates.length > 0 || rewards.length > 0) && (
               <p>
@@ -128,6 +134,9 @@ export function MapHud() {
               </p>
             )}
             <div className="places" onClick={(e) => e.stopPropagation()}>{places}</div>
+            {(WAVE_MODE_OPEN || WAVES) && (
+              <div className="places" onClick={(e) => e.stopPropagation()}><b>Survive the wave:</b> <a className={WAVES ? 'on' : ''} href={link('art-gallery')}>Art Gallery</a></div>
+            )}
             <p><a className="change-dad" href={changeDadLink()}>Change dad</a> · {controls.device === 'pad' ? 'View or Start' : 'M or Esc'} closes the map</p>
             <p><small>Icons by Lorc and Delapouite, game-icons.net, CC BY 3.0</small></p>
           </aside>

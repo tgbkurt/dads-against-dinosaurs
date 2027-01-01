@@ -1,12 +1,13 @@
 // What the end screen says about the run: how close it was, what hurt most, the time against the best one,
 // and the next thing to get in The Garage. It only reads the game's state.
-import { combat, DINOS } from '../game/combat.js';
+import { combat, DINOS, enemies } from '../game/combat.js';
 import { coop, lead, players } from '../game/dads.js';
 import { flagSeconds } from '../game/flags.js';
 import { nextUpgrade } from '../game/meta.js';
 import { game } from '../game/state.js';
 import { hazard } from '../game/world.js';
 import { MAP } from '../level/maps/index.js';
+import { WAVES, waves } from '../game/waves.js';
 
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -16,6 +17,10 @@ function close() {
   if (boss?.active && boss.hp > 0 && boss.state !== 'die') {
     const { boss: name, hp: most } = DINOS[boss.type];
     return `${name} had ${Math.max(1, Math.ceil((100 * boss.hp) / most))}% health left`;
+  }
+  if (WAVES) {
+    const n = enemies.filter((e) => e.active && e.state !== 'die').length + waves.queue.length;
+    return waves.state === 'fight' && n ? `Wave ${waves.n} had ${n} ${n === 1 ? 'dino' : 'dinos'} still to go` : `You reached wave ${Math.max(1, waves.n)} of ${waves.of}`;
   }
   const left = MAP.zones.filter((z) => !game.flags[z.id].raised);
   if (!left.length) return 'The minivan was waiting';

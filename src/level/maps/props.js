@@ -155,11 +155,19 @@ PROPS.gtWoodward.face = 'Glow';
 // the market shed in other colours: `paint` recolours its walls (the material named Paint)
 for (const [name, paint] of [['giShedGreen', '#4f7d5a'], ['giShedBlue', '#3f6f8f'], ['giShedRed', '#a8432f']]) PROPS[name] = { ...PROPS.giShed, paint };
 
+// Art Gallery wave mode: sizes in metres (no weathered copies)
+const GALLERY = {
+  agBarricadeWhole: ['Barricade_Whole', [-1.5, 1.5, -0.5, 0.5]], agBarricadeDamaged: ['Barricade_Damaged', [-1.5, 1.5, -0.5, 0.5]],
+  agBarricadeWrecked: ['Barricade_Wrecked', [-1.5, 1.5, -0.5, 0.5]], agFoodTruck: ['FoodTruck', [-2.5, 2.5, -1.2, 1.2]],
+  agLawnChair: ['LawnChair', [-2, 2, -2, 2]], agBanner: ['Banner', [-0.7, 0.7, -0.3, 0.3]],
+};
+for (const [name, [file, box]] of Object.entries(GALLERY)) PROPS[name] = { file: `DAD_ENV_AG_${file}`, box };
+
 // Dark, weathered copies of the models (DAD_ENV_GRM_*, same footprint and origin). Set GRIME to false to
 // go back to the clean ones; KEEP lists single models that stay clean.
 const GRIME = true;
 // no weathered copy exists for the lamps and the flag
-const KEEP = ['lampStreet', 'lampBroken', 'lampPark', 'lampGastown', 'lampMarket', 'floodlight', 'lampDragon', 'flag', ...Object.keys(LANDMARKS), 'giShedGreen', 'giShedBlue', 'giShedRed'];
+const KEEP = ['lampStreet', 'lampBroken', 'lampPark', 'lampGastown', 'lampMarket', 'floodlight', 'lampDragon', 'flag', ...Object.keys(LANDMARKS), ...Object.keys(GALLERY), 'giShedGreen', 'giShedBlue', 'giShedRed'];
 if (GRIME) {
   for (const [name, prop] of Object.entries(PROPS)) {
     if (KEEP.includes(name)) continue;
@@ -184,6 +192,7 @@ const REDONE = {
   house1: 'DAD_ENV_GRM_House01_VancouverCraftsman_v2',
   house2: 'DAD_ENV_GRM_House02_VancouverSpecial_v2',
   flag: 'DAD_ENV_GRM_PRP_TerritoryFlag_Planted_v2',
+  shop2: 'DAD_ENV_GRM_Shop02_80sVideoRecordStore_v2', // new model; the old file stays beside it
 };
 if (GRIME) for (const [name, file] of Object.entries(REDONE)) PROPS[name].file = file;
 

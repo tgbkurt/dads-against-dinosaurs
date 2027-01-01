@@ -13,6 +13,7 @@ const KINDS = {
   chinatown: { '#b4ada0': 'worn', '#b7b2a8': 'worn' },
   downtown: { '#c9c3b6': 'worn', '#b7b2a8': 'worn' },
   gastown: { '#b7b2a8': 'worn', '#a9a59d': 'worn', '#80655e': 'worn' },
+  'art-gallery': { '#b7b2a8': 'worn', '#c9c3b6': 'worn' },
   granville: { '#7ba866': 'soft', '#c9b893': 'soft', '#b7b2a8': 'worn', '#c9c3b6': 'worn', '#8d8a85': 'worn', '#a9a59d': 'worn' },
   stanley: { '#c4935f': 'soft', '#c9b893': 'soft', '#7ba866': 'soft', '#a9a59d': 'worn', '#c9c3b6': 'worn' },
 };

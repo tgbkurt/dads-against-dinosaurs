@@ -7,6 +7,7 @@ import { DASH } from '../skills.js';
 import { game } from '../state.js';
 import { hazard, vents } from '../world.js';
 import { clear, combat, DINOS, enemies, guide, HITBOX, REACH, REVIVE, walk } from '../combat.js';
+import { hold, wayTo } from './hold.js';
 import { canStand, canWalk, flagAt, follow, placeAt } from './nav.js';
 
 // Distances in metres, times in seconds.
@@ -21,6 +22,7 @@ export const BUDDY = {
   margin: 0.35, // how far he stays out of a red mark
   react: 0.3, // he sees a red mark this late, like a person
   catchUp: 7, // dashes after the other dad from here on
+  dashOver: 10, // in the wave mode: dashes when his place is this far away
   rush: 1.12, rushFar: 1.3, // walks this much faster when he is more than 3.5 m or 6 m behind
   // walking on the spot for `stuck`: a step to the side (left and right in turn), then the plain way, cell by cell
   stuck: 0.5, sidestep: 0.25, detour: 1.5,
@@ -209,7 +211,8 @@ export function thinkBuddy(self, lead) {
     const spot = place(self, lead, lead.down);
     mind.ox = spot.x - lx; mind.oz = spot.z - lz;
   }
-  const goal = { x: lx + mind.ox, z: lz + mind.oz };
+  // the wave mode gives him a place of his own to hold
+  const goal = self.post ?? { x: lx + mind.ox, z: lz + mind.oz };
   const far = Math.hypot(goal.x - x, goal.z - z);
 
   const near = lead.down ? BUDDY.revive : BUDDY.settle;
@@ -218,14 +221,14 @@ export function thinkBuddy(self, lead) {
     let to = [goal.x, goal.z];
     if (Math.hypot(x - mind.wasX, z - mind.wasZ) > 0.4) { mind.wasX = x; mind.wasZ = z; mind.movedAt = game.time; }
     if (game.time - mind.movedAt > BUDDY.stuck && far > 1.5) { mind.plainUntil = game.time + BUDDY.detour; mind.movedAt = game.time; mind.aroundUntil = game.time + BUDDY.sidestep; mind.around = -mind.around; }
-    if (game.time < mind.plainUntil) to = guide(x, z) ?? to;
-    else if (!canWalk(x, z, ...to)) to = behindHim(x, z) ?? follow(guide, x, z) ?? to;
+    if (game.time < mind.plainUntil) to = (self.post ? wayTo(goal, x, z) : guide(x, z)) ?? to;
+    else if (!canWalk(x, z, ...to)) to = (self.post ? wayTo(goal, x, z) : behindHim(x, z) ?? follow(guide, x, z)) ?? to;
     // slower for the last metre, unless the other dad is running
     const running = Math.hypot(lead.velocity.x, lead.velocity.z) / self.speed;
     go(to[0] - x, to[1] - z, Math.min(1, Math.max(far / 0.9, running, 0.35)));
     if (game.time < mind.aroundUntil) go(intent.x * 0.3 - intent.z * mind.around, intent.z * 0.3 + intent.x * mind.around);
     intent.why = lead.down ? 'help' : 'follow';
-    intent.dash = canDash && apart > BUDDY.catchUp && clear(walk, 1, x, z, ...to) && Math.hypot(to[0] - x, to[1] - z) > 3;
+    intent.dash = canDash && (self.post ? far > BUDDY.dashOver : apart > BUDDY.catchUp) && clear(walk, 1, x, z, ...to) && Math.hypot(to[0] - x, to[1] - z) > 3;
   } else { mind.resting = true; mind.movedAt = game.time; }
 
   // 3. elbow room: away from teeth, but not away from the other dad and not while helping him up
@@ -242,7 +245,8 @@ export function thinkBuddy(self, lead) {
       const mx = intent.x * 0.6 + ax / push, mz = intent.z * 0.6 + az / push, d = Math.hypot(mx, mz) || 1;
       const tx = x + (mx / d) * 0.9, tz = z + (mz / d) * 0.9;
       const ring = ringOf(lx, lz), stays = !ring || Math.hypot(tx - ring.x, tz - ring.z) < ring.r - 0.2;
-      if (canStand(tx, tz) && !marked(tx, tz) && stays && Math.hypot(tx - lx, tz - lz) < (lead.down ? REVIVE.radius - 0.4 : BUDDY.leash)) { go(mx, mz); intent.why = 'elbow'; mind.resting = false; }
+      const ax0 = self.post?.x ?? lx, az0 = self.post?.z ?? lz;
+      if (canStand(tx, tz) && !marked(tx, tz) && stays && Math.hypot(tx - ax0, tz - az0) < (lead.down ? REVIVE.radius - 0.4 : BUDDY.leash)) { go(mx, mz); intent.why = 'elbow'; mind.resting = false; }
     }
   }
 
@@ -281,10 +285,13 @@ const seen = (d) => ({ who: d, id: d.kind, position: d.body.position, velocity: 
 /** Called every frame while nobody plays the second dad (move.js). Writes only to his input (dads.js). */
 export function steerPartner(d, lead) {
   const { input } = d;
-  const go = combat.won ? null : thinkBuddy(seen(d), seen(lead));
+  const held = hold();
+  const go = combat.won ? null : thinkBuddy({ ...seen(d), post: held }, seen(lead));
   input.move.set(go?.x ?? 0, 0, go?.z ?? 0);
   if (!go) return;
-  const away = Math.hypot(lead.body.position.x - d.body.position.x, lead.body.position.z - d.body.position.z);
+  let away = Math.hypot(lead.body.position.x - d.body.position.x, lead.body.position.z - d.body.position.z);
+  // holding a side, what counts is the way to his place, not to the other dad
+  if (held) away = Math.hypot(held.x - d.body.position.x, held.z - d.body.position.z);
   input.rush = go.why === 'dodge' || go.why === 'over' ? 1 : away > 6 ? BUDDY.rushFar : away > 3.5 ? BUDDY.rush : 1;
   input.prefer = (e) => buddyTarget(lead.body, lead.self, e);
   if (go.dash) input.press('dash');

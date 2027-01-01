@@ -7,7 +7,7 @@ import { rolldown } from 'rolldown';
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const cache = at('node_modules/.cache/dad-ai');
 mkdirSync(cache, { recursive: true });
-const names = ['game/state', 'level/maps/index', 'game/combat', 'game/progress', 'game/world', 'game/flags', 'game/gates', 'game/dads', 'game/partner', 'game/aim', 'game/skills', 'game/ai/nav', 'config'];
+const names = ['game/state', 'level/maps/index', 'game/combat', 'game/progress', 'game/world', 'game/flags', 'game/gates', 'game/dads', 'game/partner', 'game/aim', 'game/skills', 'game/ai/nav', 'game/waves', 'config'];
 writeFileSync(`${cache}/entry.js`, names.map((n) => `export * from ${JSON.stringify(at(`src/${n}.js`))};`).join('\n'));
 const bundle = await rolldown({ input: `${cache}/entry.js`, external: ['three'], transform: { define: { 'import.meta.env.DEV': 'false' } } });
 const out = `${cache}/bundle-${process.pid}.mjs`; // under node_modules, so that it finds the packages and a stopped run leaves nothing in the project
@@ -312,6 +312,40 @@ try {
     check(`${map}: second dad holds the ring in Overtime`, inside > frames * 0.95 && !lost, `in it ${Math.round((100 * inside) / frames)}% of the time${lost ? `, lost: ${lost}` : ''}`);
     check(`${map}: the dinosaurs go into the ring after the dads`, sat > 0 && reached > 0, `${(sat / frames).toFixed(1)} in it per frame`);
     g.combat.overtime = null;
+  }
+
+  // ---- the wave mode at the Art Gallery: his own side, the other one when needed, repairs, helping up ----
+  {
+    const g = await start('art-gallery');
+    const { waves, barricades, SIEGE } = g, post = (side) => g.MAP.entrances[side].post;
+    const me = () => g.partner.body.position, near = (side, d = 4) => Math.hypot(me().x - post(side)[0], me().z - post(side)[1]) < d;
+    const calm = () => { // a wave that is on but sends nothing by itself
+      for (const e of g.enemies) Object.assign(e, { active: false, state: 'off' });
+      Object.assign(waves, { n: 1, state: 'fight', sides: ['west', 'east'], queue: [{ type: 'compy', side: 'none', at: 1e9 }] });
+    };
+    const attack = (side, n) => {
+      const [x, z] = g.MAP.entrances[side].spawns[1];
+      for (let i = 0; i < n; i++) Object.assign(g.spawn('compy', x, z + (i % 5) - 2), { side, stun: 1e9, hp: 1e9 });
+    };
+    const guard = () => { g.heal(); g.put(g.lead, ...post('west')); };
+    g.run(0.1); calm(); guard();
+    g.run(8, guard);
+    check('art gallery: he goes to his own side (east beside Alex)', near('east'), `at ${me().x.toFixed(1)}, ${me().z.toFixed(1)}`);
+    attack('west', 3); g.run(8, guard);
+    check('art gallery: a few at the other side do not draw him away', near('east'));
+    attack('west', 6); g.run(8, guard);
+    check('art gallery: a crowd there while his side is quiet brings him over', near('west', 6), `at ${me().x.toFixed(1)}, ${me().z.toFixed(1)}`);
+    attack('east', 3); g.run(8, guard);
+    check('art gallery: and he is back as soon as his own side is attacked', near('east'), `at ${me().x.toFixed(1)}, ${me().z.toFixed(1)}`);
+    calm(); g.lead.self.down = true; g.lead.self.hp = 0; g.put(g.lead, ...post('west'));
+    check('art gallery: he crosses the plaza to help the other dad up', g.run(12, () => !g.lead.self.down), `${g.away({ x: me().x, z: me().z }).toFixed(1)} m apart`);
+    calm();
+    const mine = barricades.find((b) => b.side === 'east');
+    g.damage(mine, SIEGE.hp);
+    Object.assign(waves, { state: 'rest', at: g.game.time + 20, queue: [] });
+    check('art gallery: in the break he rebuilds his own barricade', g.run(15, () => { guard(); return mine.state === 'whole'; }), mine.state);
+    g.run(Math.max(0, waves.at - g.game.time - 1), guard);
+    check('art gallery: and stands at his post when the next wave starts', near('east'), `at ${me().x.toFixed(1)}, ${me().z.toFixed(1)}`);
   }
 
   // ---- the second dad ----

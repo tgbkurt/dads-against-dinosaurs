@@ -333,6 +333,21 @@
   "kill_pop_2",
   "kill_pop_3"
  ],
+ "wood_hit": [
+  "wood_hit_1",
+  "wood_hit_2",
+  "wood_hit_3"
+ ],
+ "wood_down": [
+  "wood_down"
+ ],
+ "mend": [
+  "mend_1",
+  "mend_2"
+ ],
+ "mended": [
+  "mended"
+ ],
  "gary_roar": [
   "gary_roar_1",
   "gary_roar_2",

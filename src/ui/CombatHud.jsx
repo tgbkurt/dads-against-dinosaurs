@@ -11,6 +11,8 @@ import { MAP } from '../level/maps/index.js';
 import { Earned, MetaButtons } from './Meta.jsx';
 import { EndNotes, HowClose } from './EndNotes.jsx';
 import { OvertimeClock } from './hud/Overtime.jsx';
+import { RepairNote, WaveGoal } from './hud/Waves.jsx';
+import { WAVES, waves } from '../game/waves.js';
 import { changeDadLink } from './DadSelect.jsx';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
 import { BOSSES } from '../game/bosses.js';
@@ -107,18 +109,20 @@ function Skills() {
 
 const CUT = /call cut off/i;
 // what is said while a boss is up; other news waits, the boss bar has the room then
-const WITH_BOSS = /call cut off|getting angry|is furious|spread out|stand together/i;
+const WITH_BOSS = /call cut off|getting angry|is furious|spread out|stand together|barricade on|is here/i;
 // a boss's two orders for the dads, to be acted on at once (game/bosses.js)
 const ORDERS = { 'Spread out!': ['apart', 'Your circle only hurts the other dad'], 'Stand together!': ['together', 'Both get in one circle and share the hit'] };
 
 function Banner() {
-  if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message)) return null; // DownCall says that
+  if (game.time >= combat.messageUntil || !combat.message || /is down!|are down!/.test(combat.message) && !/barricade/i.test(combat.message)) return null; // DownCall says that
   const order = ORDERS[combat.message];
   if (order) return <div key={combat.message} role="alert" className={`banner order ${order[0]}`}>{combat.message}<small>{order[1]}</small></div>;
   if (/^Overtime/.test(combat.message)) return <Overtime />;
-  const [main, detail] = combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
+  // a street's name makes this one too long for one line
+  const down = /^A barricade on (.+) is down!$/.exec(combat.message);
+  const [main, detail] = down ? ['Barricade down!', down[1]] : combat.message.split(/: |! (?=\S)/); // "Wave incoming: Market", "Safe zone! Rest here to heal."
   const safe = /safe/i.test(main), win = CUT.test(main), good = safe || win || /done|found/i.test(main);
-  return <div key={combat.message} className={`banner${win ? ' good win' : good ? ' good' : /^Surge/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{win ? <small>No help for them</small> : detail && <small>{detail}</small>}</div>;
+  return <div key={combat.message} className={`banner${win ? ' good win' : good ? ' good' : /^(Surge|Wave|Barricade down)/.test(main) ? ' surge' : ''}`}>{safe ? 'Street asleep' : main}{win ? <small>No help for them</small> : detail && <small>{detail}</small>}</div>;
 }
 
 // Overtime's start, win and loss, with what each means.
@@ -187,6 +191,14 @@ const clock = () => {
 
 const AGAIN_WAIT = 800; // ms
 
+/** The wave map has no map list behind its end screen, so the way back is here. */
+function flagMapsLink() {
+  const p = new URLSearchParams(window.location.search);
+  p.set('map', 'trout-lake');
+  p.delete('at');
+  return `?${p}`;
+}
+
 function End() {
   const { won } = combat;
   const [open, setOpen] = useState(null); // The Garage or the goals, on top of this screen
@@ -202,20 +214,23 @@ function End() {
   return (
     <div className="end">
       <img src={face(DAD_NAME)} alt="" />
-      <h2 className="gold-text">{won ? 'Milk acquired' : 'Five more minutes'}</h2>
-      <p>{won ? 'In the minivan, milk and all. Nobody will ever know.' : '“Dad. Get up.”'}</p>
+      <h2 className="gold-text">{won ? (WAVES ? 'Gallery held' : 'Milk acquired') : 'Five more minutes'}</h2>
+      <p>{won ? (WAVES ? 'Ten waves, and not one scratch on the art. Nobody will ever know.' : 'In the minivan, milk and all. Nobody will ever know.') : '“Dad. Get up.”'}</p>
       <HowClose />
       <div className="score">
         <span><b>{combat.kills}</b>dinos</span>
         <span><b>{progress.level}</b>level</span>
         <span><b>{time}</b>minutes</span>
-        <span><b>{MAP.zones.filter((z) => game.flags[z.id].raised).length}/{MAP.zones.length}</b>flags</span>
+        {WAVES
+          ? <span><b>{won ? waves.of : waves.state === 'fight' ? waves.n - 1 : waves.n}/{waves.of}</b>waves</span>
+          : <span><b>{MAP.zones.filter((z) => game.flags[z.id].raised).length}/{MAP.zones.length}</b>flags</span>}
       </div>
       <EndNotes record={combat.record} />
       <Earned />
       <button type="button" className="ribbon" ref={again} onClick={reload} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>{won ? 'Play again' : 'Try again'}</button>
       <MetaButtons open={open} setOpen={setOpen} />
       <a href={changeDadLink()}>Change dad</a>
+      {WAVES && <a href={flagMapsLink()}>Back to the flag maps</a>}
     </div>
   );
 }
@@ -252,7 +267,7 @@ export function CombatHud() {
     <>
       {game.time - combat.hurtAt < 0.25 && <div className="hurt" />}
       <EdgeArrows target={target} job={job} partner={dads[1]} />
-      <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} slowed={slowed} boss={boss} over={over} />
+      {WAVES ? <WaveGoal /> : <Goal zone={zone} van={van} job={job} inside={inside} stuck={stuck} slowed={slowed} boss={boss} over={over} />}
       <MiniMap raised={MAP.zones.filter((z) => game.flags[z.id].raised).map((z) => z.id).join(' ')} van={van} job={job} partner={dads[1]} onOpen={() => window.dispatchEvent(new Event('dad:map'))} tag={controls.device === 'pad' ? 'View' : 'M'} />
 
       <button type="button" className="hud cog" aria-label="Settings" title="Settings (Esc)" onClick={(e) => { e.currentTarget.blur(); window.dispatchEvent(new Event('dad:settings')); }}><Icon name="cog" /></button>
@@ -287,6 +302,7 @@ export function CombatHud() {
             )}
           </>
         )}
+        {WAVES && <RepairNote />}
         <Zapper />
         <MarkHint />
         <DownCall />

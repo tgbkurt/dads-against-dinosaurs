@@ -565,3 +565,33 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
 .poster .tier { padding: 0 10px; font: 800 17px/26px var(--text); font-style: normal; text-transform: uppercase; }
 @keyframes epic { to { filter: brightness(1.12); } }
 @media (prefers-reduced-motion: reduce) { .levelup .poster.tier2 { animation: none; } }
+
+/* Wave mode: the counter and the barricades' health, top left */
+.goal .pipsrow { display: flex; gap: 4px; height: 12px; }
+.goal .pipsrow i { width: 16px; height: 12px; transform: skewX(-14deg); background: #8d8377; box-shadow: 0 1px 2px #000; }
+.goal .pipsrow i.now { background: #fff; }
+.goal .pipsrow i.up { background: var(--gold); }
+.wavegoal .count strong { font: 400 26px/28px var(--title); color: var(--gold); }
+.goal .holds { list-style: none; margin: 8px 0 0; padding: 0; }
+.goal .holds li { display: flex; align-items: center; gap: 4px; font-size: 16px; line-height: 20px; }
+.goal .holds li span { width: 112px; white-space: nowrap; }
+.goal .holds li.coming span { color: #ff8a70; font-weight: 800; }
+.goal .holds li.coming span::before { content: '\25B6 '; font-size: 11px; }
+.goal .holds i { position: relative; display: block; width: 30px; height: 10px; box-sizing: border-box; transform: skewX(-14deg); background: var(--ink); border: 1px solid var(--cream); }
+.goal .holds i u { position: absolute; inset: 0 auto 0 0; background: var(--gold); }
+.goal .holds i.damaged u { background: #ff7a1a; }
+.goal .holds i.wrecked { border: 2px dashed #ff3b2f; }
+.places > b { align-self: center; }
+
+@media (max-height: 500px), (max-width: 700px) {
+  .goal .pipsrow i { width: 10px; }
+  .goal .holds { margin-top: 4px; }
+  .goal .holds li { font-size: 13px; line-height: 15px; }
+  .goal .holds li span { width: 90px; }
+  .goal .holds i { width: 20px; height: 8px; }
+}
+
+/* A long banner wraps instead of running over the minimap; nothing at the top prints over the cards (the game's
+   clock stands still meanwhile, so an announcement is read when they close) */
+.top .banner { box-sizing: border-box; max-width: 100%; white-space: normal; text-wrap: balance; }
+body:has(.levelup) .top { visibility: hidden; }

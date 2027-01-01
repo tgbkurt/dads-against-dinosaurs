@@ -1,6 +1,7 @@
 // Arrows at the edge of the screen: red for dinosaurs coming from outside it, gold for the next flag
 // or the minivan, blue for a side job, and the second dad with his face. A surge gets big arrows on the sides it comes
 // from; a pack still waiting nearby only a small quiet one. When he is down, he is marked on the screen too.
+import { WAVES } from '../../game/waves.js';
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { game } from '../../game/state.js';
@@ -38,6 +39,24 @@ function widthOf(el, w, h) {
 /** Writes on an arrow only when it says something new. */
 const label = (el, text) => { if (el.lastChild.textContent !== String(text)) el.lastChild.textContent = text; };
 
+/** Moves a surge or wave arrow sideways off the how-to-move text near the bottom, and up off the health panel. */
+function clearOfPanels(el, angle) {
+  const a = el.getBoundingClientRect();
+  let x = a.left, y = a.top + a.height / 2;
+  const hint = document.querySelector('.hint:not(.gone)');
+  if (hint) {
+    const text = document.createRange();
+    text.selectNodeContents(hint); // the words, not the wider box around them
+    const t = text.getBoundingClientRect();
+    if (a.right >= t.left && a.left <= t.right && a.bottom >= t.top && a.top <= t.bottom) {
+      x = Math.cos(angle) < 0 ? Math.max(8, t.left - a.width - 10) : Math.min(window.innerWidth - a.width - 8, t.right + 10);
+    }
+  }
+  const h = document.querySelector('.hud.health')?.getBoundingClientRect();
+  if (h && x < h.right && x + a.width > h.left && a.bottom > h.top) y = h.top - a.height / 2 - 4;
+  if (x !== a.left || y !== a.top + a.height / 2) el.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+}
+
 // Where a ray from the middle leaves the free part of the screen (panels sit in the corners).
 function place(el, angle, w, h) {
   const phone = w < 700 && h > w, short = h < 460;
@@ -67,7 +86,7 @@ export function EdgeArrows({ target, job, partner }) {
       const { surge } = combat;
       const coming = surge && game.time < surge.at + LINGER && (surge.overtime || !game.flags[surge.zone]?.raised) ? surge.sides.map((q) => heading(q.x, q.z)) : [];
       surges.current.forEach((el, i) => {
-        if (i < coming.length) place(el, coming[i], w, h);
+        if (i < coming.length) { place(el, coming[i], w, h); clearOfPanels(el, coming[i]); }
         else el.style.display = 'none';
       });
 
@@ -128,7 +147,7 @@ export function EdgeArrows({ target, job, partner }) {
       <div className="edge flag" ref={flag}>{Arrow}<span /></div>
       <div className="edge job" ref={side}>{Arrow}<span /></div>
       {[0, 1].map((i) => <div key={i} className="edge pack" ref={(el) => { packs.current[i] = el; }}>{Arrow}</div>)}
-      {[0, 1, 2].map((i) => <div key={i} className="edge surge" ref={(el) => { surges.current[i] = el; }}>{Chevrons}<span>Surge</span></div>)}
+      {[0, 1, 2].map((i) => <div key={i} className="edge surge" ref={(el) => { surges.current[i] = el; }}>{Chevrons}<span>{WAVES ? 'Wave' : 'Surge'}</span></div>)}
       {[0, 1, 2, 3].map((i) => <div key={i} className="edge" ref={(el) => { dinos.current[i] = el; }}>{Arrow}<span /></div>)}
     </>
   );

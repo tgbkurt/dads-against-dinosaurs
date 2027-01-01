@@ -8,6 +8,8 @@ What in this repository comes from somewhere else, and under which terms.
 |---|---|---|
 | `public/assets/kaykit-city/` | [KayKit City Builder Bits 1.0](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) by Kay Lousberg | CC0 1.0 (`LICENSE.txt` in the folder) |
 | `public/assets/dads/`, `public/assets/dinos/`, `public/assets/dad-models/` | Made for this game in Blender, with the help of AI tools | Part of this project |
+| `public/assets/dad-models/DAD_ENV_AG_*.glb` (banner, three barricade states, food truck, lawn chair) | Made for this game with AI tools and Blender | Part of this project |
+| `public/assets/dad-models/DAD_ENV_GRM_Shop02_80sVideoRecordStore_v2.glb` | Made for this game with Google Antigravity and Blender, weathered for the game | Part of this project |
 | `public/models/` | Made for this game with `assets/blender/build_landmarks.py`; building outlines come from the map data below | Part of this project |
 
 The Gastown test area's buildings, trees, steam clock and ground textures are generated in code.

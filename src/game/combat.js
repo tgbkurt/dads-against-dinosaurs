@@ -15,10 +15,13 @@ import { NOTICE, notices, pickPrey, steerDino } from './ai/dinos.js';
 import { coop, dads, distanceTo, freshSelf, lead, nearestPlayer, partner, players, viewCentre } from './dads.js';
 import { updateTalk } from './talk.js';
 import { bossDamage, clearBoss, setupBosses, updateBoss, updateStrikes, wakeBoss } from './bosses.js';
+import { barricades, damage as damageBarricade, gapTo, resetBarricades, resetWaves, SIEGE, target as siegeTarget, updateWaves, waves } from './waves.js';
 
 const params = new URLSearchParams(window.location.search);
 export const COMBAT = !!MAP && params.get('dinos') !== '0';
+const WAVE_MAP = MAP?.mode === 'waves';
 
+const SIEGE_BOSS = { kevin: 0.35, doug: 0.85, duo: 1.4 }; // share of their health as a flag's guard; duo: more for two
 // speed in m/s, range is the attack distance, pool is the most alive at once, xp is the caps it drops,
 // threat is how many metres closer it counts when the gun picks a target
 export const DINOS = {
@@ -39,6 +42,8 @@ export const DINOS = {
   spino: { file: 'Boss_Spino', boss: 'Spino', hp: 3600, speed: 3.6, damage: 17, threat: 2.5, range: 3.6, radius: 1.6, scale: 0.9, run: 1.74, hit: 0.45, attack: 1, die: 1.7, pool: 1 },
   theri: { file: 'Boss_Theri', boss: 'Theri', hp: 4600, speed: 2.6, damage: 18, threat: 2.5, range: 4.8, radius: 1.5, scale: 0.85, run: 1.57, hit: 0.576, attack: 1.2, die: 1.8, pool: 1 },
 };
+// In the wave mode Kevin is only half-way, and Doug comes without a flag to sleep on.
+if (WAVE_MAP) for (const boss of ['kevin', 'doug']) DINOS[boss].hp = Math.round(DINOS[boss].hp * SIEGE_BOSS[boss] * (partner ? SIEGE_BOSS.duo : 1));
 // A boss hit is in slow motion: you can walk out until the red circle on the ground fills up (Gear.jsx).
 export const BOSS_SLOW = 1.8;
 for (const spec of Object.values(DINOS)) if (spec.boss) { spec.hit *= BOSS_SLOW; spec.attack *= BOSS_SLOW; }
@@ -156,6 +161,13 @@ export function refreshGrid() {
       if (dx < g.w / 2 + 0.1 && dz < g.d / 2 + 0.1) wall[k] = 1;
     }
   }
+  for (const b of barricades) { // the wave mode's: they stop feet, not shots
+    if (b.state === 'wrecked') continue;
+    for (let k = 0; k < N * N; k++) {
+      const [x, z] = centre(k);
+      if (Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.4) walk[k] = 0;
+    }
+  }
   fieldAge = 0;
 }
 
@@ -165,7 +177,7 @@ const toLead = new Int32Array(N * N);
 const queue = new Int32Array(N * N);
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-function nearestOpen(x, z, ok = (k) => walk[k]) {
+export function nearestOpen(x, z, ok = (k) => walk[k]) {
   for (let r = 0; r < 14; r++) {
     for (let i = -r; i <= r; i++) {
       for (let j = -r; j <= r; j++) {
@@ -310,11 +322,13 @@ export function resetCombat() {
   if (partner) Object.assign(partner.self, freshSelf());
   combat.strikes.length = 0;
   if (!MAP) return;
+  resetBarricades();
+  for (const d of dads) d.self.downs = 0;
   buildGrid();
   if (!COMBAT) return;
   resetWorld();
   for (const [type, spec] of Object.entries(DINOS)) {
-    if (spec.boss && type !== BOSS) continue;
+    if (spec.boss && type !== BOSS && !(WAVE_MAP && (type === 'kevin' || type === 'doug'))) continue;
     for (let i = 0; i < spec.pool; i++) enemies.push({ type, active: false, state: 'off', x: 0, z: 0, facing: 0, hp: 0, t: 0, struck: false, speed: 0, gang: -1, stun: 0, hitAt: -1, smackAt: -1 });
   }
   MAP.gangs.forEach((g, gang) => {
@@ -328,6 +342,7 @@ export function resetCombat() {
   combat.camps = CAMP_SPOTS.map((c) => ({ ...c }));
   const last = MAP.zones.find((q) => q.final), at = BOSS && last ? nearestOpen(last.x, last.z) : -1;
   if (at >= 0) spawn(BOSS, ...centre(at), 'wait', 'boss');
+  if (WAVE_MAP) resetWaves();
 }
 // Where the other waiting groups stand: along the map's walking route, worked out once.
 function campSpots() {
@@ -368,7 +383,7 @@ function updateCamps() {
 
 // Level-up cards wait for this: true once the dads have nothing on them for a moment.
 function calm(dt) {
-  const busy = combat.queue.length > 0 || combat.waiting.length > 0
+  const busy = WAVE_MAP ? waves.state === 'fight' : combat.queue.length > 0 || combat.waiting.length > 0
     || enemies.some((e) => e.active && e.state !== 'die' && e.state !== 'wait' && dads.some((d) => distanceTo(d, e.x, e.z) < CALM.near));
   if (busy) { combat.calmFor = 0; combat.fought = true; return false; }
   combat.calmFor += dt;
@@ -385,7 +400,7 @@ export const asleep = (e) => e.gang === 'boss' && e.state === 'wait' && MAP.zone
 export function spawn(type, x, z, state = 'chase', gang = -1) {
   const e = enemies.find((q) => !q.active && q.type === type);
   if (!e) return null;
-  Object.assign(e, { active: true, state, x, z, gang, hp: DINOS[type].hp, t: Math.random(), struck: false, stun: 0, hitAt: -1, smackAt: -1, speed: 0, facing: Math.random() * 6, lost: 0, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, rageUntil: 0, burnUntil: 0, burnAt: 0, openUntil: 0, callHp: 0, mark: null, markAt: -99, nearAt: -99, coneAt: -99, elite: false, foe: null, ai: null });
+  Object.assign(e, { active: true, state, x, z, gang, hp: DINOS[type].hp, t: Math.random(), struck: false, stun: 0, hitAt: -1, smackAt: -1, speed: 0, facing: Math.random() * 6, lost: 0, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, rageUntil: 0, burnUntil: 0, burnAt: 0, openUntil: 0, callHp: 0, mark: null, markAt: -99, nearAt: -99, coneAt: -99, elite: false, foe: null, ai: null, side: null, siege: null, born: game.time });
   return e;
 }
 
@@ -614,7 +629,7 @@ const GRACE = 0.5;
 export function hurt(amount, type, d = lead) {
   const { self, stats, skills, body: { position } } = d;
   if (self.down || combat.dead || combat.won || untouchable(d) || game.time - self.hurtAt < GRACE) return;
-  amount *= stats.armor * (DINOS[type] && !DINOS[type].boss ? (1 + PRESSURE.perFlag * combat.raised) * (combat.overtime ? OVERTIME.bite : 1) : 1);
+  amount *= stats.armor * (WAVE_MAP && partner ? SIEGE.duo.bite : 1) * (DINOS[type] && !DINOS[type].boss ? (1 + PRESSURE.perFlag * combat.raised) * (combat.overtime ? OVERTIME.bite : 1) : 1);
   self.hp = Math.max(0, self.hp - amount);
   self.hurtAt = game.time;
   self.hurtBy[type] = (self.hurtBy[type] ?? 0) + amount; // read by the balance script
@@ -627,7 +642,7 @@ export function hurt(amount, type, d = lead) {
     say('Good thing you kept that spare tire', 3);
     return;
   }
-  Object.assign(self, { down: true, downAt: game.time, revive: 0, target: null, shooting: false });
+  Object.assign(self, { down: true, downAt: game.time, revive: 0, target: null, shooting: false, downs: (self.downs ?? 0) + 1 });
   if (dads.some((o) => !o.self.down)) { say(d === lead ? `You are down! ${partner.name} is coming` : `${d.name} is down! Stand next to him`, 3); return; }
   combat.dead = true;
   over(false);
@@ -643,7 +658,9 @@ function updateDown(dt) {
   for (const d of dads) {
     if (!d.self.down) continue;
     const { x, z } = d.body.position, helped = dads.some((o) => !o.self.down && distanceTo(o, x, z) < REVIVE.radius);
-    d.self.revive = Math.max(0, d.self.revive + (helped ? dt : -dt / 2) / REVIVE.seconds);
+    // in the wave mode two dads pay for every fall: each time it takes longer to get him up
+    const seconds = REVIVE.seconds + (WAVE_MAP && partner ? SIEGE.duo.slower * (d.self.downs - 1) : 0);
+    d.self.revive = Math.max(0, d.self.revive + (helped ? dt : -dt / 2) / seconds);
     if (d.self.revive >= 1) getUp(d);
   }
 }
@@ -828,6 +845,10 @@ function blast(e, reached) {
 
 const warn = (e, seconds, mark) => combat.warnings.push({ x: e.x, z: e.z, from: game.time, until: game.time + seconds, by: e, ...mark });
 
+// Where those who are called for may appear: on the dads' side of the walls; in the wave mode right by the caller, who
+// is often still outside the barricades.
+const summonable = (c) => (WAVE_MAP ? !!walk[c] : field[c] >= 0);
+
 // What happens at the moment an attack lands.
 function strike(e, spec, dist) {
   if (e.type === 'dilo') { // paint flies to where the dad stands now
@@ -844,7 +865,7 @@ function strike(e, spec, dist) {
     combat.blasts.push({ x: e.x, z: e.z, r: 9, at: game.time, kind: 'call' });
     around(e.x, e.z, 12, (q) => { q.rageUntil = game.time + 4; if (q.state === 'wait') wake(q.gang); });
     for (let i = 0; i < CHOICE.call.more; i++) {
-      const k = nearestOpen(e.x + (Math.random() - 0.5) * 5, e.z + (Math.random() - 0.5) * 5, (c) => field[c] >= 0);
+      const k = nearestOpen(e.x + (Math.random() - 0.5) * 5, e.z + (Math.random() - 0.5) * 5, summonable);
       if (k >= 0) spawn('compy', ...centre(k));
     }
   } else if (dist < spec.range + REACH) {
@@ -886,11 +907,11 @@ function vote(e) {
   combat.blasts.push({ x: e.x, z: e.z, r: 9, at: game.time, kind: 'call' });
   around(e.x, e.z, 12, (q) => { if (q !== e) q.rageUntil = game.time + VOTE.rage; });
   for (let i = 0; i < VOTE.interns; i++) {
-    const k = nearestOpen(e.x + (Math.random() - 0.5) * 6, e.z + (Math.random() - 0.5) * 6, (c) => field[c] >= 0);
+    const k = nearestOpen(e.x + (Math.random() - 0.5) * 6, e.z + (Math.random() - 0.5) * 6, summonable);
     if (k >= 0) spawn('compy', ...centre(k));
   }
   if (e.phase > 1 && choosyOut() < CHOICE.most) { // from the second phase the motion also sends a coffee run
-    const k = nearestOpen(e.x + 3, e.z + 3, (c) => field[c] >= 0);
+    const k = nearestOpen(e.x + 3, e.z + 3, summonable);
     if (k >= 0) spawn('bomber', ...centre(k));
   }
 }
@@ -924,6 +945,7 @@ function updateEnemy(e, dt) {
     if (e.t > spec.die + 0.8) { e.active = false; e.state = 'off'; }
     return;
   }
+  if (WAVE_MAP && e.state === 'wait') e.state = 'chase'; // nobody waits in a wave
   const dist = Math.hypot(px - e.x, pz - e.z);
   if (e.stun > 0) { e.stun -= dt; e.speed = 0; return; }
   if (e.state === 'wait') {
@@ -934,6 +956,11 @@ function updateEnemy(e, dt) {
     return;
   }
   const toPlayer = Math.atan2(px - e.x, pz - e.z);
+  if (WAVE_MAP && e.state === 'chase') {
+    e.siege = null;
+    if (siege(e, spec, dt, dist, px, pz)) return;
+  }
+  if (e.siege && e.state === 'attack') { siegeStrike(e, spec); return; }
   if (spec.boss && updateBoss(e, dt, !combat.dead && !combat.won)) return;
   if (e.state === 'charge') { charge(e, dt); return; }
   if (e.state === 'vote') { e.speed = 0; turnTo(e, toPlayer, dt); vote(e); return; }
@@ -989,7 +1016,7 @@ function updateEnemy(e, dt) {
   const here = index(e.x, e.z);
   e.lost = here < 0 || field[here] < 0 ? e.lost + dt : 0;
   if (e.lost > 2) {
-    const k = nearestOpen(e.x, e.z, (c) => field[c] >= 0);
+    const k = nearestOpen(e.x, e.z, summonable);
     if (k >= 0) {
       const [x, z] = centre(k);
       if (dads.every((d) => distanceTo(d, e.x, e.z) > UNSEEN)) { e.x = x; e.z = z; e.lost = 0; } // off the screen: put back
@@ -1002,6 +1029,59 @@ function updateEnemy(e, dt) {
   if (!speed) return;
   move(e, dx * speed * dt, dz * speed * dt);
   turnTo(e, Math.atan2(dx, dz), dt);
+}
+
+// ---- the wave mode: breaking in ----
+// No way to a dad: to the nearest section still standing on its own street, and at it until it gives.
+// A spitter or a caller that can reach a dad over the top stays with its own habits for a while; then it comes up to
+// the barricade too, where the dads can reach it, so that a wave does not drag on.
+function siege(e, spec, dt, dist, px, pz) {
+  const here = index(e.x, e.z);
+  if (here >= 0 && field[here] >= 0) return false;
+  if (spec.keep && game.time - e.born < SIEGE.patience && dist < spec.range && clear(wall, 0, e.x, e.z, px, pz)) return false;
+  e.side ??= nearestEntrance(e.x, e.z); // called for in the middle of a wave
+  const b = siegeTarget(e);
+  if (!b) return false;
+  if (gapTo(b, e.x, e.z) < spec.radius + SIEGE.reach) {
+    e.facing = Math.atan2(b.x - e.x, b.z - e.z);
+    e.speed = 0;
+    if (e.type === 'bomber') { // blows up against it
+      e.state = 'die';
+      e.t = 0;
+      combat.kills++;
+      count('kills');
+      for (const q of barricades) if (gapTo(q, e.x, e.z) < SIEGE.bomb.r) damageBarricade(q, SIEGE.bomb.damage);
+      blast(e, true);
+    } else if (spec.damage && game.time >= e.next) Object.assign(e, { state: 'attack', t: 0, struck: false, siege: b });
+    return true;
+  }
+  // straight across the street to a spot along the section, spread out so that they do not queue for one
+  const lane = ((e.facing * 7.3 + e.hp) % 1) - 0.5, [sx, sz] = MAP.entrances[e.side].dir;
+  const tx = b.x + (sz ? lane * (b.w - 0.5) : sx * (b.w / 2)), tz = b.z + (sx ? lane * (b.d - 0.5) : sz * (b.d / 2));
+  let dx = tx - e.x, dz = tz - e.z;
+  const len = Math.hypot(dx, dz) || 1;
+  dx /= len; dz /= len;
+  for (const q of enemies) {
+    if (q === e || !q.active || q.state === 'die' || spec.radius > DINOS[q.type].radius * 1.5) continue;
+    const ox = e.x - q.x, oz = e.z - q.z, d = Math.hypot(ox, oz), min = spec.radius + DINOS[q.type].radius;
+    if (d < min && d > 0.001) { dx += (ox / d) * (1 - d / min) * 1.2; dz += (oz / d) * (1 - d / min) * 1.2; }
+  }
+  const speed = combat.dead || combat.won ? 0 : spec.speed * (chilled(e) ? 0.45 : 1);
+  e.speed = speed;
+  move(e, dx * speed * dt, dz * speed * dt);
+  turnTo(e, Math.atan2(dx, dz), dt);
+  return true;
+}
+
+const nearestEntrance = (x, z) => Object.values(MAP.entrances).reduce((a, q) => (Math.hypot(q.post[0] - x, q.post[1] - z) < Math.hypot(a.post[0] - x, a.post[1] - z) ? q : a)).side;
+
+function siegeStrike(e, spec) {
+  e.speed = 0;
+  if (!e.struck && e.t >= spec.hit) {
+    e.struck = true;
+    damageBarricade(e.siege, spec.damage * (SIEGE.harder[e.type] ?? 1) * (partner ? SIEGE.duo.ram : 1));
+  }
+  if (e.t >= spec.attack || e.siege.state === 'wrecked') { e.state = 'chase'; e.t = 0; e.struck = false; e.siege = null; }
 }
 
 /** Metres of free line of fire from a point in a direction, up to `far`. */
@@ -1210,6 +1290,10 @@ export function updateCombat(dt) {
 
   if (meta.fresh.length > combat.goals) say(`Goal reached: ${GOALS[meta.fresh[combat.goals++]].name}! New card unlocked`, 4);
 
+  if (!combat.dead && WAVE_MAP && !combat.won && updateWaves(dt)) {
+    combat.won = true;
+    over(true);
+  }
   if (!combat.dead) {
     updateOvertime(dt); // before the dads get each other up: one who is down ends it
     for (const { self, stats } of dads) if (stats.maxHp > self.maxHp) { if (!self.down) self.hp += stats.maxHp - self.maxHp; self.maxHp = stats.maxHp; }
@@ -1238,7 +1322,7 @@ export function updateCombat(dt) {
         else if (game.time >= combat.moreAt) for (let i = 0; i < REINFORCE.size * DUO.more; i++) combat.queue.push({ type: i % 4 === 3 ? 'raptor' : 'compy', zone, at: game.time + i * 0.4 });
       }
     }
-    if (!combat.escape && raised === MAP.zones.length) {
+    if (!WAVE_MAP && !combat.escape && raised === MAP.zones.length) {
       const [x, , z] = MAP.escape ?? MAP.spawn; // the minivan is parked where the night began
       combat.escape = { x, z, r: ESCAPE.radius, name: 'The minivan', progress: 0, since: game.time };
       combat.queue.length = 0;
@@ -1282,7 +1366,7 @@ export function updateCombat(dt) {
       updateRewards(dt);
       updatePickups(dt, collect);
     }
-    if (!combat.won) checkLevel(calm(dt));
+    if (!combat.won) checkLevel(calm(dt), WAVE_MAP);
   }
   for (const e of enemies) if (e.active) updateEnemy(e, dt);
   updateStrikes();

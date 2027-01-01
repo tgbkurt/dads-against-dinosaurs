@@ -2,7 +2,8 @@
 // for its lines. It only reads: the game logic does not know about sound.
 import { CAMERA, DAD, PLAYER } from '../config.js';
 import { game } from '../game/state.js';
-import { CHOICE, combat, DINOS, enemies } from '../game/combat.js';
+import { CHOICE, combat, DINOS, enemies, SURGE } from '../game/combat.js';
+import { barricades, SIEGE, waves } from '../game/waves.js';
 import { pickups, progress, stats, UPGRADES } from '../game/progress.js';
 import { dads, partner } from '../game/dads.js';
 import { gates, rewards } from '../game/gates.js';
@@ -249,6 +250,8 @@ function watchFlags() {
   const inVan = combat.escape?.progress > 0;
   if (inVan && !was.inVan) play('van_start');
   was.inVan = inVan;
+  if (!combat.won) was.won = false; // a new run in the same page
+  if (combat.won && !was.won && MAP?.mode === 'waves') { was.won = true; play('flag_won'); } // the last wave is beaten: no minivan here
   if (combat.won && !was.won) { was.won = true; play('van_door'); after(0.35, 'van_door', { rate: 1.1 }); after(0.7, 'level_up', { rate: 0.8 }); after(1.1, 'van_horn'); after(1.4, 'van_horn'); }
 }
 
@@ -260,18 +263,23 @@ function watchStand() {
     b.raised = raised;
   }
   const { surge } = combat;
-  if (surge && surge !== was.surge) { // from the side they will come from; the last one is closer and lower
-    const last = surge.n === surge.of, side = surge.sides[0];
-    play('surge', { pan: side ? from(side.x, side.z).pan : 0, level: last ? 1 : 0.7, rate: last ? 0.88 : 1 });
+  // The wave map names a wave's streets a whole rest ahead (no zone, and `sides` are directions there): its
+  // warning waits until just before the wave.
+  const street = surge?.zone === null, early = street && game.time < surge.at - SURGE.warn;
+  if (surge && surge !== was.surge && !early) { // from the side they will come from; the last one is closer and lower
+    const last = surge.n === surge.of, side = surge.sides[0], { x, z } = game.player.position;
+    const pan = side ? from(...(street ? [x + side.x * 20, z + side.z * 20] : [side.x, side.z])).pan : 0;
+    play('surge', { pan, level: last ? 1 : 0.7, rate: last ? 0.88 : 1 });
   }
-  was.surge = surge; // Overtime's one surge is warned the same way, closer and lower like a last one
+  if (!early) was.surge = surge; // Overtime's one surge is warned the same way, closer and lower like a last one
   const result = combat.overtimeResult; // how Overtime ended: the fanfare again, or the sound of a lost side job
   if (result && result !== was.overtime) play(result.won ? 'flag_won' : 'ui_locked', result.won ? {} : { rate: 0.7 });
   was.overtime = result;
   // an upgrade put by for the next calm moment, and the calm moment itself (not on top of a flag's fanfare)
   const banked = progress.banked ?? 0, clearedAt = combat.clearedAt ?? 0;
   if (banked > was.banked) play('saved');
-  if (clearedAt > was.clearedAt && game.time - was.flagAt > 2.5 && !combat.dead && !combat.won) play('area_clear');
+  // (the wave map has its own chime the moment the rest begins: watchBarricades)
+  if (clearedAt > was.clearedAt && MAP?.mode !== 'waves' && game.time - was.flagAt > 2.5 && !combat.dead && !combat.won) play('area_clear');
   was.banked = banked; was.clearedAt = clearedAt;
 }
 
@@ -320,6 +328,25 @@ function watchBoss() {
   bossAct = alive ? boss.act : null;
   const stays = combat.strikes?.some((s) => s.tick && s.done && game.time < s.w.until);
   fightLoop('patch', stays ? 'patch' : null, SOUNDS.patch.gain, 0.3);
+}
+
+// The wave map: knocks on the barricades, one going down, hammering while a dad mends one, and the rest between waves.
+const posts = new WeakMap(); // section -> what it was a frame ago
+let phase = 'rest';
+function watchBarricades() {
+  for (const b of barricades) {
+    const old = posts.get(b);
+    if (old) {
+      const here = from(b.x, b.z), near = { ...here, level: Math.max(0.5, here.level) };
+      if (b.state === 'wrecked' && old.state !== 'wrecked') play('wood_down', near); // also heard from across the plaza
+      else if (b.hitAt > old.hitAt) play('wood_hit', here);
+      if (b.repair > old.repair) play('mend', near);
+      if (b.hp >= SIEGE.hp && old.hp < SIEGE.hp) play('mended', near);
+    }
+    posts.set(b, { state: b.state, hitAt: b.hitAt, repair: b.repair, hp: b.hp });
+  }
+  if (waves.state === 'rest' && phase === 'fight' && !combat.dead) play('area_clear');
+  phase = waves.state;
 }
 
 function watchGates() {
@@ -397,6 +424,7 @@ export function watchGame() {
   watchKills();
   watchMarks();
   watchBoss();
+  watchBarricades();
   watchFire();
   watchBlasts();
   if (MAP) watchFlags();

@@ -100,6 +100,11 @@ export const SOUNDS = {
   boss_slam: { gain: 0.6, most: 2, gap: 0.12, order: 7, vary: 0.08 },
   patch: { gain: 0.14 }, // a loop, see watchBoss
   boss_step: { gain: 0.4, most: 2, gap: 0.2, order: 3 },
+  // the wave map's barricades; many dinosaurs hit at once, so the knocks are rationed
+  wood_hit: { gain: 0.5, most: 2, gap: 0.3, order: 4, vary: 0.12 },
+  wood_down: { gain: 0.75, most: 1, gap: 0.5, order: 8, vary: 0.05 },
+  mend: { gain: 0.45, most: 1, gap: 0.5, order: 4, vary: 0.08 },
+  mended: { gain: 0.45, most: 1, gap: 0.5, order: 6, vary: 0 },
 
   // extra weapons and blasts
   // the BBQ tongs (the card's id is still sandals): a quiet metal "click click"; several pairs hit at once, so few are let through
@@ -152,6 +157,7 @@ export const MUSIC = {
   // no music of their own yet
   gastown: { stem: 'music_chinatown', level: 0.45 },
   granville: { stem: 'music_kitsilano', level: 0.42 },
+  'art-gallery': { stem: 'music_downtown', level: 0.42 },
   stanley: { stem: 'music_trout_lake', level: 0.42 },
 };
 export const BACKGROUND = {
@@ -161,5 +167,6 @@ export const BACKGROUND = {
   chinatown: { stem: 'loop_rain', level: 0.2 },
   gastown: { stem: 'loop_rain', level: 0.2 },
   granville: { stem: 'amb_kitsilano', level: 0.22 },
+  'art-gallery': { stem: 'amb_downtown', level: 0.22 },
   stanley: { stem: 'amb_trout_lake', level: 0.22 },
 };

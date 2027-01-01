@@ -5,6 +5,7 @@ import { banish, cardText, choose, chooser, lock, progress, reroll, TIERS, tierO
 import { OVERTIME, overtimeOffered, startOvertime } from '../game/combat.js';
 import { coop, lead } from '../game/dads.js';
 import { game } from '../game/state.js';
+import { WAVES } from '../game/waves.js';
 import { Icon } from './hud/Icon.jsx';
 
 /** The evolution this card brings closer, the one with the fewest levels still missing; `ready`: this card completes it. */
@@ -90,7 +91,7 @@ export function LevelUp() {
         </div>
       )}
       {!fixed && <button type="button" className="ribbon reroll" disabled={build.rerolls < 1} onClick={() => steer(reroll())}>Reroll · {build.rerolls}<kbd>R</kbd></button>}
-      {!fixed && <p className="help">A locked card stays until you take it. A banished one is gone for this run. Every raised flag adds a reroll.</p>}
+      {!fixed && <p className="help">A locked card stays until you take it. A banished one is gone for this run.{!WAVES && ' Every raised flag adds a reroll.'}</p>}
     </div>
   );
 }

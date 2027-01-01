@@ -112,6 +112,7 @@ function startJob(px, pz) {
 }
 
 function updateJob(dt, px, pz) {
+  if (MAP.mode === 'waves') return; // no side jobs while the barricades are to be held
   const { job } = world;
   if (combat.escape || combat.won) { world.job = null; return; }
   if (!job) {

@@ -8,12 +8,13 @@ import { game } from '../game/state.js';
 import { QUALITY } from '../config.js';
 import { MAP } from '../level/maps/index.js';
 import { PROPS } from '../level/maps/props.js';
-import { gfx, USE } from '../gfx/look.js';
+import { gfx, LOOK, USE } from '../gfx/look.js';
 import { quality, START } from '../gfx/quality.js';
 
 const SHADED = USE.lamps && !QUALITY.low ? START.lampShadows : 0; // this many nearest lamps cast real shadows
 
 const NIGHT = '#060a12';
+const LIFT = LOOK.lift ?? 1;
 const SUN = new THREE.Vector3(-18, 34, 14);
 const RANGE = 36;
 const POOL = QUALITY.low ? 4 : START.lamps; // how many sources give real light, however many the map has
@@ -40,6 +41,7 @@ const FRONT = {
   gate: front('#ff8a5a', 90, 5, 8), gardenArena: front(WARM, 90, 4, 9), memorial: front(WARM, 90, 4, 6), foodCart: front(COOL, 24, 2.2, 2.6),
   neonDragon: front('#ff5a9c', 25, 2.5, 2.5), neonNoodle: front('#5ae0ff', 25, 2.5, 2.5), neonHerbal: front('#5affc8', 25, 2.5, 2.5), neonArcade: front('#ff6ad8', 25, 2.5, 2.5),
   dtlKioskBeach: front(SHOP, 40, 2.6, 4),
+  agFoodTruck: front(SHOP, 40, 2.4, 3.6), agBanner: front(WARM, 20, 4.2, 2.2),
 };
 // Granville blocks front the street with their long +X side: neon and shop light along the pavement.
 const FACADE = {
@@ -160,8 +162,8 @@ export function MapLights() {
 
   return (
     <>
-      <hemisphereLight args={['#6f8cc4', '#1d1a1c', QUALITY.low ? 0.6 : 0.32]} />
-      <directionalLight ref={(l) => { moon.current = l; gfx.moon = l; }} target={target} color="#86a8e4" intensity={0.5} castShadow
+      <hemisphereLight args={['#6f8cc4', '#1d1a1c', (QUALITY.low ? 0.6 : 0.32) * LIFT]} />
+      <directionalLight ref={(l) => { moon.current = l; gfx.moon = l; }} target={target} color="#86a8e4" intensity={0.5 * LIFT} castShadow
         shadow-mapSize={QUALITY.low ? [1024, 1024] : [START.moon, START.moon]} shadow-bias={-0.0006} shadow-normalBias={0.05} shadow-radius={USE.shadow ? 1.3 : 1}>
         <orthographicCamera attach="shadow-camera" args={[-RANGE, RANGE, RANGE, -RANGE, 1, 90]} />
       </directionalLight>

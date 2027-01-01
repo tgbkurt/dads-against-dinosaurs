@@ -26,7 +26,7 @@ export const progress = Object.assign(lead.build, { level: 1, xp: 0, owned: {}, 
 export const xpNeed = (level) => 12 + level * 14;
 // Level-up cards are saved until the fight is over (`progress.banked`). gap: seconds at least between two such
 // breaks; most: with this many saved they come up even in a fight, so that the dads do not fall behind.
-export const PICKS = { gap: 25, most: 3 };
+export const PICKS = { gap: 25, most: 6 };
 // A card comes in one of three strengths: `k` times the plain effect (`gear`: for the weapons that work by themselves).
 export const TIERS = [
   { name: 'Common', k: 1, gear: 1, odds: 0.68 },
@@ -208,14 +208,15 @@ export function offerBonus() {
  * Counts the level once enough caps are collected, and saves its cards until the fight is over (`calm`), then opens
  * all the saved ones in one go.
  */
-export function checkLevel(calm) { // without `calm` (tests): at once
+// `onlyCalm` (the wave mode, whose rests always come): never in a fight, however many are saved.
+export function checkLevel(calm, onlyCalm = false) { // without `calm` (tests): at once
   while (progress.xp >= xpNeed(progress.level)) {
     progress.xp -= xpNeed(progress.level);
     progress.level++;
     progress.banked++;
   }
   if (progress.choices) return;
-  const due = calm === undefined || progress.sitting || (game.time - progress.closedAt >= PICKS.gap && (calm || progress.banked >= PICKS.most));
+  const due = calm === undefined || progress.sitting || (game.time - progress.closedAt >= PICKS.gap && (calm || (!onlyCalm && progress.banked >= PICKS.most)));
   progress.sitting = false;
   if (!due || !progress.banked) return;
   for (; progress.banked > 0; progress.banked--) {

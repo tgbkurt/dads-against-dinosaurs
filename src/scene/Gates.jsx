@@ -7,6 +7,8 @@ import { gates, openness, rewards } from '../game/gates.js';
 import { COMBAT } from '../game/combat.js';
 import { game } from '../game/state.js';
 import { Prop } from './MapLevel.jsx';
+import { Barricades } from './Barricades.jsx';
+import { barricades } from '../game/waves.js';
 import { painted, preload, useBaked } from './models.js';
 
 preload('DAD_PRP_SupplyStash');
@@ -53,6 +55,7 @@ export function Gates() {
   return (
     <>
       {gates.map((g) => <Gate key={g.id} gate={g} />)}
+      <Barricades sections={barricades} />
       {COMBAT && rewards.map((r) => <Reward key={r.id} reward={r} />)}
     </>
   );

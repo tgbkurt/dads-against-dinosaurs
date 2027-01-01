@@ -24,6 +24,8 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 
 Maps: Trout Lake, Kitsilano, Downtown, Chinatown, Gastown, Granville Island and Stanley Park.
 
+**Survive the wave:** on the Art Gallery map, picked from the map screen, hold off ten waves of dinosaurs behind barricades. Repair them and pick your upgrades in the rest between waves.
+
 ### Controls
 
 | Action | Keyboard and mouse | Touch |
@@ -126,6 +128,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 | `npm run test:skills` | Dash, special moves, enemy types |
 | `npm run test:stand` | The flag stands, surges and rewards (no browser) |
 | `npm run test:overtime` | Overtime at the flags and what it pays (no browser) |
+| `npm run test:waves` | The wave mode and its barricades (no browser) |
 | `npm run test:choices` | Bombers, callers and salesmen as aiming choices (no browser) |
 | `npm run test:cards` | Level-up cards and evolutions (no browser) |
 | `node scripts/coop-test.mjs` | Gamepads and two players, with made-up pads (no browser) |

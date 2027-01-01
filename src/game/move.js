@@ -8,6 +8,7 @@ import { steerPartner } from './partner.js';
 import { placeWalker, readFeet, STEP, stepWalker, stepWorld } from './physics.js';
 import { DASH, updateDash } from './skills.js';
 import { footing } from './world.js';
+import { WAVES } from './waves.js';
 
 export const LEASH = { far: 20, lag: 11, patience: 4 }; // metres and seconds before the partner is brought back
 let behind = 0, accumulator = 0;
@@ -17,7 +18,8 @@ export function leash(dt) {
   if (!partner) return null;
   const { warp } = partner.input; // whoever drives him may ask for it, and a joining player does
   if (warp) { partner.input.warp = null; behind = 0; return openSpot(warp.x, warp.z); }
-  if (coop.on || partner.self.down || lead.self.down) { behind = 0; return null; } // two players are kept together by the screen (coop.js)
+  // two players are kept together by the screen (coop.js); in the wave mode he holds a side of his own
+  if (coop.on || WAVES || partner.self.down || lead.self.down) { behind = 0; return null; }
   const { x, z } = partner.body.position, away = distanceTo(lead, x, z);
   behind = away > LEASH.lag ? behind + dt : 0;
   if (away < LEASH.far && behind < LEASH.patience) return null;
