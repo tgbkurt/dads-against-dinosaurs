@@ -8,6 +8,7 @@ export const USE = { fog: on('fog'), wet: on('wet'), shadow: on('shadow'), lamps
 
 // wetOn: ground colours that get wet (null = all hard ground). Grass and sand never puddle.
 const LOOKS = {
+  'trout-lake-big': { wet: 0.95, puddle: 0.57, fog: 0.15, fogTop: 7, mist: '#64809a', surf: 0.12, wetOn: ['#8d8a85', '#a9a59d', '#4a4d55'] },
   downtown: { wet: 1, puddle: 0.55, fog: 0.15, fogTop: 7, mist: '#5f7ba6', surf: 0.15, wetOn: null },
   chinatown: { wet: 1, puddle: 0.54, fog: 0.14, fogTop: 7, mist: '#6c7796', surf: 0, wetOn: null },
   'trout-lake': { wet: 0.95, puddle: 0.57, fog: 0.15, fogTop: 7, mist: '#64809a', surf: 0.12, wetOn: ['#8d8a85', '#a9a59d', '#4a4d55'] },

@@ -1,14 +1,13 @@
 // What the player sees at the edge of a map. The wall that stops him is still the invisible one at
 // +-HALF (builder.js); these pieces stand with their inner face on that line, so he bumps into something.
 // The camera looks from +X/+Z: the south and east edges stay low, the north and west edges may be tall.
-import { HALF } from './builder.js';
 import { PROPS } from './props.js';
 
 // outward direction of each edge, and whether the edge runs along X
 const SIDES = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 
 export function borders(map) {
-  const rng = map.rng;
+  const rng = map.rng, HALF = map.half;
   const pick = (list) => list[Math.floor(rng() * list.length)];
 
   // Places a model at `t` along the edge, `out` metres beyond the line (measured to its inner face).

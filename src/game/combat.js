@@ -16,6 +16,7 @@ import { coop, dads, distanceTo, freshSelf, lead, nearestPlayer, partner, player
 import { updateTalk } from './talk.js';
 import { bossDamage, clearBoss, setupBosses, updateBoss, updateStrikes, wakeBoss } from './bosses.js';
 import { barricades, damage as damageBarricade, gapTo, resetBarricades, resetWaves, SIEGE, target as siegeTarget, updateWaves, waves } from './waves.js';
+import { BIG, enlarge } from './big.js';
 
 const params = new URLSearchParams(window.location.search);
 export const COMBAT = !!MAP && params.get('dinos') !== '0';
@@ -49,7 +50,10 @@ export const BOSS_SLOW = 1.8;
 for (const spec of Object.values(DINOS)) if (spec.boss) { spec.hit *= BOSS_SLOW; spec.attack *= BOSS_SLOW; }
 // Two dads shoot twice as much, so there are more dinosaurs and they take more.
 export const DUO = partner ? { hp: 2.1, boss: 2.4, more: 1.7 } : { hp: 1, boss: 1, more: 1 };
+enlarge(DINOS, !!partner); // on a big map: larger, tougher, and they leap (big.js)
 for (const spec of Object.values(DINOS)) spec.hp = Math.round(spec.hp * (spec.boss ? DUO.boss : DUO.hp));
+// how many small ones there are, compared with one dad on an ordinary map
+const HERD = DUO.more * (BIG?.fewer ?? 1);
 export const REACH = 0.5; // a hit still lands this far beyond the range
 // The salesman lowers his head and runs down a lane: `wind` seconds of warning, then `time` seconds of running.
 export const CHARGE = { from: 3.5, to: 9, wind: 0.75, time: 0.7, speed: 13, damage: 15.6, width: 1.1, wait: 6 };
@@ -66,7 +70,7 @@ export const ESCAPE = { radius: 4.5, seconds: 2.5, every: 1.6, pack: 14, most: 9
 export const REVIVE = { radius: 2.4, seconds: 3, hp: 0.4 };
 export const HITBOX = 0.25; // the dad's own size for paint, charges and blasts: smaller than he looks
 // Who guards the last flag of each map.
-export const GUARDS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin', gastown: 'doug', granville: 'spino', stanley: 'theri' };
+export const GUARDS = { 'trout-lake': 'gary', kitsilano: 'linda', downtown: 'msrex', chinatown: 'kevin', gastown: 'doug', granville: 'spino', stanley: 'theri', 'trout-lake-big': 'gary' };
 export const BOSS = GUARDS[MAP?.id];
 
 // Nothing roams between the flags: groups stand waiting along the route, so that a cleared place stays quiet.
@@ -112,7 +116,7 @@ export const SHOTS = 10; // most bullet trails drawn at once
 // How a kill feels. Small ones are thrown back and puff into dust; a big one also holds the dinosaurs still for a
 // moment (the dads keep moving), at most once every `every` seconds. `fling` is the speed of the throw.
 export const KILL = { fling: 13, eliteFling: 8, pops: 40, popSeconds: 0.35, hold: 0.04, every: 0.6, bigHp: 120 };
-const CAP = Math.round(28 * DUO.more); // most dinosaurs attacking at once (waves wait)
+const CAP = Math.round(28 * HERD); // most dinosaurs attacking at once (waves wait)
 // While the last flag goes up, more keep coming once the wave is through. The boss waits there from the start.
 const REINFORCE = { every: 8, size: 7 };
 const GUARD = 14; // the boss gets up at this distance, once the other flags are up
@@ -129,6 +133,7 @@ export const centre = (k) => [(k % N) * CELL - HALF + CELL / 2, Math.floor(k / N
 export const walk = new Uint8Array(N * N);
 export const wall = new Uint8Array(N * N);
 const openWalk = new Uint8Array(N * N), openWall = new Uint8Array(N * N); // the same with every barricade open
+const openRoomy = new Uint8Array(N * N); // cells with room for a big body
 
 function buildGrid() {
   walk.fill(1);
@@ -142,6 +147,15 @@ function buildGrid() {
       const near = (pad) => (c.r !== undefined ? Math.hypot(dx, dz) < c.r + pad : dx < hx + pad && dz < hz + pad);
       if (near(0.4)) walk[k] = 0;
       if (tall && near(0)) wall[k] = 1;
+    }
+  }
+  if (BIG) {
+    openRoomy.fill(1);
+    for (const c of MAP.colliders.slice(1)) {
+      for (let k = 0; k < N * N; k++) {
+        const [x, z] = centre(k), dx = Math.abs(x - c.x), dz = Math.abs(z - c.z);
+        if (c.r !== undefined ? Math.hypot(dx, dz) < c.r + BIG.clear : dx < c.hx + BIG.clear && dz < c.hz + BIG.clear) openRoomy[k] = 0;
+      }
     }
   }
   openWalk.set(walk);
@@ -332,7 +346,7 @@ export function resetCombat() {
     for (let i = 0; i < spec.pool; i++) enemies.push({ type, active: false, state: 'off', x: 0, z: 0, facing: 0, hp: 0, t: 0, struck: false, speed: 0, gang: -1, stun: 0, hitAt: -1, smackAt: -1 });
   }
   MAP.gangs.forEach((g, gang) => {
-    const members = ['compy', 'compy', 'compy', 'compy', 'compy', 'compy', 'raptor', 'raptor', ...(gang === 2 ? ['pachy'] : [])];
+    const members = [...Array(Math.round(6 * (BIG?.fewer ?? 1))).fill('compy'), 'raptor', 'raptor', ...(gang === 2 ? ['pachy'] : [])];
     members.forEach((type, i) => {
       const a = (i / members.length) * Math.PI * 2;
       const k = nearestOpen(g.x + Math.cos(a) * 1.8, g.z + Math.sin(a) * 1.8);
@@ -371,7 +385,7 @@ export const CAMP_SPOTS = campSpots();
 function updateCamps() {
   combat.camps = combat.camps.filter((c) => {
     if (dads.every((d) => distanceTo(d, c.x, c.z) >= CAMPS.appear)) return true;
-    const members = Object.entries(CAMP_KINDS[c.kind]).flatMap(([type, n]) => Array(Math.round(n * (type === 'compy' || type === 'raptor' ? DUO.more : 1))).fill(type));
+    const members = Object.entries(CAMP_KINDS[c.kind]).flatMap(([type, n]) => Array(Math.round(n * (type === 'compy' || type === 'raptor' ? HERD : 1))).fill(type));
     members.forEach((type, i) => {
       const a = i * 2.4, r = 0.8 + Math.sqrt(i) * 0.75; // a loose round crowd
       const k = nearestOpen(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r);
@@ -400,7 +414,7 @@ export const asleep = (e) => e.gang === 'boss' && e.state === 'wait' && MAP.zone
 export function spawn(type, x, z, state = 'chase', gang = -1) {
   const e = enemies.find((q) => !q.active && q.type === type);
   if (!e) return null;
-  Object.assign(e, { active: true, state, x, z, gang, hp: DINOS[type].hp, t: Math.random(), struck: false, stun: 0, hitAt: -1, smackAt: -1, speed: 0, facing: Math.random() * 6, lost: 0, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, rageUntil: 0, burnUntil: 0, burnAt: 0, openUntil: 0, callHp: 0, mark: null, markAt: -99, nearAt: -99, coneAt: -99, elite: false, foe: null, ai: null, side: null, siege: null, born: game.time });
+  Object.assign(e, { active: true, state, x, z, gang, hp: DINOS[type].hp, t: Math.random(), struck: false, stun: 0, hitAt: -1, smackAt: -1, speed: 0, facing: Math.random() * 6, lost: 0, next: 0, pushX: 0, pushZ: 0, chillUntil: 0, rageUntil: 0, burnUntil: 0, burnAt: 0, openUntil: 0, callHp: 0, mark: null, markAt: -99, nearAt: -99, coneAt: -99, elite: false, foe: null, ai: null, side: null, siege: null, born: game.time, lungeAt: 0 });
   return e;
 }
 
@@ -476,8 +490,8 @@ function startWave(zone) {
   const n = combat.started.size;
   const list = [];
   const grow = n > 1 ? SURGE.grow : 1;
-  for (let i = 0; i < (12 + n * 4) * DUO.more * grow; i++) list.push('compy');
-  for (let i = 0; i < (3 + n * 2) * DUO.more * grow; i++) list.splice((i * 4 + 3) % list.length, 0, 'raptor');
+  for (let i = 0; i < (12 + n * 4) * HERD * grow; i++) list.push('compy');
+  for (let i = 0; i < (3 + n * 2) * HERD * grow; i++) list.splice((i * 4 + 3) % list.length, 0, 'raptor');
   for (let i = 1; i <= n; i++) list.push('pachy');
   const mix = (type, count) => { for (let i = 0; i < count; i++) list.splice(Math.floor(((i + 0.6) / count) * list.length), 0, type); };
   mix('dilo', n);
@@ -591,7 +605,7 @@ export function flow(zone) {
   const stand = combat.stand[zone.id];
   if (!stand || stand.n < 2) return 0;
   const few = game.time - stand.since > DRAG.long ? DRAG.many : DRAG.few;
-  return inside.length <= few && inside.every((e) => DINOS[e.type].hp < DRAG.small && !e.elite) ? DRAG.rate : 0;
+  return inside.length <= few && inside.every((e) => DINOS[e.type].hp < DRAG.small * (BIG?.tough ?? 1) && !e.elite) ? DRAG.rate : 0;
 }
 /** True while the flag stands still. */
 export const contested = (zone) => flow(zone) === 0;
@@ -600,7 +614,7 @@ export const contested = (zone) => flow(zone) === 0;
 function trickle(px, pz, chasing) {
   if (!combat.escape || game.time < combat.trickleAt) return;
   combat.trickleAt = game.time + ESCAPE.every;
-  if (chasing <= ESCAPE.most) spawnPack(px, pz, ESCAPE.pack, 2);
+  if (chasing <= ESCAPE.most) spawnPack(px, pz, Math.round(ESCAPE.pack * (BIG?.fewer ?? 1)), 2);
 }
 
 export function spawnPack(px, pz, size, count = 1) {
@@ -629,7 +643,7 @@ const GRACE = 0.5;
 export function hurt(amount, type, d = lead) {
   const { self, stats, skills, body: { position } } = d;
   if (self.down || combat.dead || combat.won || untouchable(d) || game.time - self.hurtAt < GRACE) return;
-  amount *= stats.armor * (WAVE_MAP && partner ? SIEGE.duo.bite : 1) * (DINOS[type] && !DINOS[type].boss ? (1 + PRESSURE.perFlag * combat.raised) * (combat.overtime ? OVERTIME.bite : 1) : 1);
+  amount *= stats.armor * (WAVE_MAP && partner ? SIEGE.duo.bite : 1) * (DINOS[type] && !DINOS[type].boss ? (1 + (BIG?.perFlag ?? PRESSURE.perFlag) * combat.raised) * (combat.overtime ? OVERTIME.bite : 1) : 1);
   self.hp = Math.max(0, self.hp - amount);
   self.hurtAt = game.time;
   self.hurtBy[type] = (self.hurtBy[type] ?? 0) + amount; // read by the balance script
@@ -683,6 +697,15 @@ function turnTo(e, angle, dt) {
 
 function move(e, dx, dz) {
   const open = (x, z) => { const k = index(x, z); return k >= 0 && walk[k]; };
+  // a big one keeps its body out of the walls where it can; where it cannot (a narrow way) it walks as the others do
+  if (BIG && e.state === 'chase') {
+    const roomy = (x, z) => { const k = index(x, z); return k >= 0 && walk[k] && openRoomy[k]; };
+    if (roomy(e.x, e.z) && !roomy(e.x + dx, e.z + dz)) {
+      const half = Math.hypot(dx, dz) * 0.5;
+      if (Math.abs(dx) >= half && roomy(e.x + dx, e.z)) { e.x += dx; return; }
+      if (Math.abs(dz) >= half && roomy(e.x, e.z + dz)) { e.z += dz; return; }
+    }
+  }
   const stuck = !open(e.x, e.z);
   if (stuck || open(e.x + dx, e.z + dz)) { e.x += dx; e.z += dz; }
   else if (open(e.x + dx, e.z)) e.x += dx;
@@ -713,7 +736,7 @@ export function stun(e, seconds) {
   if (e.state === 'die' || e.state === 'move' || e.state === 'roar' || asleep(e)) return; // a boss's big move is not broken off
   e.stun = Math.max(e.stun, seconds * (DINOS[e.type].boss ? 0.4 : 1));
   if (e.state === 'wait') wake(e.gang);
-  if (e.state === 'attack' || e.state === 'charge') { e.state = 'chase'; e.t = 0; }
+  if (e.state === 'attack' || e.state === 'charge' || e.state === 'lunge') { e.state = 'chase'; e.t = 0; }
 }
 
 const burning = (e) => game.time < e.burnUntil, chilled = (e) => game.time < e.chillUntil;
@@ -896,6 +919,28 @@ function charge(e, dt) {
   }
 }
 
+// The leap of a big map's raptors and compys: a crouch with a red lane on the ground, then straight down the lane.
+// Walking out of the lane or dashing gets a dad clear; one that misses lies there for a moment.
+function startLunge(e, leap, dist, px, pz) {
+  if (game.time < e.lungeAt || dist < leap.from || dist > leap.to || isSafe(e.x, e.z) || !clear(walk, 1, e.x, e.z, px, pz)) return false;
+  if (enemies.filter((q) => q.active && q.state === 'lunge').length >= BIG.lunging) return false;
+  // aimed a little ahead of where he is walking
+  const v = e.foe.body.velocity, angle = Math.atan2(px + (v?.x ?? 0) * 0.25 - e.x, pz + (v?.z ?? 0) * 0.25 - e.z);
+  Object.assign(e, { state: 'lunge', t: 0, struck: false, speed: 0, facing: angle });
+  warn(e, leap.wind + leap.time * 0.6, { angle, len: leap.speed * leap.time, width: leap.width, full: leap.wind, lunge: true });
+  return true;
+}
+
+function lunge(e, dt) {
+  const { lunge: leap } = DINOS[e.type], flying = e.t - leap.wind;
+  if (flying < 0) { e.speed = 0; return; }
+  e.speed = leap.speed;
+  move(e, Math.sin(e.facing) * leap.speed * dt, Math.cos(e.facing) * leap.speed * dt);
+  for (const d of dads) if (!e.struck && !d.self.down && distanceTo(d, e.x, e.z) < leap.width + HITBOX) { e.struck = true; hurt(leap.damage * (e.elite ? ELITE.damage : 1), e.type, d); }
+  if (flying < leap.time) return;
+  Object.assign(e, { state: 'chase', t: 0, speed: 0, lungeAt: game.time + leap.wait * (0.8 + Math.random() * 0.4), stun: e.struck ? 0 : 0.5 });
+}
+
 function vote(e) {
   const denied = e.voteHp - e.hp > DINOS[e.type].hp * VOTE.deny;
   if (!denied && e.t < VOTE.seconds) return;
@@ -926,12 +971,12 @@ function updateGlobs() {
   combat.arcs = combat.arcs.filter((a) => game.time - a.at < 0.18);
   combat.blasts = combat.blasts.filter((b) => game.time - b.at < 1);
   combat.pops = combat.pops.filter((p) => game.time - p.at < KILL.popSeconds);
-  combat.warnings = combat.warnings.filter((w) => game.time < w.until && (!w.by || (w.by.active && (w.by.state === 'attack' || w.by.state === 'charge'))));
+  combat.warnings = combat.warnings.filter((w) => game.time < w.until && (!w.by || (w.by.active && (w.by.state === 'attack' || w.by.state === 'charge' || w.by.state === 'lunge'))));
 }
 
 function updateEnemy(e, dt) {
   const spec = DINOS[e.type];
-  if (!e.foe || (e.state !== 'attack' && e.state !== 'charge')) e.foe = chooseFoe(e);
+  if (!e.foe || (e.state !== 'attack' && e.state !== 'charge' && e.state !== 'lunge')) e.foe = chooseFoe(e);
   const { x: px, z: pz } = e.foe.body.position;
   const cold = chilled(e);
   e.t += dt * (cold ? 0.6 : 1);
@@ -963,6 +1008,7 @@ function updateEnemy(e, dt) {
   if (e.siege && e.state === 'attack') { siegeStrike(e, spec); return; }
   if (spec.boss && updateBoss(e, dt, !combat.dead && !combat.won)) return;
   if (e.state === 'charge') { charge(e, dt); return; }
+  if (e.state === 'lunge') { lunge(e, dt); return; }
   if (e.state === 'vote') { e.speed = 0; turnTo(e, toPlayer, dt); vote(e); return; }
   if (e.state === 'attack') {
     turnTo(e, toPlayer, dt);
@@ -991,6 +1037,7 @@ function updateEnemy(e, dt) {
     warn(e, CHARGE.wind + CHARGE.time * 0.6, { angle: toPlayer, len: CHARGE.speed * CHARGE.time, width: CHARGE.width, full: CHARGE.wind });
     return;
   }
+  if (spec.lunge && fighting && startLunge(e, spec.lunge, dist, px, pz)) return;
   // where it walks is decided in ai/dinos.js; pace 0: it stands and looks at him
   const go = steerDino(e, dt, px, pz, dist, e.foe.body.velocity, sees);
   if (!go.pace) { e.speed = 0; turnTo(e, toPlayer, dt); return; }
@@ -1319,7 +1366,7 @@ export function updateCombat(dt) {
         && !combat.queue.some((q) => q.zone === zone)) surge(zone);
       if (zone.final && combat.started.has(zone.id) && !s.raised) { // no rest at the last flag
         if (combat.queue.length) combat.moreAt = game.time + REINFORCE.every;
-        else if (game.time >= combat.moreAt) for (let i = 0; i < REINFORCE.size * DUO.more; i++) combat.queue.push({ type: i % 4 === 3 ? 'raptor' : 'compy', zone, at: game.time + i * 0.4 });
+        else if (game.time >= combat.moreAt) for (let i = 0; i < REINFORCE.size * HERD; i++) combat.queue.push({ type: i % 4 === 3 ? 'raptor' : 'compy', zone, at: game.time + i * 0.4 });
       }
     }
     if (!WAVE_MAP && !combat.escape && raised === MAP.zones.length) {

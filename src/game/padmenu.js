@@ -34,7 +34,9 @@ function step(items, from, dir) {
     if (el === from) continue;
     const [u, v] = centre(el), along = (u - x) * dx + (v - y) * dy, aside = Math.abs((u - x) * dy) + Math.abs((v - y) * dx);
     if (along < 4) continue;
-    const score = along + aside * 2;
+    // left and right stay in their row where there is something in it: a wrapped list would jump a line otherwise
+    const row = dx && Math.abs(v - y) > from.getBoundingClientRect().height / 2 ? 10000 : 0;
+    const score = along + aside * 2 + row;
     if (score < near) { near = score; best = el; }
   }
   return best;
@@ -54,7 +56,8 @@ export function menuPad({ dir, stick, ok, back, start, view }, dt, pad = 0) {
   }
   seen = what;
   seenAt = now;
-  if (!items.includes(chosen)) focus(items.find((el) => el.matches('.poster, .ribbon')) ?? items[0] ?? null);
+  // not the map screen's wave box: pressing A straight away should not leave the flag maps
+  if (!items.includes(chosen)) focus(items.find((el) => el.matches('.poster, .ribbon')) ?? items.find((el) => !el.closest('.wavebill')) ?? items[0] ?? null);
   else chosen.classList.add('pad-focus');
 
   cool -= dt;

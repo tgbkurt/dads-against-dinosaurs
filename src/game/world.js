@@ -10,6 +10,7 @@ import { around, chill, combat, DINOS, HITBOX, hurt, ignite, isSafe, openSpot, r
 // every: seconds between two eruptions; warn: seconds the circle on the ground fills before it goes off
 export const HAZARDS = {
   'trout-lake': { kind: 'mud', name: 'Deep mud', r: 2.6, slow: 0.55 }, // no eruption: slows whoever walks through
+  'trout-lake-big': { kind: 'mud', name: 'Deep mud', r: 2.6, slow: 0.55 },
   kitsilano: { kind: 'water', name: 'Burst water main', r: 2.3, every: 7, warn: 1.3, hurt: 6, damage: 30, touch: (e) => chill(e, 3) },
   downtown: { kind: 'steam', name: 'Steam vent', r: 2.2, every: 6.5, warn: 1.2, hurt: 8, damage: 40, touch: (e) => stun(e, 1.2) },
   chinatown: { kind: 'fire', name: 'Firecracker crate', r: 2.4, every: 7.5, warn: 1.3, hurt: 8, damage: 34, touch: ignite },

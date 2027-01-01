@@ -7,7 +7,8 @@ import gastown from './gastown.js';
 import granville from './granville.js';
 import stanley from './stanley.js';
 import artGallery from './artGallery.js';
+import troutLakeBig from './troutLakeBig.js';
 
 export const MAPS = [troutLake, kitsilano, chinatown, downtown, gastown, granville, stanley];
-const HIDDEN = [artGallery]; // opens by its address only: not in any menu until it has been seen on screen
+const HIDDEN = [artGallery, troutLakeBig]; // open by their address only: not in any menu
 export const MAP = [...MAPS, ...HIDDEN].find((m) => m.id === new URLSearchParams(window.location.search).get('map')) ?? null;

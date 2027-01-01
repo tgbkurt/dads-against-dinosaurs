@@ -30,7 +30,7 @@ function findReach() {
   for (const e of enemies) if (e.active) distances.push((e.x - x) ** 2 + (e.z - z) ** 2);
   reach = distances.length > FULL ? distances.sort((a, b) => a - b)[FULL] : Infinity;
 }
-const isNear = (e) => e.elite || DINOS[e.type].radius > 0.65 || (e.x - game.player.position.x) ** 2 + (e.z - game.player.position.z) ** 2 < reach;
+const isNear = (e) => e.elite || (DINOS[e.type].base ?? DINOS[e.type].radius) > 0.65 || (e.x - game.player.position.x) ** 2 + (e.z - game.player.position.z) ** 2 < reach;
 
 function Dino({ enemy, turn }) {
   const spec = DINOS[enemy.type];
@@ -73,6 +73,13 @@ function Dino({ enemy, turn }) {
     if (dying) root.current.position.y = Math.sin(Math.min(1, enemy.t / 0.35) * Math.PI) * 0.8;
     const gone = dying ? Math.max(0, 1 - Math.max(0, enemy.t - spec.die - 0.45) / 0.35) : 1;
     root.current.scale.setScalar(spec.scale * gone * (enemy.elite ? ELITE.scale : 1) * (1 + (spec.boss ? 0.05 : 0.18) * flash));
+    // a lunge: crouches, then hops down its lane
+    const leap = enemy.state === 'lunge' ? spec.lunge : null;
+    if (leap) {
+      const flying = (enemy.t - leap.wind) / leap.time;
+      if (flying < 0) root.current.scale.y *= 1 - 0.25 * Math.min(1, enemy.t / (leap.wind * 0.6));
+      else root.current.position.y = Math.sin(Math.min(1, flying) * Math.PI) * 0.9;
+    }
     const chill = game.time < enemy.chillUntil ? 0.6 : 0;
     const fuse = spec.blast && enemy.state === 'attack' ? 0.5 + 0.5 * Math.sin(enemy.t * enemy.t * 60) : 0; // blinks faster and faster
     const burn = game.time < enemy.burnUntil ? 0.35 + 0.2 * Math.sin(game.time * 23 + enemy.x) : 0;
@@ -91,7 +98,7 @@ function Dino({ enemy, turn }) {
     const near = isNear(enemy);
     if (near !== rig.near) { rig.near = near; for (const { mesh } of rig.skins) mesh.castShadow = near; }
     const charging = enemy.state === 'charge' && enemy.speed > 0;
-    const want = charging ? 'Charge' : enemy.state === 'move' || enemy.state === 'roar' ? enemy.anim : { die: 'Die', attack: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
+    const want = charging ? 'Charge' : enemy.state === 'move' || enemy.state === 'roar' ? enemy.anim : { die: 'Die', attack: 'Attack', lunge: 'Attack' }[enemy.state] ?? (enemy.speed > 0.1 ? 'Run' : 'Idle');
     const action = rig.actions[want];
     // new attack or respawn: the clip starts over
     if (rig.playing !== want || (enemy.t < rig.last && (want === 'Attack' || want === 'Die'))) {
@@ -102,7 +109,7 @@ function Dino({ enemy, turn }) {
       rig.playing = want;
     }
     rig.last = enemy.t;
-    action.setEffectiveTimeScale(enemy.state === 'move' && enemy.rate !== null && enemy.rate !== undefined ? enemy.rate : charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? Math.min(3, enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1))) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
+    action.setEffectiveTimeScale(leap ? spec.hit / (leap.wind + leap.time * 0.6) : enemy.state === 'move' && enemy.rate !== null && enemy.rate !== undefined ? enemy.rate : charging ? CHARGE.speed / 4.1 / 1.6 : want === 'Run' ? Math.min(3, enemy.speed / (spec.run * spec.scale * (enemy.elite ? ELITE.scale : 1))) : want === 'Attack' && spec.boss ? 1 / BOSS_SLOW : want === 'Attack' && enemy.type === 'caller' ? action.getClip().duration / spec.attack : 1);
     rig.owed += Math.min(delta, 0.1);
     if (near || (frame + turn) % 2 === 0) { rig.mixer.update(rig.owed); rig.owed = 0; }
   }, -8.4);

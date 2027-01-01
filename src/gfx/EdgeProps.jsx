@@ -34,8 +34,9 @@ function spots() {
   const paved = MAP.flats.filter((f) => edgeOf(f.color) === 'worn');
   const pick = (a, b) => (rng() < 0.5 ? a : b);
   if (lake || coast) {
-    for (let gx = -68; gx < 68; gx += 1.3) {
-      for (let gz = -68; gz < 68; gz += 1.3) {
+    const end = (MAP.half ?? 70) - 2;
+    for (let gx = -end; gx < end; gx += 1.3) {
+      for (let gz = -end; gz < end; gz += 1.3) {
         const x = gx + rng() * 1.3, z = gz + rng() * 1.3, r = rng();
         const water = shoreDistance(x, z);
         const sand = beaches.length ? Math.max(...beaches.map((f) => insideSoft(f, x, z))) : -99;

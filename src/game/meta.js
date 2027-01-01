@@ -43,6 +43,7 @@ export const GOALS = {
   tour: { name: 'Family Road Trip', text: 'Escape from Trout Lake, Kitsilano, Chinatown and Downtown', of: 'tour', count: 4, unlocks: 'moustache' },
 };
 const TOUR = ['trout-lake', 'kitsilano', 'chinatown', 'downtown']; // the maps the road trip is about
+const TRIALS = ['trout-lake-big']; // test maps: a win pays Dad Points, but is no escape for the goals
 const lockedBy = Object.fromEntries(Object.entries(GOALS).map(([id, g]) => [g.unlocks, id]));
 
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
@@ -142,8 +143,10 @@ export function finish({ won, map, kills, flags, jobs, stashes, time, flagTimes 
   if (meta.earned) return;
   if (won) {
     if (time !== undefined) record(map, mode, time, flagTimes);
-    if (!meta.maps.includes(map)) { meta.maps.push(map); if (TOUR.includes(map)) count('tour'); }
-    count('home');
+    if (!TRIALS.includes(map)) {
+      if (!meta.maps.includes(map)) { meta.maps.push(map); if (TOUR.includes(map)) count('tour'); }
+      count('home');
+    }
   }
   const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const lines = [[some(kills, 'dino'), Math.floor(kills / 10)], [some(flags, 'flag'), flags * 5], [some(jobs, 'side job'), jobs * 5], [some(stashes, 'stash', 'stashes'), stashes * 5], ['Made it home', won ? 25 : 0]].filter(([, n]) => n > 0);

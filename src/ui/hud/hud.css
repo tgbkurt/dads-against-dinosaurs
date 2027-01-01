@@ -378,6 +378,24 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 @media (min-width: 1100px) { .plan > svg + aside { max-width: 410px; } }
 .places a { padding: 6px 12px; background: #4b2a1c; color: var(--cream); text-decoration: none; }
 .places a.on, .places a:hover { background: var(--fire); color: var(--ink); }
+/* the bigger Trout Lake: a little poster beside Trout Lake, tagged as a test */
+.plan .places a.biglake { background: var(--cream); color: var(--brown); font: 400 17px/23px var(--title); text-transform: uppercase; box-shadow: 0 3px 0 rgba(22, 11, 8, .7); }
+.plan .places a.biglake i { padding: 0 6px; font: 800 13px/18px var(--text); background: var(--ink); color: var(--gold); }
+.plan .places a.biglake:hover { background: var(--gold); color: var(--ink); }
+.plan .places a.biglake.on { background: var(--fire); color: var(--ink); }
+.plan .places a.biglake.on::before { content: '\25B6 '; font-size: 11px; }
+/* a map's names keep their size on screen when the map is bigger (--k, set on the drawing) */
+.plan .plan-place, .plan .plan-zone, .plan .plan-num { stroke-width: calc(1px * var(--k, 1)); }
+.plan .plan-place { font-size: calc(4px * var(--k, 1)); }
+.plan .plan-zone { font-size: calc(4.4px * var(--k, 1)); }
+.plan .plan-num { font-size: calc(5px * var(--k, 1)); }
+/* with that entry the text column is tighter in a short wide window, so that the map screen still needs no scroll */
+@media (max-height: 760px) and (min-width: 1000px) {
+  .plan:has(.biglake) { font-size: 16px !important; line-height: 20px !important; }
+  .plan:has(.biglake) aside :is(p, ol) { margin: 8px 0; }
+  .plan:has(.biglake) li { margin-bottom: 3px; }
+  .plan:has(.biglake) .places { margin: 8px 0; }
+}
 nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/24px var(--text); }
 
 /* the loading screen; index.html uses it too, before the game's code has arrived */
@@ -581,7 +599,18 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
 .goal .holds i u { position: absolute; inset: 0 auto 0 0; background: var(--gold); }
 .goal .holds i.damaged u { background: #ff7a1a; }
 .goal .holds i.wrecked { border: 2px dashed #ff3b2f; }
-.places > b { align-self: center; }
+
+/* The map screen's way into the wave mode: its own poster under the map's name, apart from the flag maps' links.
+   Pinned to the corner (the map's drawing is a diamond, so its corners are empty) when that column is below the fold. */
+.plan .wavebill { margin: 0 0 12px; padding: 8px 12px 12px; text-align: center; background: var(--ink); border: 3px solid var(--gold); box-shadow: 0 0 18px rgba(255, 197, 61, .4); }
+.wavebill h3 { margin: 0; font: 400 26px/32px var(--title); text-transform: uppercase; color: var(--gold); }
+.plan .wavebill p { margin: 2px 0 8px; font-size: 16px; line-height: 20px; }
+.plan .wavebill a { display: inline-block; padding: 2px 18px; font: 400 21px/32px var(--title); text-transform: uppercase; text-decoration: none; background: var(--fire); color: var(--ink); }
+.plan .wavebill a.on { background: var(--gold); }
+.plan .wavebill a.on::before { content: '\25B6 '; font-size: 13px; }
+.plan .wavebill.pinned { position: absolute; top: 10px; left: 10px; width: 170px; margin: 0; padding: 6px 8px 10px; }
+.plan .wavebill.pinned h3 { font-size: 19px; line-height: 25px; }
+.plan .wavebill.pinned p { font-size: 13px; line-height: 16px; }
 
 @media (max-height: 500px), (max-width: 700px) {
   .goal .pipsrow i { width: 10px; }

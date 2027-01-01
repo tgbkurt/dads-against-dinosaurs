@@ -8,6 +8,7 @@ import { USE } from './look.js';
 
 export const GROW = 2.5, SAND = 9.4;
 const KINDS = {
+  'trout-lake-big': { '#e3cd92': 'soft', '#c9b893': 'soft', '#c4935f': 'soft', '#7ba866': 'soft', '#8d8a85': 'worn', '#a9a59d': 'worn', '#cfe6f2': 'ice' },
   'trout-lake': { '#e3cd92': 'soft', '#c9b893': 'soft', '#c4935f': 'soft', '#7ba866': 'soft', '#8d8a85': 'worn', '#a9a59d': 'worn', '#cfe6f2': 'ice' },
   kitsilano: { '#f0ddaa': 'soft', '#e3cd92': 'shore', '#cfc6b4': 'worn' },
   chinatown: { '#b4ada0': 'worn', '#b7b2a8': 'worn' },

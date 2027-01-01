@@ -1,9 +1,10 @@
 // Distance-to-shore texture built from the map water pieces. Waves, foam and wet sand read it.
 // R: distance to shore (metres, negative at sea). G: is a beach nearby (0..1).
 import * as THREE from 'three';
+import { HALF } from '../level/maps/builder.js';
 
-export const SHORE_HALF = 80;
-const N = 320;
+export const SHORE_HALF = HALF + 10;
+const N = SHORE_HALF * 4; // half a metre per pixel
 const SAND = /^#(e3cd92|f0ddaa)$/i;
 
 const inside = (s, x, z) => (s.rx ? ((x - s.x) / s.rx) ** 2 + ((z - s.z) / s.rz) ** 2 < 1 : Math.abs(x - s.x) <= s.w / 2 && Math.abs(z - s.z) <= s.d / 2);

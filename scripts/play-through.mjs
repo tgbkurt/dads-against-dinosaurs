@@ -24,9 +24,10 @@ await Promise.all(maps.map(async (map, n) => {
     const { game, combat, enemies, stats, progress, dads: [, partner] } = window.__dad;
     const { MAP } = await import('/src/level/maps/index.js');
     const { world } = await import('/src/game/world.js');
-    const S = 0.5, N = 281, walls = MAP.colliders.slice(1), free = new Uint8Array(N * N);
+    const { HALF } = await import('/src/level/maps/builder.js'); // half the map's width: 70, more on a big one
+    const S = 0.5, N = HALF * 4 + 1, walls = MAP.colliders.slice(1), free = new Uint8Array(N * N);
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-      const x = i * S - 70, z = j * S - 70;
+      const x = i * S - HALF, z = j * S - HALF;
       free[i * N + j] = !walls.some((c) => (c.r !== undefined ? Math.hypot(x - c.x, z - c.z) < c.r + 0.45 : Math.abs(x - c.x) < c.hx + 0.45 && Math.abs(z - c.z) < c.hz + 0.45));
     }
     const { gates, rewards } = await import('/src/game/gates.js');
@@ -38,9 +39,9 @@ await Promise.all(maps.map(async (map, n) => {
       opened = now;
       made.clear();
       free.set(plain);
-      for (const g of gates) if (!g.open) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.abs(i * S - 70 - g.x) < g.w / 2 + 0.45 && Math.abs(j * S - 70 - g.z) < g.d / 2 + 0.45) free[i * N + j] = 0;
+      for (const g of gates) if (!g.open) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.abs(i * S - HALF - g.x) < g.w / 2 + 0.45 && Math.abs(j * S - HALF - g.z) < g.d / 2 + 0.45) free[i * N + j] = 0;
     };
-    const cell = (x, z) => Math.round((x + 70) / S) * N + Math.round((z + 70) / S);
+    const cell = (x, z) => Math.round((x + HALF) / S) * N + Math.round((z + HALF) / S);
     const made = new Map();
     const path = (tx, tz) => {
       const key = cell(tx, tz);
@@ -103,7 +104,7 @@ await Promise.all(maps.map(async (map, n) => {
       else if (goal && Math.hypot(goal.x - p.x, goal.z - p.z) > 1) {
         const f = path(goal.x, goal.z), here = cell(p.x, p.z);
         let best = Infinity;
-        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = here + i * N + j; if (f[k] >= 0 && f[k] < best) { best = f[k]; dx = Math.floor(k / N) * S - 70 - p.x; dz = (k % N) * S - 70 - p.z; } }
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const k = here + i * N + j; if (f[k] >= 0 && f[k] < best) { best = f[k]; dx = Math.floor(k / N) * S - HALF - p.x; dz = (k % N) * S - HALF - p.z; } }
       }
       // caught on a corner: a short step sideways
       if (Math.hypot(p.x - last.x, p.z - last.z) > 0.4 || !held.size) last = { x: p.x, z: p.z, at: game.time };

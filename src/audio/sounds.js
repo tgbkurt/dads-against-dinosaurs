@@ -151,6 +151,7 @@ export const MUSIC = {
   title: { stem: 'music_title', level: 0.5 },
   boss: { stem: 'music_boss', level: 0.5 },
   'trout-lake': { stem: 'music_trout_lake', level: 0.42 },
+  'trout-lake-big': { stem: 'music_trout_lake', level: 0.42 },
   kitsilano: { stem: 'music_kitsilano', level: 0.42 },
   downtown: { stem: 'music_downtown', level: 0.36 },
   chinatown: { stem: 'music_chinatown', level: 0.45 },
@@ -162,6 +163,7 @@ export const MUSIC = {
 };
 export const BACKGROUND = {
   'trout-lake': { stem: 'amb_trout_lake', level: 0.22 },
+  'trout-lake-big': { stem: 'amb_trout_lake', level: 0.22 },
   kitsilano: { stem: 'amb_kitsilano', level: 0.22 },
   downtown: { stem: 'amb_downtown', level: 0.35 },
   chinatown: { stem: 'loop_rain', level: 0.2 },

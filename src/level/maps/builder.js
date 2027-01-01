@@ -4,14 +4,17 @@
 import { seeded } from '../random.js';
 import { PROPS } from './props.js';
 
-export const HALF = 70; // playable area: -70..70
+// Most maps are 140 m square. A map listed here is bigger: half its width in metres.
+const BIG = { 'trout-lake-big': 105 };
+// The size of the map being played, for the game and the screens. map.half is each map's own.
+export const HALF = BIG[new URLSearchParams(globalThis.window?.location?.search ?? '').get('map')] ?? 70;
 
 const LAMP_SCALE = { lampPark: 1.35, lampDragon: 1, lampGastown: 1.15, lampStreet: 1, lampBroken: 1 };
 
 export function createMap({ id, name, spawn, ground, seed }) {
   const rng = seeded(seed);
   const map = {
-    id, name, spawn, ground, rng,
+    id, name, spawn, ground, rng, half: BIG[id] ?? 70,
     flats: [], waters: [], boxes: [], trees: [], lamps: [], zones: [], landmarks: [], shapes: [], passages: [], paths: [], gangs: [], raids: [], props: [],
     colliders: [{ x: 0, y: -0.5, z: 0, hx: 140, hy: 0.5, hz: 140 }],
   };
@@ -142,8 +145,8 @@ export function createMap({ id, name, spawn, ground, seed }) {
     }
     for (const z of map.zones) map.prop('floodlight', ...(z.light ?? [z.x + z.r + 0.8, z.z - z.r * 0.4]), { rot: 270, scale: 1.3, solid: false }); // floodlight next to the flag
     for (const s of [-1, 1]) { // invisible boundary wall
-      solid(s * (HALF + 0.5), 0, 0.5, 3, HALF + 1);
-      solid(0, s * (HALF + 0.5), HALF + 1, 3, 0.5);
+      solid(s * (map.half + 0.5), 0, 0.5, 3, map.half + 1);
+      solid(0, s * (map.half + 0.5), map.half + 1, 3, 0.5);
     }
     return map;
   };

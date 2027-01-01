@@ -1,10 +1,8 @@
 // Turns an open map into streets and rooms. The map lists where the dad can walk; everything else
 // becomes a city block: a low invisible box that stops him, a wall or hedge along its edge, and
 // buildings and trees inside. Call it after the map's own props, so nothing is put on top of them.
-import { HALF } from './builder.js';
 import { PROPS } from './props.js';
 
-const SIZE = HALF * 2; // cells of 1 m
 // buildings to fill the blocks with; `clear`: metres of block needed to the north-west so it hides no street
 const BUILDINGS = [
   { name: 'glassTower2', scale: 1.25, clear: 11 },
@@ -22,7 +20,7 @@ const inside = (rects, x, z) => rects.some(([x0, x1, z0, z1]) => x > x0 && x < x
 // `buildings`: what fills the blocks. `forest`: the blocks are woods with shrubs along every path.
 // `sea(x, z)`: cells outside the walkable rectangles for which it is true become water.
 export function dungeon(map, { open, water = [], noWall = [], buildings = BUILDINGS, forest = false, sea = null }) {
-  const rng = map.rng;
+  const rng = map.rng, HALF = map.half, SIZE = HALF * 2; // cells of 1 m
   const kind = (x, z) => (Math.abs(x) > HALF || Math.abs(z) > HALF || inside(water, x, z) || (sea && sea(x, z) && !inside(open, x, z)) ? 'water' : inside(open, x, z) ? 'open' : 'block');
   const at = (i, j) => kind(i - HALF + 0.5, j - HALF + 0.5);
 

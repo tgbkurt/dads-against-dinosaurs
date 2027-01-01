@@ -8,7 +8,7 @@ import { kindOf } from './ground.js';
 import { edgeOf, insideSoft, SAND } from './edges.js';
 import { shoreDistance } from './shore.js';
 
-const HALF = 74, MAX = 26000, SQUARE = 18.5;
+const HALF = (MAP?.half ?? 70) + 4, AREA = (HALF / 74) ** 2, MAX = 26000 * AREA, SQUARE = 18.5;
 
 // One tuft: five bent blades, darker at the root. Normals point up so it takes the light like the lawn around it.
 function tuft() {
@@ -54,7 +54,7 @@ export function Grass() {
   const group = useMemo(() => {
     const open = lawn(MAP), rng = seeded(97), spots = [];
     // clumps of different size, bare ground in between
-    for (let tries = 0; tries < 9000 && spots.length < MAX; tries++) {
+    for (let tries = 0; tries < 9000 * AREA && spots.length < MAX; tries++) {
       const cx = (rng() * 2 - 1) * HALF, cz = (rng() * 2 - 1) * HALF, n = 1 + Math.floor(rng() ** 2 * 11), spread = 0.25 + n * 0.09;
       for (let i = 0; i < n; i++) {
         const x = cx + (rng() + rng() - 1) * spread * 1.6, z = cz + (rng() + rng() - 1) * spread * 1.6;

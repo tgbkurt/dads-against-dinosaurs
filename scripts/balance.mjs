@@ -30,6 +30,7 @@ async function play() {
   const load = (name) => server.ssrLoadModule(`/src/${name}.js`);
   const { game } = await load('game/state');
   const { MAP } = await load('level/maps/index');
+  if (process.env.BIG) MAP.big = true; // tries the heavy dinosaurs on an ordinary map
   const { combat, DINOS, enemies, resetCombat, updateCombat, startOvertime } = await load('game/combat');
   const { stats, progress, pickups, choose, UPGRADES } = await load('game/progress');
   const { world, footing } = await load('game/world');
@@ -50,21 +51,22 @@ async function play() {
   const b = partner?.body.position.set(MAP.spawn[0] + 1, 0, MAP.spawn[2]);
   const duo = { downs: 0, leadDowns: 0, warps: 0, far: 0, frames: 0, was: false, wasLead: false };
 
-  const dt = 1 / 30, N = 281, S = 0.5;
+  const { HALF } = await load('level/maps/builder'); // half the map's width: 70, more on a big one
+  const dt = 1 / 30, S = 0.5, N = HALF * 4 + 1;
   const walls = MAP.colliders.slice(1);
   const free = new Uint8Array(N * N);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const x = i * S - 70, z = j * S - 70;
+    const x = i * S - HALF, z = j * S - HALF;
     free[i * N + j] = !walls.some((c) => c.y - c.hy < 1.6 && (c.r !== undefined ? Math.hypot(x - c.x, z - c.z) < c.r + 0.4 : Math.abs(x - c.x) < c.hx + 0.4 && Math.abs(z - c.z) < c.hz + 0.4));
   }
   const open = free.slice();
   const block = () => {
     free.set(open);
-    for (const g of gates) if (!g.open) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.abs(i * S - 70 - g.x) < g.w / 2 + 0.4 && Math.abs(j * S - 70 - g.z) < g.d / 2 + 0.4) free[i * N + j] = 0;
+    for (const g of gates) if (!g.open) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.abs(i * S - HALF - g.x) < g.w / 2 + 0.4 && Math.abs(j * S - HALF - g.z) < g.d / 2 + 0.4) free[i * N + j] = 0;
     return gates.filter((g) => g.open).length;
   };
   let opened = block();
-  const cell = (x, z) => Math.round((x + 70) / S) * N + Math.round((z + 70) / S);
+  const cell = (x, z) => Math.round((x + HALF) / S) * N + Math.round((z + HALF) / S);
   const path = (tx, tz) => { // distance field to the target
     const f = new Int32Array(N * N).fill(-1), q = [cell(tx, tz)];
     f[q[0]] = 0;
@@ -116,7 +118,7 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
     const boss = near.find((q) => q.e === combat.boss);
     const dodge = boss && boss.e.state === 'attack' && !boss.e.struck && boss.e.t > 0.25 && boss.d < DINOS[boss.e.type].range + 0.8; // 0.25 s human reaction
     if (close.length >= 3 && game.time > fleeUntil + 0.5) fleeUntil = game.time + 0.9;
-    const mark = combat.warnings.find((w) => w.boss && game.time - w.from > 0.3 && w.kind !== 'together' && !(w.kind === 'apart' && w.on === lead) && onMark(w, p));
+    const mark = combat.warnings.find((w) => (w.boss || w.lunge) && game.time - w.from > 0.3 && w.kind !== 'together' && !(w.kind === 'apart' && w.on === lead) && onMark(w, p));
     const meet = combat.warnings.find((w) => w.kind === 'together' && game.time - w.from > 0.3);
     if (mark) {
       if (mark.r !== undefined) { dir.x = p.x - mark.x || 0.1; dir.z = p.z - mark.z; }
@@ -138,7 +140,7 @@ const van = { id: 'van', x: (MAP.escape ?? MAP.spawn)[0], z: (MAP.escape ?? MAP.
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { // to the centre of the next cell, never across a corner
           const n = here + i * N + j, v = f[n];
           if (v < 0 || v >= best || !free[here + i * N] || !free[here + j]) continue;
-          best = v; dir.x = Math.floor(n / N) * S - 70 - p.x; dir.z = (n % N) * S - 70 - p.z;
+          best = v; dir.x = Math.floor(n / N) * S - HALF - p.x; dir.z = (n % N) * S - HALF - p.z;
         }
       }
     }
