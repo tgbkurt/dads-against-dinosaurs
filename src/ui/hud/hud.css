@@ -313,7 +313,6 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .metalinks b { color: var(--gold); }
 .metalinks button.ready { border-color: var(--gold); }
 .metalinks button:is(:hover, :focus-visible) { border-color: var(--gold); background: #4a0f08; }
-.select .metalinks { position: absolute; right: 24px; top: 24px; flex-direction: column; align-items: stretch; }
 .meta { position: fixed; inset: 0; z-index: 32; box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: 16px; background: radial-gradient(circle at 50% 110%, #a5320c, #3a0d07 55%, #160b08); color: var(--cream); font: 700 18px/22px var(--text); text-align: left; }
 .meta:focus { outline: none; }
 .meta > .ribbon { position: sticky; bottom: 6px; flex: none; }
@@ -352,21 +351,12 @@ body:has(.levelup, .end, .plan, .settings) :is(.hint, .radio, .bubble, .edge, .a
 .end .earned .fresh { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 2px 14px; background: var(--gold); color: var(--ink); }
 .end .earned .icon { width: 28px; height: 28px; }
 
-.select { gap: 24px; padding: 20px 16px 44px; background: radial-gradient(circle at 50% 110%, #d8490f, #6b1c0b 38%, #1b0a08 78%); }
 .logo { text-align: center; }
 .logo b { font: 400 44px/52px var(--title); letter-spacing: 3px; background: linear-gradient(#ffe9a8, var(--gold) 46%, #d8490f 54%, #ffa234); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .logo span { display: block; font: 800 15px/18px var(--text); letter-spacing: 2px; color: #ffd98a; }
-.select .both { margin: 0; text-align: center; }
-.dads { display: flex; justify-content: center; gap: 52px; }
-.dads .poster { width: 330px; padding-bottom: 34px; }
-.dads .poster:nth-child(2) { transform: rotate(1.5deg); }
-.dads .poster:hover, .dads .poster:focus-visible { transform: scale(1.03); }
-.dads .view { display: block; height: 320px; pointer-events: none; background: radial-gradient(circle at 50% 85%, #ffc53d, #d8490f 55%, #4a0f08); }
-.dads .view img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
-.dads .poster b { font-size: 50px; line-height: 58px; margin: 6px 0 0; }
-.dads .gun { display: flex; align-items: center; gap: 12px; min-height: 84px; text-align: left; }
-.dads .gun svg { flex: none; width: 74px; }
-.dads .gun strong { display: block; font: 800 22px/26px var(--text); text-transform: uppercase; color: #a5210c; }
+/* asking for player two, until someone joins */
+.join.wanted { justify-items: center; max-width: 220px; padding: 6px 12px 8px; text-align: center; background: var(--cream); color: var(--brown); border: 3px solid var(--ink); box-shadow: 0 6px 0 rgba(22, 11, 8, .7); text-shadow: none; line-height: 22px; }
+.join.wanted b { font: 400 24px/28px var(--title); text-transform: uppercase; color: #a5210c; }
 
 .plan { background: rgba(16, 8, 5, .95) !important; font: 700 18px/23px var(--text) !important; color: var(--cream) !important; }
 .plan h2 { font: 400 46px/54px var(--title); text-transform: uppercase; }
@@ -471,27 +461,17 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
   .levelup .poster small { position: static; display: inline-block; }
   .levelup .poster b { margin: 2px 0; font-size: 25px; line-height: 32px; }
   .levelup .poster kbd { left: auto; right: -8px; bottom: 40px; width: 44px; line-height: 42px; }
-  .select { gap: 10px; }
-  .select .metalinks { position: static; flex-direction: row; }
   .metalinks { gap: 10px; }
   .metalinks button { padding: 0 10px; font-size: 16px; line-height: 24px; }
   .meta { padding-top: 12px; }
   .meta h2 { font-size: 46px; line-height: 54px; }
   .branches, .goals { grid-template-columns: min(90vw, 360px); zoom: 1; }
-  .dads { flex-direction: column; gap: 16px; }
-  .dads .poster { width: min(88vw, 340px); padding-bottom: 14px; transform: none !important; }
-  .dads .view { height: 118px; }
-  .dads .view img { object-fit: cover; object-position: top; } /* too low for the whole figure: head to waist */
-  .dads .poster b { font-size: 34px; line-height: 40px; }
-  .dads .gun { min-height: 60px; line-height: 21px; font-size: 18px; }
-  .dads .gun svg { width: 54px; }
-  .dads kbd { left: auto; right: -8px; bottom: auto; top: 130px; }
 }
 @media (max-width: 380px) and (orientation: portrait) { .levelup .sub { font-size: 19px; } .levelup .poster, .levelup .poster.role { min-height: 104px; font-size: 17px; line-height: 20px; } .levelup .poster b { font-size: 22px; line-height: 28px; } .levelup .poster kbd { bottom: 12px; } }
-@media (max-height: 860px) and (orientation: landscape) { .meta { gap: 8px; padding: 8px 16px; } .meta h2 { font-size: 48px; line-height: 54px; } .end img { width: 160px; height: 160px; } .select { gap: 14px; padding-top: 12px; } .select h1 { font-size: 54px; line-height: 62px; } .dads .poster { padding-bottom: 26px; } .dads .view { height: 250px; }
+@media (max-height: 860px) and (orientation: landscape) { .meta { gap: 8px; padding: 8px 16px; } .meta h2 { font-size: 48px; line-height: 54px; } .end img { width: 160px; height: 160px; }
   .levelup { padding: 8px 16px; } .levelup h2 { font-size: 54px; line-height: 62px; } .levelup .cards { margin-top: 18px; } .levelup .poster { height: 372px; } .levelup .poster.role { min-height: 372px; } .reroll { margin-top: 16px; } }
-@media (max-height: 640px) and (orientation: landscape) { .dads, .end { zoom: .68; } .levelup h2, .select h1 { font-size: 44px; line-height: 50px; } .levelup .cards { margin-top: 12px; } .select { gap: 12px; } }
-@media (max-height: 460px) and (orientation: landscape) { .loading { gap: 6px; padding-top: 9vh; } .loading h1 { font-size: 44px; line-height: 50px; } .loading .tip { max-width: 46vw; margin-top: 2px; } .select .both { display: none; } .end img { display: none; } .meta .purse { font-size: 17px; line-height: 22px; } .branches, .goals { zoom: .74; } .select .metalinks { right: 14px; top: 10px; gap: 6px; } .metalinks button { padding: 0 10px; font-size: 15px; line-height: 28px; } .meta h2 { font-size: 36px; line-height: 42px; } .select .logo { display: none; } .dads .view { height: 170px; } .dads .view img { object-fit: cover; object-position: top; } .settings { gap: 8px; } .settings h2 { font-size: 36px; line-height: 42px; } .settings p { margin-bottom: 8px; } .settings dl { grid-template-columns: repeat(6, auto); font-size: 15px; } .levelup .sub, .levelup .help { display: none; } .levelup h2 { font-size: 34px; line-height: 40px; } .levelup .cards { margin-top: 8px; } .reroll { position: absolute; right: 16px; top: 6px; margin: 0; padding: 0 24px; font-size: 20px; line-height: 36px; } .reroll kbd { display: none; } }
+@media (max-height: 640px) and (orientation: landscape) { .end { zoom: .68; } .levelup h2 { font-size: 44px; line-height: 50px; } .levelup .cards { margin-top: 12px; } }
+@media (max-height: 460px) and (orientation: landscape) { .loading { gap: 6px; padding-top: 9vh; } .loading h1 { font-size: 44px; line-height: 50px; } .loading .tip { max-width: 46vw; margin-top: 2px; } .end img { display: none; } .meta .purse { font-size: 17px; line-height: 22px; } .branches, .goals { zoom: .74; } .metalinks button { padding: 0 10px; font-size: 15px; line-height: 28px; } .meta h2 { font-size: 36px; line-height: 42px; } .settings { gap: 8px; } .settings h2 { font-size: 36px; line-height: 42px; } .settings p { margin-bottom: 8px; } .settings dl { grid-template-columns: repeat(6, auto); font-size: 15px; } .levelup .sub, .levelup .help { display: none; } .levelup h2 { font-size: 34px; line-height: 40px; } .levelup .cards { margin-top: 8px; } .reroll { position: absolute; right: 16px; top: 6px; margin: 0; padding: 0 24px; font-size: 20px; line-height: 36px; } .reroll kbd { display: none; } }
 @media (max-height: 640px) and (orientation: landscape) { .levelup .won { width: 34px; height: 36px; } .levelup .poster.prize { height: 320px; } .levelup .poster.prize .art { height: 160px; } }
 @media (prefers-reduced-motion: reduce) { .banner, .banner.order, .tip, .radio, .health.low .bar.hp, .edge.surge svg { animation: none; } .loading .bar.busy i, .loading .tip, .boss.open .name span, .call b, .partner.down::before, .edge.mate.down { animation: none; } }
 
@@ -624,3 +604,82 @@ nav.places { position: fixed; right: 14px; top: 0; z-index: 20; font: 700 18px/2
    clock stands still meanwhile, so an announcement is read when they close) */
 .top .banner { box-sizing: border-box; max-width: 100%; white-space: normal; text-wrap: balance; }
 body:has(.levelup) .top { visibility: hidden; }
+@media (max-width: 700px) and (orientation: portrait) { .join.wanted { top: 172px; max-width: 170px; font-size: 15px; line-height: 19px; } }
+
+/* ---- the home page (ui/DadSelect.jsx): who plays and which dad on the left, where on the right, Play below ---- */
+.select.home { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; font: 700 18px/22px var(--text); background: radial-gradient(circle at 50% 110%, #d8490f, #6b1c0b 38%, #1b0a08 78%); }
+.home > header, .home > .home-body { box-sizing: border-box; width: 100%; max-width: 1600px; margin: 0 auto; }
+.home-head { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 22px 4px; }
+.home .logo { text-align: left; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 14px; }
+.home-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 390px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 24px; padding: 4px 22px 10px; }
+.home-left, .home-right { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.home h2 { margin: 0; font: 400 22px/26px var(--title); letter-spacing: 1px; text-transform: uppercase; color: var(--gold); }
+.home button:is(.who, .dadcard, .tab, .mapcard, .wavecard, .play) { cursor: pointer; font: inherit; }
+.home button:is(.who, .dadcard, .tab, .mapcard, .wavecard, .play):focus-visible { outline: 4px solid #6fe3ff; outline-offset: 2px; }
+
+.whos { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 3px solid var(--cream); }
+.home button.who { border: 0; padding: 5px 2px 7px; background: rgba(22, 11, 8, .85); color: var(--cream); }
+.home button.who + .who { border-left: 3px solid var(--cream); }
+.who b { display: block; font: 400 21px/26px var(--title); text-transform: uppercase; white-space: nowrap; }
+.who small { display: block; font: 700 14px/17px var(--text); opacity: .85; }
+.home button.who.on { background: var(--gold); color: var(--ink); }
+.who.on b::before { content: '\2713  '; }
+
+.dads { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 16px; padding: 5px 5px 10px; }
+.home button:is(.dadcard, .mapcard, .wavecard) { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 0; padding: 7px; background: var(--cream); color: var(--brown); text-align: center; box-shadow: 0 6px 0 rgba(22, 11, 8, .7); }
+.home button:is(.dadcard, .mapcard, .wavecard).on { outline: 5px solid var(--gold); box-shadow: 0 0 26px 9px rgba(255, 197, 61, .6), 0 6px 0 rgba(22, 11, 8, .7); }
+.home button:is(.dadcard, .mapcard, .wavecard):hover:not(.on) { outline: 5px solid var(--cream); }
+.dadcard .view, .home .pic { position: relative; display: block; flex: 1; min-height: 0; overflow: hidden; }
+.dadcard .view { background: radial-gradient(circle at 50% 85%, #ffc53d, #d8490f 55%, #4a0f08); }
+.dadcard .view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.dadcard b { font: 400 34px/42px var(--title); text-transform: uppercase; color: #a5210c; }
+.dadcard .gun { display: block; min-height: 72px; font: 700 15px/18px var(--text); }
+.dadcard .gun strong { display: block; font: 800 17px/20px var(--text); text-transform: uppercase; color: #a5210c; }
+.dadcard kbd { position: absolute; left: 12px; top: 12px; width: 24px; font: 400 16px/24px var(--title); background: var(--fire); color: var(--ink); }
+
+.tabs { flex: none; display: flex; gap: 12px; }
+.home button.tab { border: 3px solid var(--cream); padding: 0 20px; background: rgba(22, 11, 8, .85); color: var(--cream); font: 400 22px/34px var(--title); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
+.home button.tab.on { border-color: var(--fire); background: var(--fire); color: var(--ink); }
+
+.maps { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 5px 5px 10px; }
+.home .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mapcard.test .pic img { transform: scale(1.7); }
+.mapcard b { font: 400 20px/28px var(--title); text-transform: uppercase; color: var(--brown); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mapcard .tag { position: absolute; right: 6px; top: 6px; padding: 0 9px; font: 800 15px/21px var(--text); font-style: normal; text-transform: uppercase; background: #1f6fbf; color: #fff; }
+.home button.wavecard { flex: 1; margin: 5px 5px 10px; }
+.wavecard b { font: 400 34px/44px var(--title); text-transform: uppercase; color: #a5210c; }
+.wavecard > span:last-child { font: 700 20px/25px var(--text); padding-bottom: 4px; }
+
+.home-bar { flex: none; position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 24px; padding: 10px 22px 14px; background: rgba(22, 11, 8, .92); border-top: 3px solid var(--fire); }
+.home-bar p { flex: 1; min-width: 0; margin: 0; }
+.home-bar p b { display: block; font: 400 26px/31px var(--title); text-transform: uppercase; color: var(--gold); }
+.home-bar .pads { display: flex; gap: 14px; margin: 0; padding: 0; list-style: none; font: 700 15px/20px var(--text); }
+.home-bar .pads kbd { margin-right: 5px; padding: 0 6px; font: 400 14px/20px var(--title); background: var(--cream); color: var(--ink); }
+.home button.play { border: 0; padding: 0 70px; background: linear-gradient(#ffe9a8, var(--gold) 55%, #ffa234); color: var(--ink); font: 400 40px/58px var(--title); letter-spacing: 3px; text-transform: uppercase; box-shadow: 0 5px 0 rgba(22, 11, 8, .8); }
+.home button.play:hover { background: var(--fire); }
+
+/* a narrower or lower wide window: everything a size down */
+@media (max-width: 1100px) and (orientation: landscape) { .home-body { grid-template-columns: 310px minmax(0, 1fr); gap: 16px; } .who b { font-size: 17px; } .who small { font-size: 13px; } .maps { gap: 14px; } .mapcard b { font-size: 15px; line-height: 18px; padding-top: 3px; white-space: normal; } .dadcard .gun { font-size: 14px; line-height: 16px; } .home-bar .pads { flex-direction: column; gap: 0; font-size: 13px; line-height: 17px; } }
+@media (max-height: 640px) and (orientation: landscape) { .home-head { padding-top: 6px; } .home .logo b { font-size: 34px; line-height: 38px; } .home h2 { font-size: 18px; line-height: 21px; } .home-left, .home-right { gap: 5px; } .dadcard b { font-size: 26px; line-height: 32px; } .dadcard .gun { font-size: 13px; line-height: 15px; min-height: 62px; } .dadcard .gun strong { font-size: 14px; line-height: 16px; } .home-bar { padding: 6px 22px 10px; } .home button.play { font-size: 32px; line-height: 46px; } }
+/* a phone on its side: names and pictures only */
+@media (max-height: 460px) and (orientation: landscape) { .home-head { padding: 3px 14px; flex-wrap: nowrap; } .home .logo b { font-size: 24px; line-height: 28px; } .home .logo span, .home h2, .who small, .dadcard .gun, .dadcard kbd { display: none; } .home .metalinks button { padding: 0 9px; font-size: 14px; line-height: 24px; } .home .metalinks .icon { width: 18px; height: 18px; } .home-actions { gap: 8px; } .home-body { grid-template-columns: 300px minmax(0, 1fr); gap: 10px; padding: 2px 14px 4px; } .who b { font-size: 16px; line-height: 22px; } .home button.who { padding: 3px 1px; } .dads { padding: 4px 4px 7px; gap: 12px; } .dadcard b { font-size: 20px; line-height: 24px; } .home button.tab { font-size: 16px; line-height: 22px; padding: 0 12px; } .maps { gap: 11px; padding: 4px 4px 7px; } .home button:is(.dadcard, .mapcard, .wavecard) { padding: 4px; } .mapcard b { font-size: 13px; line-height: 18px; } .mapcard .tag { font-size: 12px; line-height: 16px; right: 3px; top: 3px; } .home button.wavecard { margin: 4px 4px 7px; } .wavecard b { font-size: 20px; line-height: 26px; } .wavecard > span:last-child { font-size: 14px; line-height: 17px; } .home-bar { padding: 4px 14px 7px; gap: 12px; } .home-bar p b { font-size: 18px; line-height: 21px; } .home-bar p { font-size: 13px; line-height: 16px; } .home-bar .pads { flex-direction: row; gap: 8px; font-size: 12px; } .home button.play { font-size: 24px; line-height: 34px; padding: 0 34px; } }
+/* a phone held upright: one column that scrolls, Play always in sight */
+@media (max-width: 700px) and (orientation: portrait) {
+  .home-head { justify-content: center; padding: 8px 12px; }
+  .home .logo { text-align: center; width: 100%; }
+  .home-actions { justify-content: center; gap: 8px; }
+  .home-body { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; padding: 4px 12px 14px; }
+  .dads { flex: none; height: 245px; }
+  .dadcard .gun, .dadcard kbd { display: none; }
+  .dadcard b { font-size: 28px; line-height: 34px; }
+  .tabs { justify-content: center; }
+  .home button.tab { font-size: 18px; padding: 0 12px; }
+  .maps { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 160px; gap: 16px; }
+  .home button.wavecard { flex: none; }
+  .wavecard .pic { flex: none; height: 220px; }
+  .home-bar { flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 12px 12px; text-align: center; }
+  .home-bar p { flex-basis: 100%; }
+  .home-bar p b { font-size: 21px; line-height: 26px; }
+  .home button.play { width: 100%; font-size: 32px; line-height: 48px; }
+}

@@ -119,12 +119,13 @@ check('unplugging player one pauses the game', await until(() => !!document.quer
 
 // the select screen
 await page.goto(`${server.resolvedUrls.local[0]}?select&fx=low`, { timeout: 180000 });
-await page.waitForSelector('.select .poster', { timeout: 120000 });
+await page.waitForSelector('.select .dadcard', { timeout: 120000 });
 await set(0); await frames();
 await wait(900); await tap(0, 15);
 await shot('6-select');
 const picked = await get(() => document.querySelector('.select .pad-focus')?.textContent.slice(0, 12));
-await tap(0, 0).catch(() => {}); // the page reloads
+await tap(0, 0);
+await tap(0, 9).catch(() => {}); // Start plays; the page reloads
 check('a dad can be picked with the pad', await until(() => location.search.includes('dad='), null, 30000), picked);
 
 check('no errors on the page', errors.length === 0, errors.slice(0, 3).join(' | '));

@@ -44,8 +44,8 @@ function step(items, from, dir) {
 
 const escape = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
 
-/** `dir`: a d-pad press; `stick`: the left stick {x, y up, size}; ok/back/start/view: presses. */
-export function menuPad({ dir, stick, ok, back, start, view }, dt, pad = 0) {
+/** `dir`: a d-pad press; `stick`: the left stick {x, y up, size}; ok/back/start/view: presses; `tab`: -1 LB, 1 RB. */
+export function menuPad({ dir, stick, ok, back, start, view, tab }, dt, pad = 0) {
   const top = screen();
   if (!top) return;
   const items = [...top.querySelectorAll(ITEMS)].filter(visible);
@@ -57,7 +57,7 @@ export function menuPad({ dir, stick, ok, back, start, view }, dt, pad = 0) {
   seen = what;
   seenAt = now;
   // not the map screen's wave box: pressing A straight away should not leave the flag maps
-  if (!items.includes(chosen)) focus(items.find((el) => el.matches('.poster, .ribbon')) ?? items.find((el) => !el.closest('.wavebill')) ?? items[0] ?? null);
+  if (!items.includes(chosen)) focus(items.find((el) => el.matches('[data-pad-first]')) ?? items.find((el) => el.matches('.poster, .ribbon')) ?? items.find((el) => !el.closest('.wavebill')) ?? items[0] ?? null);
   else chosen.classList.add('pad-focus');
 
   cool -= dt;
@@ -70,6 +70,15 @@ export function menuPad({ dir, stick, ok, back, start, view }, dt, pad = 0) {
     else focus(step(items, chosen, dir) ?? chosen);
   }
   if (ok && chosen && now - age > WAIT) chosen.click();
+  // the home page: LB and RB step through its tabs, Start plays
+  if (top.matches('.select') && now - age > WAIT) {
+    if (tab) {
+      const tabs = [...top.querySelectorAll('[data-tab]')];
+      const next = tabs[Math.max(0, Math.min(tabs.length - 1, tabs.findIndex((el) => el.matches('.on')) + tab))];
+      if (next && !next.matches('.on')) { next.click(); focus(next); }
+    }
+    if (start) top.querySelector('[data-play]')?.click();
+  }
   if (back && !top.matches('.levelup, .end, .select')) escape();
   if ((start || view) && top.matches('.settings, .plan')) escape();
 }

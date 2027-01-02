@@ -5,7 +5,7 @@ import { controls } from '../game/input.js';
 import { coop } from '../game/dads.js';
 import { play } from '../audio/engine.js';
 import { levelName, LEVELS } from '../gfx/quality.js';
-import { changeDadLink } from './DadSelect.jsx';
+import { mainMenuLink } from './menu.js';
 
 const PAD = [['Left stick', 'Move'], ['Right stick', 'Aim'], ['A / LB', 'Dash'], ['X / RB', 'Special'], ['Start', 'Settings'], ['View', 'Map']];
 const query = new URLSearchParams(window.location.search);
@@ -27,7 +27,8 @@ function Slider({ name, label, min = 0, onSet, onDone }) {
   );
 }
 
-export function Settings({ onClose, onMap }) {
+// `home`: opened over the home page, where there is no game to go back to and no map.
+export function Settings({ onClose, onMap, home }) {
   const [, redraw] = useState(0); // also redrawn ten times a second by MapHud, so the T key shows here at once
   const set = (name, value) => { setSetting(name, value); redraw((n) => n + 1); };
   const pad = controls.device === 'pad';
@@ -63,8 +64,8 @@ export function Settings({ onClose, onMap }) {
         {(mouse || pad) && <dl>{(pad ? PAD : KEYS).map(([key, name]) => <div key={key}><dt>{key}</dt><dd>{name}</dd></div>)}</dl>}
         {coop.on && <p className="two">Two players: player 2 can hold Y to leave.</p>}
       </div>
-      <button type="button" className="ribbon" onClick={onClose}>Back to the game</button>
-      <div className="links">{onMap && <button type="button" onClick={onMap}>Map</button>}<a href={changeDadLink()}>Change dad</a></div>
+      <button type="button" className="ribbon" onClick={onClose}>{home ? 'Back' : 'Back to the game'}</button>
+      {!home && <div className="links">{onMap && <button type="button" onClick={onMap}>Map</button>}<a href={mainMenuLink()}>Main menu</a></div>}
     </div>
   );
 }

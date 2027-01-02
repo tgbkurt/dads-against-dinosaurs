@@ -7,8 +7,8 @@ body { font-family: Impact, 'Arial Narrow Bold', 'Haettenschweiler', sans-serif;
 :root { --two: rgb(199, 140, 255); } /* the second player, as in the world */
 /* the button chosen with a gamepad (game/padmenu.js) */
 .pad-focus { outline: 5px solid var(--gold) !important; outline-offset: 4px !important; box-shadow: 0 0 24px 4px var(--gold); }
-.levelup .poster.pad-focus, .select .poster.pad-focus { transform: scale(1.05); z-index: 1; }
-body:has(.pad-focus) :is(.levelup, .select) kbd { display: none; } /* no number keys on a gamepad */
+.levelup .poster.pad-focus { transform: scale(1.05); z-index: 1; }
+body:has(.pad-focus) :is(.levelup kbd, .dadcard kbd) { display: none; } /* no number keys on a gamepad */
 .stick { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .06); pointer-events: none; display: none; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 210, 140, .75); }
 

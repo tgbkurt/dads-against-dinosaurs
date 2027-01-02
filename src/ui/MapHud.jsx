@@ -11,13 +11,8 @@ import { Settings } from './Settings.jsx';
 import { WAVES } from '../game/waves.js';
 import { Crate, MapMarks, mapPicture } from './hud/MapMarks.jsx';
 import { gates, rewards } from '../game/gates.js';
-import { changeDadLink } from './DadSelect.jsx';
+import { BIG_ID, BIG_TROUT_LAKE_OPEN, mainMenuLink, WAVE_MODE_OPEN } from './menu.js';
 
-// Survive the wave at the Art Gallery: true puts it on this screen. Keep false until its test round has passed.
-const WAVE_MODE_OPEN = true;
-// The bigger Trout Lake, a test beside the normal one (not one of the levels): false takes it off this screen.
-const BIG_TROUT_LAKE_OPEN = true;
-const BIG_ID = 'trout-lake-big';
 
 const link = (id) => {
   const p = new URLSearchParams(window.location.search);
@@ -174,7 +169,7 @@ export function MapHud() {
               </p>
             )}
             <div className="places" onClick={(e) => e.stopPropagation()}>{places(true)}</div>
-            <p><a className="change-dad" href={changeDadLink()}>Change dad</a> · {controls.device === 'pad' ? 'View or Start' : 'M or Esc'} closes the map</p>
+            <p><a className="change-dad" href={mainMenuLink()}>Main menu</a> · {controls.device === 'pad' ? 'View or Start' : 'M or Esc'} closes the map</p>
             <p><small>Icons by Lorc and Delapouite, game-icons.net, CC BY 3.0</small></p>
           </aside>
         </div>

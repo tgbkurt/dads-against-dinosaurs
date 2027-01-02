@@ -13,7 +13,7 @@ import { EndNotes, HowClose } from './EndNotes.jsx';
 import { OvertimeClock } from './hud/Overtime.jsx';
 import { RepairNote, WaveGoal } from './hud/Waves.jsx';
 import { WAVES, waves } from '../game/waves.js';
-import { changeDadLink } from './DadSelect.jsx';
+import { mainMenuLink } from './menu.js';
 import { progress, stats, UPGRADES, xpNeed } from '../game/progress.js';
 import { BOSSES } from '../game/bosses.js';
 import { controls, press } from '../game/input.js';
@@ -170,11 +170,24 @@ function AimNote() {
   return <div className="hud aim">{settings.manualAim ? `You aim with the ${controls.device === 'pad' ? 'right stick' : 'mouse'}` : 'Your dad aims by himself'}{controls.device !== 'pad' && <kbd>T</kbd>}</div>;
 }
 
+// "Two players" was chosen on the start screen (?players=2): player two is asked for until someone joins.
+const WANTS_TWO = new URLSearchParams(window.location.search).get('players') === '2';
+
 // With a second gamepad at hand: how player 2 gets in (and, while Y is held, how far it has got).
 function Join() {
   const { count, one, joining } = padStatus;
-  if (!dads[1] || !count) return null;
+  if (!dads[1]) return null;
   const onlyOnesOwn = count === 1 && one !== null && controls.device === 'pad'; // player one's pad cannot join
+  if (WANTS_TWO && !coop.on) { // shown even before the browser has noticed a pad
+    return (
+      <div className="hud join wanted" role="status">
+        <b>Player 2</b>
+        <span>Hold <kbd>Y</kbd> on {onlyOnesOwn ? 'a second' : 'your'} controller to join</span>
+        {joining > 0 && <div className="bar"><i style={{ width: percent(joining, 1) }} /></div>}
+      </div>
+    );
+  }
+  if (!count) return null;
   if (coop.on ? !joining : onlyOnesOwn) return null;
   return (
     <div className="hud join" role="status">
@@ -229,7 +242,7 @@ function End() {
       <Earned />
       <button type="button" className="ribbon" ref={again} onClick={reload} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>{won ? 'Play again' : 'Try again'}</button>
       <MetaButtons open={open} setOpen={setOpen} />
-      <a href={changeDadLink()}>Change dad</a>
+      <a href={mainMenuLink()}>Main menu</a>
       {WAVES && <a href={flagMapsLink()}>Back to the flag maps</a>}
     </div>
   );
