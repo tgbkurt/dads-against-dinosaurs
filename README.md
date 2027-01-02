@@ -8,6 +8,8 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 
 ## How it plays
 
+The home page is where a game starts: choose one dad, two dads or two players, then your dad and a map, and press Play.
+
 - **Pick a dad.** Alex fires wide, short blasts that suit a crowd. Murat fires narrow, long shots that go through a whole line of dinosaurs.
 - **Play together.** A second player with a gamepad can take over the other dad, on the same screen.
 - **Look after each other.** The other dad moves, shoots and picks his own upgrades. When one of you goes down, the other can help him up. The run ends when both are down.
@@ -24,7 +26,7 @@ Pick one dad and the other fights beside you. You walk with the keys and point t
 
 Maps: Trout Lake, Kitsilano, Downtown, Chinatown, Gastown, Granville Island and Stanley Park.
 
-**Survive the wave:** on the Art Gallery map, picked from the map screen, hold off ten waves of dinosaurs behind barricades. Repair them and pick your upgrades in the rest between waves.
+**Survive the wave:** on the Art Gallery map, picked on the home page or the map screen, hold off ten waves of dinosaurs behind barricades. Repair them and pick your upgrades in the rest between waves.
 
 ### Controls
 
@@ -36,6 +38,7 @@ Maps: Trout Lake, Kitsilano, Downtown, Chinatown, Gastown, Granville Island and 
 | Aim | Point with the mouse; T switches to automatic aim | Automatic |
 | Shoot | Automatic, at dinosaurs in range and inside the cone | Automatic |
 | Choose a dad | Click, or press 1 or 2 | Tap |
+| Start from the home page | Click Play, or press Enter | Tap Play |
 | Choose a card | Click, or press 1, 2 or 3 | Tap |
 | Open the map | M, or click the minimap | Tap the minimap |
 | Settings | Esc | On-screen button |
@@ -53,6 +56,7 @@ Made for Xbox-style controllers (the browser's standard gamepad layout). It has 
 | Settings / pause | Start |
 | Map | View |
 | Menus and cards | D-pad or left stick to choose, A to press, B to go back |
+| Home page | LB and RB switch between flag maps and Survive the wave; Start plays |
 
 ### Two players on one screen
 
